@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.0.10 (2026-11-29)
+
+A fresh installation works again: object storage moves to the maintained MinIO community fork, because upstream images can no longer be pulled. Plus two fixes and dependency updates.
 
 ### Changed
 
@@ -16,6 +18,8 @@
   model with `RAG_CONTEXTUAL_MODEL`). Before, every document in the base stack was reported as
   "indexed without context" although the feature had never been set up; the notice now points at a
   real problem.
+- Dependency updates: docling 2.148 and langchain in the RAG worker, pydantic and boto3, react-query,
+  Playwright and jsdom 31 in the web apps and tests, and the MCP fetch test image.
 
 ## v0.0.9 (2026-11-15)
 
