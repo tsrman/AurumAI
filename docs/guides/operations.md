@@ -64,6 +64,23 @@ volumes.
 Archive format versions are forward-only for jobs already started; an older job refuses
 content its version cannot carry.
 
+### Object storage: the MinIO community fork
+
+MinIO ended community image distribution, so the Compose stack runs
+[SILO](https://github.com/pgsty/silo), the maintained community fork (`pgsty/silo`, pinned by
+digest). The service is still called `minio`, with the same S3 API, `MINIO_*` variables, data
+volume and `mc` client; only the server binary is named `silo`, so custom start scripts that call
+`minio server` must change.
+
+For an installation that already holds data: back up the `minio_data` volume first (or mirror the
+buckets with `mc mirror`), then recreate the service with `docker compose up -d minio`. The fork
+states that it keeps the on-disk format and reviews its differences in its
+[compatibility notes](https://silo.pgsty.com/compatibility/server/); an upgrade of an existing
+volume from the previous MinIO image has not been tested by this project. Keep the backup until
+you have read old objects through the new service.
+
+Deployments that point Helm or Compose at their own S3-compatible storage are not affected.
+
 ## Backups
 
 Back up these; the stack's state is split across them. The procedure, its order and a

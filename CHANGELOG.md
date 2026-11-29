@@ -4,6 +4,12 @@
 
 ### Changed
 
+- **Object storage is now the MinIO community fork SILO** (`pgsty/silo` RELEASE.2026-11-12, pinned by
+  digest) in the Compose stack and the test fixtures: `minio/minio` images can no longer be pulled, so
+  a fresh installation could not start. Same service name, S3 API, `MINIO_*` variables, data volume and
+  `mc` client; the server binary is `silo`. Back up the data volume before upgrading an existing
+  installation: the upgrade of an old volume has not been tested here (see the
+  [operations guide](docs/guides/operations.md#object-storage-the-minio-community-fork)).
 - The Hermes skill read-back no longer counts Hermes's own oversized bundled skills as "skipped": nine of the 58 it ships exceed the 96 KiB or 32-file bounds, which made every turn report `skipped: 9`. A bundled skill the agent changed, and any other skill the relay cannot read, are still counted.
 - Contextual retrieval is now off in the base Compose stack, which has no gateway the RAG worker can
   call, and on with `docker-compose.llm-gateway.yml` (`RAG_CONTEXTUAL_RETRIEVAL_ENABLED`; choose the
