@@ -59,6 +59,10 @@ workflows skip evaluator creation when its model is empty. Its replay marker is
 permanent; do not remove old workflow markers during a branding/configuration edit.
 Real-provider E2E requires `E2E_USE_REAL_LLM=true` and `E2E_LLM_MODEL` explicitly.
 
+`INFINITY_MODEL_WARMUP` (default `false`) controls the timing benchmark the embedding and reranker
+services run before they accept requests. On a CPU it took about eleven minutes at every start;
+turn it on only to read the throughput figures it logs.
+
 `RAG_API_SEARCH_EMBEDDING_TIMEOUT_SECONDS` (default 10) bounds how long knowledge
 search waits for the query embedding. A CPU-only embedding model under memory
 pressure can exceed it on the first query after idling, which surfaces as a failed
