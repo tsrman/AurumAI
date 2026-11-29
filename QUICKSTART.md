@@ -7,8 +7,9 @@ checkout. It uses the mock model first, without paid-provider credentials.
 
 Install Docker/Compose v2, Bash and OpenSSL. Reserve ports 3000, 3001, 3100, 8000,
 8001, 8080 and 8082, plus loopback infrastructure ports used by Compose. Plan at
-least about 8 GB free RAM and 15 GB disk for the base stack; optional RAG models
-and build caches can require substantially more.
+least about 8 GB free RAM and 15 GB disk for the base stack. Knowledge search (the
+optional `rag` profile) needs about 40 GB more: roughly 25 GB of images and 13 GB of
+embedding model. Build caches come on top.
 
 ## 1. Create persistent local secrets
 

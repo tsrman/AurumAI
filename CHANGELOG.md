@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The embedding service (`reranker`, and `rag-rerank`) has a healthcheck: it is healthy only once the
+  model answers, so `up --wait` no longer returns while search and indexing cannot work yet.
+- Infinity's start-up warm-up is off (`INFINITY_MODEL_WARMUP`): the timing benchmark kept the service
+  unavailable for about eleven minutes on every start on a CPU. A restart with a cached model now
+  becomes healthy in under a minute.
+- The quickstart and deployment guide state the real disk need of knowledge search (about 40 GB more)
+  and what happens on its first start.
+
 ## v0.0.10 (2026-11-29)
 
 A fresh installation works again: object storage moves to the maintained MinIO community fork, because upstream images can no longer be pulled. Plus two fixes and dependency updates.

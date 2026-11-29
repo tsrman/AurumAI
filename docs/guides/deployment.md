@@ -19,8 +19,9 @@ For every environment variable see the
 
 Docker with Compose v2, Bash and OpenSSL. Free ports 3000, 3001, 3100, 8000, 8001,
 8080 and 8082; the Compose file also uses loopback ports for infrastructure. Plan for
-about 8 GB of free RAM and 15 GB of disk for the base stack; optional RAG models and
-build caches need more.
+about 8 GB of free RAM and 15 GB of disk for the base stack. Knowledge search (profile
+`rag`) needs about 40 GB of disk more (roughly 25 GB of images and a 13 GB embedding
+model); build caches come on top.
 
 ### Install
 
@@ -83,7 +84,7 @@ session token, so authorization and quota apply.
 |---|---|
 | Starter tools (CSV statistics, JSON formatting) | `./install-platform.sh --apply` (a dry run without `--apply`) |
 | Code skills | `docker compose --profile build build skill-sandbox`, start with profile `skills-exec` |
-| Knowledge bases (RAG) | `docker compose --profile rag up -d --build`; the first model download can take minutes |
+| Knowledge bases (RAG) | `docker compose --profile rag up -d --build --wait`; the first start downloads the embedding model (see [first start](#first-start-of-knowledge-search)) |
 | Reranking of knowledge search | Optional: add profile `rerank` and set `RAG_API_RERANK_URL=http://rag-rerank:7997`; see [the RAG architecture](../RAG_ARCHITECTURE.md#81-cross-encoder-reranking) |
 | Questions | `USER_QUESTIONS_ENABLED=true` |
 | Web search and read | `docker-compose.web.yml` with profile `web`, its secrets and enforcement checks |
@@ -94,6 +95,19 @@ session token, so authorization and quota apply.
 Each switch is off by default and independent. Capabilities are default-deny, so a
 feature also needs its capability granted to the people who should use it (Admin →
 Users → Groups).
+
+### First start of knowledge search
+
+The first start of the `rag` profile builds large images and downloads the embedding model
+(about 13 GB) into the `reranker_cache` volume; on a fresh machine plan for half an hour or
+more, depending on the network. The embedding service (`reranker`) is **healthy only when the
+model answers**, so `--wait` returns when search and indexing can work, and
+`docker compose --profile rag ps` shows `starting` until then. Documents uploaded before that can
+fail to index; upload them again once the service is healthy. Later starts load the cached
+model in under a minute.
+
+Infinity's own start-up warm-up (a timing benchmark that added about eleven minutes on a CPU,
+on every start) is off; `INFINITY_MODEL_WARMUP=true` turns it on.
 
 ### Publish on the internet
 

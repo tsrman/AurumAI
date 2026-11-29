@@ -1088,6 +1088,15 @@ services:
     restart: unless-stopped
     profiles: ["rag"]
     command: v2 --model-id Alibaba-NLP/gte-Qwen2-1.5B-instruct --port 7997
+    # Healthy only once the model answers: the first start downloads it (several gigabytes)
+    # and the server listens only after loading it. The start period covers a slow download.
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7997/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 60m
+      start_interval: 10s
     environment:
       # Infinity downloads model weights from HuggingFace on first start; the
       # named volume below persists that cache so later starts need no
@@ -1095,6 +1104,10 @@ services:
       # first, then set HF_HUB_OFFLINE=1 — see docs/AIR_GAPPED.md.
       HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-0}"
       TRANSFORMERS_OFFLINE: "${HF_HUB_OFFLINE:-0}"
+      # Infinity's start-up warm-up is a timing benchmark that runs before it listens; on a
+      # CPU it takes about eleven minutes on every start. Turn it on only to read its
+      # throughput figures in the log.
+      INFINITY_MODEL_WARMUP: "${INFINITY_MODEL_WARMUP:-false}"
     volumes:
       - reranker_cache:/app/.cache
     # No host port — same rationale as milvus/rag-api above: only rag-api/
@@ -1111,9 +1124,22 @@ services:
     restart: unless-stopped
     profiles: ["rerank"]
     command: v2 --model-id ${RAG_RERANK_MODEL:-BAAI/bge-reranker-v2-m3} --port 7997
+    # Healthy only once the model answers: the first start downloads it (several gigabytes)
+    # and the server listens only after loading it. The start period covers a slow download.
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7997/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 60m
+      start_interval: 10s
     environment:
       HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-0}"
       TRANSFORMERS_OFFLINE: "${HF_HUB_OFFLINE:-0}"
+      # Infinity's start-up warm-up is a timing benchmark that runs before it listens; on a
+      # CPU it takes about eleven minutes on every start. Turn it on only to read its
+      # throughput figures in the log.
+      INFINITY_MODEL_WARMUP: "${INFINITY_MODEL_WARMUP:-false}"
     volumes:
       - rerank_cache:/app/.cache
     # No host port and no auth: only rag-api (rag-net) calls it.
