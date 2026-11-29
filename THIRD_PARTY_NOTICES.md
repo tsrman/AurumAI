@@ -21,7 +21,8 @@ distributed `license` file contains the MIT grant and original copyright notice.
 ## Independent container services
 
 Compose and Helm connect to independent infrastructure. PostgreSQL/pgvector,
-Keycloak, Temporal, ClickHouse, MinIO, Langfuse, etcd, Milvus, Bifrost, SearXNG and
+Keycloak, Temporal, ClickHouse, SILO (the PGSTY community fork of MinIO, AGPL-3.0-or-later,
+from `pgsty/silo`; not affiliated with MinIO, Inc.), Langfuse, etcd, Milvus, Bifrost, SearXNG and
 Infinity are not relicensed by AurumAI. Their component licenses and image-layer
 notices apply independently; an image can contain multiple differently licensed
 components. Application-image publication requires its own image/SBOM review.
