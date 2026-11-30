@@ -32,6 +32,10 @@
 # read-only, Hermes lists it and it is no draft; revoked, it is gone on the
 # next turn.
 #
+# HERMES_SANDBOX_RUNTIME=hsr runs the same acceptance on the image built around
+# hsr. It leaves that build tagged aurum-ai-hermes-sandbox:latest; run again
+# without the variable (or rebuild) before using the stack on this machine.
+#
 # Prerequisites: Docker 28+, uv, free 55436/58000/58090, no other
 # aurum-ai-hermes-egress-guard container. Never point this at a shared stack.
 set -euo pipefail
@@ -128,6 +132,7 @@ log "building images from this checkout"
 docker tag aurum-ai-postgres:latest aurum-ai-postgres:hermes-egress-test
 "${STACK[@]}" build migrate hermes-egress-guard skill-executor tool-worker mcp-everything conversation-runner >/dev/null
 "${STACK[@]}" --profile build build hermes-sandbox >/dev/null
+log "sandbox agent: $(docker run --rm --network none --entrypoint hermes aurum-ai-hermes-sandbox:latest --version 2>&1 | head -1)"
 log "starting the backend, hermes-egress and skill-executor"
 "${STACK[@]}" up -d --wait postgres redis temporal gateway keycloak minio >/dev/null
 "${STACK[@]}" up -d backend >/dev/null
@@ -403,7 +408,9 @@ SKIP_TURN=$(fixture chat-turn "$CHAT_CONVERSATION" HERMES_CLARIFY)
 chat_turn "$SKIP_TURN" HERMES_CLARIFY 4 false
 [[ "$(sql "SELECT count(*) FROM user_questions WHERE turn_id='$SKIP_TURN'")" == 0 ]] || fail "a disabled question was asked"
 ANSWER=$(sql "SELECT content FROM messages WHERE turn_id='$SKIP_TURN' AND role='assistant'")
-[[ "$ANSWER" == *HERMES_CLARIFY_DONE:*'"user_response": "skip"'* ]] || fail "the skipped question did not end: $ANSWER"
+# Hermes Agent writes JSON with a space after the colon, hsr without.
+SKIPPED_ANSWER='HERMES_CLARIFY_DONE:.*"user_response": ?"skip"'
+[[ "$ANSWER" =~ $SKIPPED_ANSWER ]] || fail "the skipped question did not end: $ANSWER"
 
 log "Hermes's memory is the user's: written back after the turn, brought into a fresh sandbox"
 MEMORY_TURN=$(fixture chat-turn "$CHAT_CONVERSATION" HERMES_MEMORY_ADD)

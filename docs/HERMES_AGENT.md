@@ -175,6 +175,12 @@ apply.
   without a wheel cannot be installed). It ships MIT attribution in
   `THIRD_PARTY_NOTICES`, and `AIR_GAPPED.md` lists it. `hermes update` cannot
   reach anything: the sandbox's only way out is hermes-egress.
+- **Experimental runtime.** A deployment that builds the image itself can set
+  `HERMES_SANDBOX_RUNTIME=hsr` to run [hsr](https://github.com/tsrman/hermes-rs),
+  a Rust rewrite of Hermes Agent, behind the same interface
+  ([differences and what is unverified](../hermes-sandbox/README.md)). The rest of
+  this document describes Hermes Agent, which stays the default and the only
+  published variant.
 - **Resources.** CPU, memory and PIDs get their own settings, well above the
   code-skill defaults: initially 2 CPU, 2 GiB of memory and 512 processes. The
   workspace volume for `HERMES_HOME` and working files has no size limit with
@@ -193,6 +199,8 @@ apply.
     every run, so the sandbox acceptance checks only the main call). Hermes also
     tries to fetch model metadata from openrouter.ai; hermes-egress refuses it.
   - `terminal.backend: local`: the sandbox is the boundary, with no nested Docker.
+    `terminal.env_passthrough` names the proxy and package-manager variables the
+    image and `start.sh` set, which `hsr` would otherwise withhold from commands.
   - `agent.disabled_toolsets`: browser, computer use, web and search, cron and
     kanban, messaging integrations, media generation and `clarify` (questions to
     the user arrive with phase 4).

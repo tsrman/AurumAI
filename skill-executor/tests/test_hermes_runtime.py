@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import tarfile
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -235,7 +237,25 @@ def test_generated_config_disables_unneeded_toolsets() -> None:
 
     assert config["approvals"] == {"mode": "off"}
     assert {"web", "browser", "cronjob", "computer_use", "connections"} <= set(config["agent"]["disabled_toolsets"])
-    assert config["terminal"] == {"backend": "local"}
+    assert config["terminal"]["backend"] == "local" and set(config["terminal"]) == {"backend", "env_passthrough"}
+
+
+def test_generated_config_passes_the_sandbox_environment_to_terminal_commands() -> None:
+    """hsr gives a terminal command only the variables listed here (Hermes Agent
+    gives it these anyway), so the list follows what the image and start.sh set."""
+    image = Path(__file__).resolve().parents[2] / "hermes-sandbox"
+    final_stage = re.split(r"^(?=FROM )", (image / "Dockerfile").read_text(), flags=re.M)[-1]
+    env_block = re.search(r"^ENV ((?:.*\\\n)*.*)$", final_stage, re.M)
+    assert env_block is not None
+    from_image = set(re.findall(r"(?:^|\s)([A-Z][A-Z0-9_]*)=", env_block.group(1)))
+    exports = "\n".join(re.findall(r"^export (.*)$", (image / "start.sh").read_text(), re.M))
+    from_start = set(re.findall(r"(?:^|\s)([A-Za-z_]+)=", exports))
+
+    passed = hermes_config(Settings(), model="m", token=TOKEN, api_key="k")["terminal"]["env_passthrough"]
+
+    # Every command has its own HOME and PATH; HERMES_HOME holds the agent's credentials.
+    assert sorted(passed) == sorted((from_image | from_start) - {"HERMES_HOME", "HOME", "PATH"})
+    assert {"HTTPS_PROXY", "PIP_PROXY", "PYTHONUSERBASE", "CHROME_BIN"} <= set(passed)
 
 
 def test_generated_config_tells_hermes_about_its_sandbox() -> None:

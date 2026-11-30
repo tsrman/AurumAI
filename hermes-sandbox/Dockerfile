@@ -1,7 +1,11 @@
 # Fixed image for Hermes Agent sessions (docs/HERMES_AGENT.md), run by
 # skill-executor with no capabilities, a read-only root filesystem and a
 # per-sandbox internal network whose only way out is hermes-egress.
-FROM python:3.14-slim
+#
+# HERMES_RUNTIME chooses the agent that runs as `hermes`: Hermes Agent (the
+# default, and the only published variant) or `hsr`, its Rust rewrite.
+ARG HERMES_RUNTIME=hermes
+FROM python:3.14-slim AS base
 COPY LICENSE /app/LICENSE
 
 ARG AURUMAI_SOURCE_URL=""
@@ -41,15 +45,6 @@ RUN case "${TARGETARCH:-amd64}" in \
 # dependencies come from Hermes's own lock, pinned with hashes, as wheels only.
 # Upgrading is a deliberate change of both ARGs and update-requirements.sh
 # (see README.md).
-ARG HERMES_VERSION=0.22.5
-ARG HERMES_SHA256=a8f67e5ec14fea681acef6cc7ff1553f002bb6101fd2df22bfdd4b7eecc54eb2
-RUN curl -fsSL -o /tmp/hermes.tar.gz \
-        "https://github.com/NousResearch/hermes-agent/archive/refs/tags/v${HERMES_VERSION}.tar.gz" \
-    && echo "${HERMES_SHA256}  /tmp/hermes.tar.gz" | sha256sum -c - \
-    && mkdir /opt/hermes \
-    && tar -xzf /tmp/hermes.tar.gz -C /opt/hermes --strip-components=1 --no-same-owner \
-    && rm -rf /tmp/hermes.tar.gz /opt/hermes/tests /opt/hermes/.github \
-    && ln -s /opt/hermes/hermes /usr/local/bin/hermes
 # With the data libraries the agent makes charts and files with
 # (requirements-data.txt, from the same script).
 COPY requirements.txt requirements-data.txt /tmp/
@@ -57,6 +52,49 @@ RUN pip install --no-cache-dir --require-hashes --no-deps --only-binary=:all: \
         -r /tmp/requirements.txt -r /tmp/requirements-data.txt \
     && rm /tmp/requirements.txt /tmp/requirements-data.txt
 
+FROM base AS hermes-source
+ARG HERMES_VERSION=0.22.5
+ARG HERMES_SHA256=a8f67e5ec14fea681acef6cc7ff1553f002bb6101fd2df22bfdd4b7eecc54eb2
+RUN curl -fsSL -o /tmp/hermes.tar.gz \
+        "https://github.com/NousResearch/hermes-agent/archive/refs/tags/v${HERMES_VERSION}.tar.gz" \
+    && echo "${HERMES_SHA256}  /tmp/hermes.tar.gz" | sha256sum -c - \
+    && mkdir /opt/hermes \
+    && tar -xzf /tmp/hermes.tar.gz -C /opt/hermes --strip-components=1 --no-same-owner \
+    && rm -rf /tmp/hermes.tar.gz /opt/hermes/tests /opt/hermes/.github
+
+FROM base AS hermes-agent
+COPY --from=hermes-source /opt/hermes /opt/hermes
+RUN ln -s /opt/hermes/hermes /usr/local/bin/hermes
+
+# hsr (tsrman/hermes-rs, MIT): the release's static binary, verified by its
+# hash, with the pinned Hermes release's bundled skills, which start.sh seeds
+# because hsr does not. It shares the Python libraries above, so the agent has
+# the same environment in both variants. Upgrading is a deliberate change of the
+# version and both hashes (see README.md).
+FROM base AS hsr-agent
+ARG TARGETARCH
+ARG HSR_VERSION=0.7.23
+ARG HSR_SHA256_AMD64=8b8d04a43dc1172cf4d595fae2ba41e31b25c2bc6414bc05be6275d147134bb3
+ARG HSR_SHA256_ARM64=01e5d61c0ee7f607e652e0887c42d54987b3f1cbc556ea5dd160669d02484eae
+RUN case "${TARGETARCH:-amd64}" in \
+        amd64) arch=x86_64 sha256="${HSR_SHA256_AMD64}" ;; \
+        arm64) arch=aarch64 sha256="${HSR_SHA256_ARM64}" ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/hsr.tar.gz \
+        "https://github.com/tsrman/hermes-rs/releases/download/v${HSR_VERSION}/hsr-${HSR_VERSION}-${arch}-unknown-linux-musl.tar.gz" \
+    && echo "${sha256}  /tmp/hsr.tar.gz" | sha256sum -c - \
+    && mkdir /tmp/hsr /usr/local/share/hsr \
+    && tar -xzf /tmp/hsr.tar.gz -C /tmp/hsr --no-same-owner \
+    && install -m 0555 /tmp/hsr/hsr /usr/local/bin/hermes \
+    && install -m 0444 /tmp/hsr/LICENSE /usr/local/share/hsr/LICENSE \
+    && rm -rf /tmp/hsr /tmp/hsr.tar.gz \
+    && hermes --version
+COPY --from=hermes-source /opt/hermes/skills /opt/hermes/skills
+COPY --from=hermes-source /opt/hermes/LICENSE /opt/hermes/LICENSE
+ENV AURUM_HERMES_SEED_SKILLS=1
+
+FROM ${HERMES_RUNTIME}-agent
 COPY start.sh /usr/local/bin/hermes-sandbox-start
 COPY hermes_relay.py /usr/local/bin/hermes-relay
 RUN chmod 0555 /usr/local/bin/hermes-sandbox-start /usr/local/bin/hermes-relay \
