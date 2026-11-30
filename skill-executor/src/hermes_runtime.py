@@ -154,6 +154,33 @@ SKILLS_MAX = 16
 # Hermes keeps the external directories it found when it started: this one
 # exists from the start, with the config, and only its entries change.
 PLATFORM_SKILLS_DIR = "/workspace/.aurum/platform-skills"
+# What the image and start.sh set for the agent's terminal commands. hsr passes
+# a command only the variables named in terminal.env_passthrough; Hermes Agent
+# passes these anyway. HOME and PATH are each command's own.
+SANDBOX_ENVIRONMENT = (
+    "HTTPS_PROXY",
+    "https_proxy",
+    "NO_PROXY",
+    "no_proxy",
+    "PIP_PROXY",
+    "NPM_CONFIG_HTTPS_PROXY",
+    "NPM_CONFIG_NOPROXY",
+    "PYTHONUSERBASE",
+    "PYTHONDONTWRITEBYTECODE",
+    "PIP_USER",
+    "PIP_CACHE_DIR",
+    "XDG_CACHE_HOME",
+    "NPM_CONFIG_CACHE",
+    "NPM_CONFIG_PREFIX",
+    "NPM_CONFIG_UPDATE_NOTIFIER",
+    "NPM_CONFIG_FUND",
+    "MPLBACKEND",
+    "MPLCONFIGDIR",
+    "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD",
+    "PUPPETEER_SKIP_DOWNLOAD",
+    "PUPPETEER_EXECUTABLE_PATH",
+    "CHROME_BIN",
+)
 
 
 def resource_name(session_id: str) -> str:
@@ -170,7 +197,7 @@ def hermes_config(settings: Settings, *, model: str, token: str, api_key: str) -
             "default": model,
             "api_key": token,
         },
-        "terminal": {"backend": "local"},
+        "terminal": {"backend": "local", "env_passthrough": list(SANDBOX_ENVIRONMENT)},
         # The sandbox is the boundary; Hermes's hardline patterns still apply.
         "approvals": {"mode": "off"},
         # Questions to the user go through the platform's question cards, which

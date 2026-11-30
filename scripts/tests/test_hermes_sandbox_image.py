@@ -6,6 +6,7 @@ import http.server
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -81,6 +82,143 @@ def test_image_installs_by_hash_and_runs_unprivileged_without_compilers() -> Non
     assert "USER 10001:10001" in dockerfile
     assert not re.search(r"build-essential|\bgcc\b|\bg\+\+|\bmake\b", dockerfile)
     assert 'ENTRYPOINT ["/usr/local/bin/hermes-sandbox-start"]' in dockerfile
+
+
+def _stage(dockerfile: str, name: str) -> str:
+    stages = re.split(r"^(?=FROM )", dockerfile, flags=re.M)
+    return next(stage for stage in stages if re.match(rf"FROM \S+ AS {name}\n", stage))
+
+
+def test_hermes_agent_is_the_default_runtime_and_hsr_an_explicit_choice() -> None:
+    dockerfile = (IMAGE / "Dockerfile").read_text()
+    compose = (ROOT / "docker-compose.hermes.yml").read_text()
+
+    # CI and the published image build without arguments, so they stay Hermes Agent.
+    assert re.search(r"^ARG HERMES_RUNTIME=hermes$", dockerfile, re.M)
+    assert "\nFROM ${HERMES_RUNTIME}-agent\n" in dockerfile
+    assert "ln -s /opt/hermes/hermes /usr/local/bin/hermes" in _stage(dockerfile, "hermes-agent")
+    assert 'HERMES_RUNTIME: "${HERMES_SANDBOX_RUNTIME:-hermes}"' in compose
+    publish = (ROOT / ".github" / "workflows" / "publish-images.yml").read_text()
+    assert "HERMES_RUNTIME" not in publish
+
+
+def test_hsr_is_the_release_binary_verified_per_architecture_with_the_bundled_skills() -> None:
+    dockerfile = (IMAGE / "Dockerfile").read_text()
+    stage = _stage(dockerfile, "hsr-agent")
+
+    assert re.search(r"^ARG HSR_VERSION=\d+\.\d+\.\d+$", stage, re.M)
+    for arch in ("AMD64", "ARM64"):
+        assert re.search(rf"^ARG HSR_SHA256_{arch}=[0-9a-f]{{64}}$", stage, re.M)
+    assert (
+        '"https://github.com/tsrman/hermes-rs/releases/download/v${HSR_VERSION}/hsr-${HSR_VERSION}-${arch}-unknown-linux-musl.tar.gz"'
+        in stage
+    )
+    assert 'echo "${sha256}  /tmp/hsr.tar.gz" | sha256sum -c -' in stage
+    # The relay compares the agent's skills with this directory, so bundled ones never become drafts.
+    assert "COPY --from=hermes-source /opt/hermes/skills /opt/hermes/skills" in stage
+    assert "AURUM_HERMES_SEED_SKILLS=1" in stage
+    assert "AURUM_HERMES_SEED_SKILLS" not in _stage(dockerfile, "hermes-agent")
+
+
+@pytest.mark.parametrize(
+    ("seed", "sync_status", "expected"),
+    [
+        ("", 0, ["gateway run"]),
+        ("1", 0, ["skills sync --from-dir /opt/hermes/skills", "gateway run"]),
+        ("1", 1, ["skills sync --from-dir /opt/hermes/skills", "gateway run"]),
+    ],
+)
+def test_start_script_seeds_bundled_skills_only_for_hsr_and_survives_a_failure(
+    tmp_path: Path, seed: str, sync_status: int, expected: list[str]
+) -> None:
+    workspace = tmp_path / "workspace"
+    (workspace / ".hermes").mkdir(parents=True)
+    (workspace / ".aurum").mkdir()
+    (workspace / ".hermes" / "config.yaml").write_text("{}")
+    (workspace / ".aurum" / "proxy").write_text("http://proxy.invalid:3128")
+    calls = tmp_path / "calls"
+    agent = tmp_path / "hermes"
+    agent.write_text(f'#!/bin/sh\necho "$*" >> {calls}\n[ "$1" != skills ] || exit {sync_status}\n')
+    agent.chmod(0o755)
+    script = tmp_path / "start.sh"
+    script.write_text((IMAGE / "start.sh").read_text().replace("/workspace", str(workspace)))
+
+    environment = {
+        "PATH": f"{tmp_path}:/usr/bin:/bin",
+        "HERMES_HOME": str(workspace / ".hermes"),
+        "HOME": str(workspace / "home"),
+        "AURUM_HERMES_SEED_SKILLS": seed,
+    }
+    subprocess.run(["sh", str(script)], env=environment, check=True, timeout=30)
+
+    assert calls.read_text().splitlines() == expected
+
+
+@pytest.mark.parametrize(
+    ("seed", "version", "migrate_status", "migrated"),
+    [("1", 32, 0, True), ("1", 33, 0, False), ("1", 32, 1, False), ("", 32, 0, False)],
+)
+def test_start_script_migrates_a_hermes_agent_database_for_hsr_and_keeps_the_original(
+    tmp_path: Path, seed: str, version: int, migrate_status: int, migrated: bool
+) -> None:
+    workspace = tmp_path / "workspace"
+    home = workspace / ".hermes"
+    home.mkdir(parents=True)
+    (workspace / ".aurum").mkdir()
+    (home / "config.yaml").write_text("{}")
+    (workspace / ".aurum" / "proxy").write_text("http://proxy.invalid:3128")
+    # A row only the write-ahead log holds, as a stopped agent can leave it.
+    writer = (
+        "import os, sqlite3, sys\n"
+        "db = sqlite3.connect(sys.argv[1]); db.execute('PRAGMA journal_mode=WAL')\n"
+        "db.execute('CREATE TABLE schema_version(version INTEGER)')\n"
+        "db.execute('INSERT INTO schema_version VALUES (?)', (int(sys.argv[2]),))\n"
+        "db.execute('CREATE TABLE kept(note TEXT)'); db.execute(\"INSERT INTO kept VALUES ('history')\")\n"
+        "db.commit(); os._exit(0)\n"
+    )
+    subprocess.run([sys.executable, "-c", writer, str(home / "state.db"), str(version)], check=True)
+    # hsr's `sessions migrate --output PATH` writes a migrated copy.
+    migrate = (
+        "import sqlite3, sys\n"
+        f"source = sqlite3.connect('{home}/state.db'); target = sqlite3.connect(sys.argv[1])\n"
+        "source.backup(target); target.execute('UPDATE schema_version SET version = 33'); target.commit()\n"
+    )
+    (tmp_path / "migrate.py").write_text(migrate)
+    agent = tmp_path / "hermes"
+    agent.write_text(
+        '#!/bin/sh\n[ "$1" = sessions ] || exit 0\n'
+        f'[ {migrate_status} = 0 ] || {{ echo partial > "$4"; exit {migrate_status}; }}\n'
+        f'exec {sys.executable} {tmp_path}/migrate.py "$4"\n'
+    )
+    agent.chmod(0o755)
+    script = tmp_path / "start.sh"
+    script.write_text((IMAGE / "start.sh").read_text().replace("/workspace", str(workspace)))
+
+    environment = {"PATH": f"{tmp_path}:/usr/bin:/bin", "HERMES_HOME": str(home), "HOME": str(workspace / "home"), "AURUM_HERMES_SEED_SKILLS": seed}
+    subprocess.run(["sh", str(script)], env=environment, check=True, timeout=30)
+
+    def read(name: str) -> tuple[int, str]:
+        db = sqlite3.connect(home / name)
+        try:
+            return db.execute("SELECT version FROM schema_version").fetchone()[0], db.execute("SELECT note FROM kept").fetchone()[0]
+        finally:
+            db.close()
+
+    assert not (home / "state.db.migrated").exists()
+    assert read("state.db") == (33 if migrated else version, "history")
+    assert (home / "state.db.v32").exists() is migrated
+    if migrated:
+        assert read("state.db.v32") == (32, "history")
+
+
+def test_smoke_accepts_a_skipped_question_in_either_json_spacing() -> None:
+    smoke = (ROOT / "smoke-test-hermes-sandbox.sh").read_text()
+    pattern = re.search(r"^SKIPPED_ANSWER='(.*)'$", smoke, re.M)
+
+    assert pattern is not None
+    for answer in ('"user_response": "skip"', '"user_response":"skip"'):
+        assert re.search(pattern.group(1), f"HERMES_CLARIFY_DONE:{{{answer}}}")
+    assert not re.search(pattern.group(1), 'HERMES_CLARIFY_DONE:{"user_response": null}')
 
 
 def test_start_script_keeps_secrets_out_of_the_container_environment() -> None:

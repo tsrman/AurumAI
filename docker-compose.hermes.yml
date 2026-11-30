@@ -39,6 +39,9 @@ services:
   hermes-sandbox:
     build:
       context: ./hermes-sandbox
+      args:
+        # `hsr` builds the same image around hsr instead of Hermes Agent.
+        HERMES_RUNTIME: "${HERMES_SANDBOX_RUNTIME:-hermes}"
     image: aurum-ai-hermes-sandbox:latest
     profiles: ["build"]
 
