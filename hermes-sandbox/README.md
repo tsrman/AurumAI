@@ -48,8 +48,16 @@ the same name. The variant differs as follows.
   workspaces). If the migration fails, the database is left as it was and runs in
   that sandbox fail with `hsr`'s read-only schema error.
 
-Not yet verified with `hsr`: a real model, long conversations that reach context
-compression, `pip` and `npm` through the egress proxy, and `arm64`.
+Checked with `hsr` 0.7.30 and one real model (`deepseek-flash-1017`): the sandbox
+acceptance passes; the real-model browser scenario passed on the second of two runs,
+including `pip` through the egress proxy (in the first run one model call returned a
+single letter and no tool call; the cause is unknown); and in 40-turn conversations
+sent straight to the Runs API, compression forced by a low
+`compression.threshold_tokens` kept the planted facts. With the platform's configuration this model's 1M window was not
+filled, so compression did not run.
+
+Not yet verified with `hsr`: long conversations through the platform's UI, other
+models, `npm` through the egress proxy, and `arm64`.
 
 To upgrade it, set `HSR_VERSION`, `HSR_SHA256_AMD64` and `HSR_SHA256_ARM64` to the
 release's `*-unknown-linux-musl.tar.gz.sha256` values and run the acceptance with

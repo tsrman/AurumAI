@@ -6,8 +6,9 @@
 
 - Experimental: the Hermes sandbox image can be built around [hsr](https://github.com/tsrman/hermes-rs),
   a Rust rewrite of Hermes Agent (`HERMES_SANDBOX_RUNTIME=hsr`). Hermes Agent stays the default and the
-  only published image. `hsr` migrates the database of an existing workspace and keeps the original. Not yet verified with a real model, long conversations, proxied `pip`/`npm` or
-  `arm64`.
+  only published image. `hsr` migrates the database of an existing workspace and keeps the original.
+  The image pins `hsr` 0.7.30, checked with one real model; long conversations through the UI, proxied
+  `npm` and `arm64` are not verified.
 
 ### Fixed
 
