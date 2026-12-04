@@ -2,9 +2,13 @@
 
 import base64
 import binascii
+import importlib
 import json
+import pkgutil
 import sys
 from typing import Any
+
+import pypdf
 
 from src.extraction import ExtractionFailed, extract_html, extract_pdf
 from src.parser_sandbox import ParserFailed, install_sandbox
@@ -40,8 +44,20 @@ def _parse_request(value: Any) -> dict[str, object]:
     }
 
 
+def _load_pdf_modules() -> None:
+    """Import all of pypdf: it loads some modules only when a document needs them,
+    which fails once the sandbox has taken away file access."""
+    for module in pkgutil.walk_packages(pypdf.__path__, f"{pypdf.__name__}."):
+        try:
+            importlib.import_module(module.name)
+        except ImportError:
+            # A module for an optional dependency that is not installed.
+            continue
+
+
 def main() -> None:
     try:
+        _load_pdf_modules()
         install_sandbox()
         request: Any = json.load(sys.stdin.buffer)
         response = _parse_request(request)
