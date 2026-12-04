@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.0.11 (2026-12-04)
+
+The embedding services report healthy only when they can serve, an experimental `hsr` Hermes sandbox image, and dependency updates.
 
 ### Added
 
@@ -19,6 +21,16 @@
   becomes healthy in under a minute.
 - The quickstart and deployment guide state the real disk need of knowledge search (about 40 GB more)
   and what happens on its first start.
+
+### Changed
+
+- `gunicorn` 27 in `business-backend` and `rag-api`: among other stricter HTTP parsing, a request whose
+  `Transfer-Encoding` does not end with `chunked` is now answered with 400.
+- `web-tools` reads PDFs with `pypdf` 7.2.0, which brings upstream security fixes. Its confined parser now
+  imports all of `pypdf` before it gives up file access, since the new version loads modules while parsing.
+- Other dependency updates: `fastapi`, `redis`, `temporalio`, `httpx` 0.29, `sse-starlette` and
+  `pydantic` in the Python services; `docling` 2.154 and `langchain` in the RAG worker; `next` 16.4.6,
+  `next-intl` 4.16 and other packages in both UIs; Alpine 3.24.4 in the egress images.
 
 ## v0.0.10 (2026-11-29)
 

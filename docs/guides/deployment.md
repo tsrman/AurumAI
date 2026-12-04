@@ -106,6 +106,12 @@ model answers**, so `--wait` returns when search and indexing can work, and
 fail to index; upload them again once the service is healthy. Later starts load the cached
 model in under a minute.
 
+The download can stop making progress while the container keeps running; Docker does not restart
+it, and `--wait` fails once the healthcheck gives up after about an hour. Follow
+`docker compose --profile rag logs -f reranker` and the size of the volume, and if nothing moves for
+many minutes run `docker restart aurum-ai-reranker`. In the one case we saw, the download went on
+after the restart.
+
 Infinity's own start-up warm-up (a timing benchmark that added about eleven minutes on a CPU,
 on every start) is off; `INFINITY_MODEL_WARMUP=true` turns it on.
 
