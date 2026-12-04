@@ -15,6 +15,7 @@ from src.parser_sandbox import (
     sandbox_available,
 )
 from src.transport import Download
+from tests.test_extraction import _pdf
 
 
 SERVICE_ROOT = Path(__file__).parents[1]
@@ -63,6 +64,30 @@ async def test_pdf_magic_selects_pdf_parser_even_with_generic_content_type() -> 
         Download(
             final_url="https://example.org/report",
             content_type="application/octet-stream",
+            body=document,
+        ),
+        remaining_seconds=5,
+    )
+
+    assert "PDF text" in result.text
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        pytest.param(_pdf("PDF text", compressed=True), id="compressed-stream"),
+        pytest.param(_pdf("PDF text", inline_image=True), id="inline-image"),
+    ],
+)
+async def test_the_isolated_parser_has_every_pdf_module_before_it_loses_file_access(
+    document: bytes,
+) -> None:
+    """pypdf imports some of its modules only when a document needs them, which the
+    confined worker can no longer do: it may not open files."""
+    result = await parse_isolated(
+        Download(
+            final_url="https://example.org/report",
+            content_type="application/pdf",
             body=document,
         ),
         remaining_seconds=5,
