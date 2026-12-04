@@ -942,7 +942,7 @@ async def chat_stream(
         else:
             await _mark_interaction_turn_unavailable(session, user, conv.id, turn_id)
         await pubsub.unsubscribe(channel)
-        await pubsub.aclose()  # type: ignore[no-untyped-call]
+        await pubsub.aclose()
         logger.warning("runner_runtime_unavailable", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -1036,7 +1036,7 @@ async def chat_stream(
         else:
             await _mark_interaction_turn_unavailable(session, user, conv.id, turn_id)
         await pubsub.unsubscribe(channel)
-        await pubsub.aclose()  # type: ignore[no-untyped-call]
+        await pubsub.aclose()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Runner runtime unavailable",
