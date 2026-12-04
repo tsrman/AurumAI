@@ -162,7 +162,7 @@ async def get_turn_events(
         )
     except InteractionNotFound as exc:
         await pubsub.unsubscribe(channel)
-        await pubsub.aclose()  # type: ignore[no-untyped-call]
+        await pubsub.aclose()
         raise _not_found() from exc
 
     # End the request's read transaction before streaming. Its session would otherwise

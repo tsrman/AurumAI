@@ -61,7 +61,7 @@ class EventBus:
             # and every /v1/* route (rate-limiter, session_manager, ...) starts
             # failing with "Too many connections".
             await pubsub.unsubscribe(channel)
-            await pubsub.aclose()  # type: ignore[no-untyped-call]
+            await pubsub.aclose()
 
     async def subscribe(
         self, channel: str, timeout_seconds: int = 120
