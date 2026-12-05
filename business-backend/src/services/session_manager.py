@@ -761,12 +761,10 @@ class SessionManager:
         cleanup_stale_pool, reap_idle, terminate) starts from a Redis record
         and looks up the container it names — so a container whose record is
         gone is invisible to all of them and stays on the host forever. That
-        is the normal state after a host reboot: the `redis` service has no
-        volume (see docker-compose.yml), so every session_containers entry and
-        the whole pool list are gone, while Docker still has the containers
-        themselves sitting there as Exited. cleanup_stale_pool() also drops
-        entries without deleting the container, leaking one each time a pool
-        container dies on its own.
+        happens when the Redis data is deleted (`docker compose down -v`) while
+        runner containers, which Compose does not manage, stay behind.
+        cleanup_stale_pool() also drops entries without deleting the container,
+        leaking one each time a pool container dies on its own.
 
         Hence this sweep goes the other way round: ask Docker what runner
         containers exist, and remove the ones Redis can't account for. Dead

@@ -1,6 +1,6 @@
 # Conversation folders
 
-Status: scope approved and implemented 2026-12-05. Target: the release after v0.0.11.
+Status: scope approved and implemented 2026-12-05. Released in v0.0.12.
 
 ## Goal
 

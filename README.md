@@ -209,10 +209,17 @@ The [documentation index](docs/README.md) lists everything by audience.
 ## Stop
 
 ```bash
-docker compose down
+./stop.sh
 ```
 
-Data volumes are retained. `docker compose down -v` also deletes volume data;
+This stops the backend, removes the conversation runners and runs
+`docker compose down`. `docker compose down` alone leaves the runners and their
+network behind, because the backend creates them through the Docker API. Anything a
+runner is doing is lost; the script refuses while a question may be waiting for a
+user's answer, or when runners exist and the database is not running to tell
+(`--force` overrides).
+
+Data volumes are retained. `./stop.sh -v` also deletes volume data;
 use it only when intentionally discarding a disposable development installation.
 
 Authorization UI acceptance: `./smoke-test-authorization-ui.sh` verifies both Keycloak audiences and live resource grants. Run it exclusively with trace capture disabled; keep the private journal if exact-owned recovery fails. See the testing guide for prerequisites.

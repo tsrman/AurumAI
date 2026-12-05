@@ -26,7 +26,7 @@ assistant's own answers are not translated: they follow the language you write i
 
 ## The chat window
 
-![An empty chat with the agent list, the composer and the pickers](../assets/screenshots/chat-empty.png)
+![An empty chat with the agent list, folders and recent conversations, the composer and the pickers](../assets/screenshots/chat-empty.png)
 
 - **Sidebar.** **New chat** starts a conversation. **Agents** lists the ordinary chat and
   the agents your administrator created and granted to you, each with its own model,

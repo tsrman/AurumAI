@@ -81,8 +81,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         # Runs right after cleanup_stale because it covers what cleanup_stale
         # structurally cannot: containers whose Redis record is gone entirely,
-        # which is every runner container after a host reboot (redis has no
-        # volume, so its state does not survive one).
+        # for example after the Redis data was deleted.
         await session_manager.sweep_orphans()
     except Exception:
         logger.warning("sweep_orphans failed at startup", exc_info=True)

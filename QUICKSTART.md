@@ -106,8 +106,10 @@ Use the RAG guide; do not equate an empty search with successful indexing.
 ## Stop while preserving data
 
 ```bash
-docker compose down
+./stop.sh
 ```
+
+It also removes the conversation runners, which `docker compose down` leaves behind.
 
 Delete volumes only for an intentionally disposable installation. Existing Redis
 volumes are not automatically downgraded to the source release's Redis 7.2 image;

@@ -22,8 +22,8 @@ For long-lived payload data that you archive on purpose, see
 | Knowledge-base vectors | Milvus and etcd (`milvus_data`, `etcd_data`) | Rebuildable from the documents |
 | Secrets | `.env` | Without it the data cannot be used; see [secrets](secrets.md) |
 
-`docker compose down` keeps the volumes. `docker compose down -v` deletes them; it is
-never a repair step.
+`./stop.sh` (see [stopping](../guides/operations.md#stopping)) keeps the volumes.
+`./stop.sh -v` deletes them; it is never a repair step.
 
 ## Backing up
 
