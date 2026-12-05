@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from functools import partial
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -10,6 +11,7 @@ from src.core.authorization_dependencies import authorization_subject
 from src.core.dependencies import get_org_db_session
 from src.schemas.common import ApiResponse, Meta
 from src.schemas.interaction import QuestionResponse, SubmitAnswerRequest
+from src.services.conversation_access import conversation_access
 from src.services.interaction import (
     InteractionAccessDenied,
     InteractionConflict,
@@ -43,8 +45,12 @@ async def list_questions(
     session: AsyncSession = Depends(get_org_db_session),
 ) -> ApiResponse[list[QuestionResponse]]:
     try:
-        questions = await interaction_service.list_questions(
-            session, authorization_subject(user), conversation_id
+        questions = await conversation_access.read(
+            session,
+            user,
+            conversation_id,
+            partial(interaction_service.list_questions, session, authorization_subject(user), conversation_id),
+            InteractionNotFound,
         )
     except (InteractionNotFound, InteractionAccessDenied, InteractionConflict) as exc:
         raise _translate(exc) from exc

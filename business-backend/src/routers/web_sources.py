@@ -1,7 +1,8 @@
-"""Owner-only web source history for a conversation turn."""
+"""Web source history for a conversation turn, for the owner and viewers."""
 
 import uuid
 from datetime import UTC, datetime
+from functools import partial
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,6 +13,7 @@ from src.core.authorization_dependencies import authorization_subject
 from src.core.dependencies import get_org_db_session
 from src.schemas.common import ApiResponse, Meta
 from src.schemas.web_tools import WebSourceResponse
+from src.services.conversation_access import conversation_access
 from src.services.web_tools import WebToolExecutionError, web_tools_service
 
 
@@ -33,11 +35,18 @@ async def get_sources(
     session: AsyncSession = Depends(get_org_db_session),
 ) -> ApiResponse[list[WebSourceResponse]]:
     try:
-        sources = await web_tools_service.list_sources(
+        sources = await conversation_access.read(
             session,
-            authorization_subject(user),
+            user,
             conversation_id,
-            turn_id,
+            partial(
+                web_tools_service.list_sources,
+                session,
+                authorization_subject(user),
+                conversation_id,
+                turn_id,
+            ),
+            WebToolExecutionError,
         )
     except WebToolExecutionError as exc:
         if exc.code == "interaction_not_found":

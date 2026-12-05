@@ -27,6 +27,9 @@ class _Session:
     async def rollback(self) -> None:
         self.rolled_back = True
 
+    async def scalar(self, *_) -> None:  # noqa: ANN002
+        """No conversation for the share lookup that follows a refused owner read."""
+
 
 class _Service:
     def __init__(self, question) -> None:

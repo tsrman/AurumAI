@@ -1,11 +1,14 @@
 from typing import List, Literal, Optional, Tuple
 from uuid import UUID
-from sqlalchemy import select, desc, func, and_, or_
+from sqlalchemy import Select, select, desc, func, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.core.authorization_types import AuthorizationSubject
 from src.models.conversation import Conversation
+from src.models.conversation_share import ConversationShare
 from src.models.conversation_folder import ConversationFolderItem
 from src.models.data_identity import ConversationIdentity
 from src.repositories.base import BaseRepository
+from src.services.conversation_access import shared_with
 
 
 class ConversationRepository(BaseRepository[Conversation]):
@@ -31,9 +34,6 @@ class ConversationRepository(BaseRepository[Conversation]):
         cursor: Optional[str] = None,
         folder: UUID | Literal["none"] | None = None,
     ) -> Tuple[List[Conversation], bool]:
-        # Sort by last activity, falling back to creation time for conversations
-        # that haven't had a message yet (last_message_at is null until then).
-        sort_key = func.coalesce(Conversation.last_message_at, Conversation.created_at)
         stmt = select(Conversation).join(ConversationIdentity, ConversationIdentity.id == Conversation.id).where(
             ConversationIdentity.lifecycle == "active",
             Conversation.user_id == user_id,
@@ -50,6 +50,31 @@ class ConversationRepository(BaseRepository[Conversation]):
             else:
                 stmt = stmt.where(Conversation.id.in_(filed.where(ConversationFolderItem.folder_id == folder)))
 
+        return await self._by_activity(session, stmt, limit, cursor)
+
+    async def list_shared(
+        self,
+        session: AsyncSession,
+        subject: AuthorizationSubject,
+        limit: int = 20,
+        cursor: Optional[str] = None,
+    ) -> Tuple[List[Conversation], bool]:
+        """Conversations of others that name this person in a share."""
+        stmt = select(Conversation).join(ConversationIdentity, ConversationIdentity.id == Conversation.id).where(
+            ConversationIdentity.lifecycle == "active",
+            Conversation.org_id == subject.org_id,
+            Conversation.user_id != subject.user_id,
+            Conversation.status != "deleted",
+            Conversation.id.in_(select(ConversationShare.conversation_id).where(shared_with(subject))),
+        )
+        return await self._by_activity(session, stmt, limit, cursor)
+
+    async def _by_activity(
+        self, session: AsyncSession, stmt: Select[tuple[Conversation]], limit: int, cursor: Optional[str]
+    ) -> Tuple[List[Conversation], bool]:
+        # Sort by last activity, falling back to creation time for conversations
+        # that haven't had a message yet (last_message_at is null until then).
+        sort_key = func.coalesce(Conversation.last_message_at, Conversation.created_at)
         if cursor:
             try:
                 cursor_conv = await self.get(session, cursor)

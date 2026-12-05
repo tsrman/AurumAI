@@ -44,7 +44,10 @@ from src.services.skill_grant_provisioning import (
 #
 # This mirrors the legacy-to-v2 translation table in the design doc, where the
 # only capability an ordinary member held (`chat:write`) maps to `chat.send`.
-DEFAULT_ORGANIZATION_CAPABILITIES: tuple[Capability, ...] = (Capability.CHAT_SEND,)
+DEFAULT_ORGANIZATION_CAPABILITIES: tuple[Capability, ...] = (
+    Capability.CHAT_SEND,
+    Capability.CONVERSATIONS_SHARE,
+)
 
 
 @dataclass(frozen=True, slots=True)

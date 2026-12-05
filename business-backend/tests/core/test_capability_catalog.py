@@ -15,6 +15,7 @@ def test_default_catalog_exposes_the_approved_capabilities_in_stable_order() -> 
         "admin.users.write",
         "agents.hermes",
         "chat.send",
+        "conversations.share",
         "images.generate",
         "sharing.manage",
         "web.access",

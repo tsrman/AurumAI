@@ -94,7 +94,7 @@ async def test_dry_run_reports_the_plan_and_writes_nothing(orgs, capsys) -> None
 async def test_apply_seeds_capabilities_and_model_grants(orgs, capsys) -> None:
     assert await provision_org.run(["--org-id", str(orgs[0]), "--apply"]) == 0
 
-    assert await _seeded(orgs[0]) == ({"chat.send"}, {"gpt-4o-mini"})
+    assert await _seeded(orgs[0]) == ({"chat.send", "conversations.share"}, {"gpt-4o-mini"})
     assert str(orgs[0]) in capsys.readouterr().out
 
 
@@ -104,7 +104,7 @@ async def test_apply_is_repeatable(orgs) -> None:
     assert await provision_org.run(["--org-id", str(orgs[0]), "--apply"]) == 0
     assert await provision_org.run(["--org-id", str(orgs[0]), "--apply"]) == 0
 
-    assert await _seeded(orgs[0]) == ({"chat.send"}, {"gpt-4o-mini"})
+    assert await _seeded(orgs[0]) == ({"chat.send", "conversations.share"}, {"gpt-4o-mini"})
 
 
 async def test_several_organizations_in_one_run(orgs) -> None:
@@ -115,8 +115,8 @@ async def test_several_organizations_in_one_run(orgs) -> None:
         == 0
     )
 
-    assert await _seeded(orgs[0]) == ({"chat.send"}, {"gpt-4o-mini"})
-    assert await _seeded(orgs[1]) == ({"chat.send"}, {"gpt-4o-mini"})
+    assert await _seeded(orgs[0]) == ({"chat.send", "conversations.share"}, {"gpt-4o-mini"})
+    assert await _seeded(orgs[1]) == ({"chat.send", "conversations.share"}, {"gpt-4o-mini"})
 
 
 async def test_all_finds_every_organization_including_pre_existing_ones(
@@ -146,7 +146,7 @@ async def test_an_unknown_organization_fails_that_one_and_not_the_run(
     assert exit_code == 1
     assert str(missing) in capsys.readouterr().err
     # The organization that does exist still got its defaults.
-    assert await _seeded(orgs[0]) == ({"chat.send"}, {"gpt-4o-mini"})
+    assert await _seeded(orgs[0]) == ({"chat.send", "conversations.share"}, {"gpt-4o-mini"})
 
 
 async def test_requires_an_explicit_target() -> None:

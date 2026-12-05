@@ -319,12 +319,15 @@ class WebToolsService:
         subject: AuthorizationSubject,
         conversation_id: UUID,
         turn_id: UUID,
+        *,
+        owner_id: UUID | None = None,
     ) -> list[WebSourceResponse]:
+        owner = owner_id or subject.user_id
         conversation = await session.scalar(
             select(Conversation).where(
                 Conversation.org_id == subject.org_id,
                 Conversation.id == conversation_id,
-                Conversation.user_id == subject.user_id,
+                Conversation.user_id == owner,
             )
         )
         if conversation is None:
@@ -334,7 +337,7 @@ class WebToolsService:
                 InteractionTurn.org_id == subject.org_id,
                 InteractionTurn.id == turn_id,
                 InteractionTurn.conversation_id == conversation_id,
-                InteractionTurn.owner_id == subject.user_id,
+                InteractionTurn.owner_id == owner,
             )
         )
         if turn is None:

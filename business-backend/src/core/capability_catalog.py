@@ -8,6 +8,7 @@ class Capability(StrEnum):
     ADMIN_USERS_WRITE = "admin.users.write"
     AGENTS_HERMES = "agents.hermes"
     CHAT_SEND = "chat.send"
+    CONVERSATIONS_SHARE = "conversations.share"
     IMAGES_GENERATE = "images.generate"
     SHARING_MANAGE = "sharing.manage"
     WEB_ACCESS = "web.access"
@@ -17,7 +18,7 @@ class Capability(StrEnum):
 
 
 CAPABILITY_VALUES_SQL = (
-    "'admin.users.read', 'admin.users.write', 'agents.hermes', 'chat.send', 'images.generate', "
+    "'admin.users.read', 'admin.users.write', 'agents.hermes', 'chat.send', 'conversations.share', 'images.generate', "
     "'sharing.manage', 'web.access', 'workspace.agents.create', "
     "'workspace.knowledge.create', 'workspace.skills.create'"
 )
@@ -80,6 +81,11 @@ CAPABILITY_CATALOG = CapabilityCatalog(
             Capability.CHAT_SEND,
             "Send chat messages",
             "Start and continue AI conversations.",
+        ),
+        CapabilityDefinition(
+            Capability.CONVERSATIONS_SHARE,
+            "Share conversations",
+            "Let other users and groups of the organization read one's own conversations.",
         ),
         CapabilityDefinition(
             Capability.IMAGES_GENERATE,

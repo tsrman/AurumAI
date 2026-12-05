@@ -37,7 +37,7 @@ async def _grants(db, org_id: uuid.UUID, resource_type: str) -> set[str]:
     return set(rows.scalars())
 
 
-async def test_a_new_organization_can_send_chat_and_nothing_else(db) -> None:
+async def test_a_new_organization_can_send_and_share_chats_and_nothing_else(db) -> None:
     """Default-deny means the seeded set is the whole product surface a member
     gets on day one — so it is asserted exactly, not just checked for chat.send.
     Anything added here hands every member of every new organization a new
@@ -53,8 +53,8 @@ async def test_a_new_organization_can_send_chat_and_nothing_else(db) -> None:
             OrganizationCapability.org_id == org.id
         )
     )
-    assert set(rows.scalars()) == {Capability.CHAT_SEND.value}
-    assert DEFAULT_ORGANIZATION_CAPABILITIES == (Capability.CHAT_SEND,)
+    assert set(rows.scalars()) == {Capability.CHAT_SEND.value, Capability.CONVERSATIONS_SHARE.value}
+    assert DEFAULT_ORGANIZATION_CAPABILITIES == (Capability.CHAT_SEND, Capability.CONVERSATIONS_SHARE)
 
 
 async def test_every_chat_model_the_gateway_reports_becomes_organization_readable(
@@ -123,7 +123,7 @@ async def test_provisioning_twice_changes_nothing(db) -> None:
             AccessGrant.org_id == org.id, AccessGrant.resource_type == "model"
         )
     )
-    assert len(list(capabilities.scalars())) == 1
+    assert len(list(capabilities.scalars())) == len(DEFAULT_ORGANIZATION_CAPABILITIES)
     assert len(list(grants.scalars())) == 1
 
 
@@ -152,5 +152,6 @@ async def test_provisioning_never_revokes_what_an_admin_changed(db) -> None:
     )
     assert set(rows.scalars()) == {
         Capability.CHAT_SEND.value,
+        Capability.CONVERSATIONS_SHARE.value,
         Capability.WORKSPACE_SKILLS_CREATE.value,
     }

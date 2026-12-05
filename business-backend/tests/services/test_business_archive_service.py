@@ -139,6 +139,34 @@ async def test_an_archived_conversation_keeps_its_folder_and_returns_to_it(archi
     assert await filed_in() == folder
 
 
+async def test_an_archived_conversation_is_shared_again_when_restored(archive_fixture, tmp_path):
+    from src.services.archive.service import ArchiveService
+
+    sessions, org, conversation = archive_fixture
+    async with sessions() as s:
+        owner = await s.scalar(
+            text("SELECT user_id FROM conversation_identities WHERE id=:c"), dict(c=conversation)
+        )
+        await s.execute(
+            text("INSERT INTO conversation_shares(id,org_id,conversation_id,user_id) VALUES(:i,:o,:c,:u)"),
+            dict(i=uuid4(), o=org, c=conversation, u=owner),
+        )
+        await s.commit()
+    service = ArchiveService(sessions, LocalArchiveStorage(tmp_path / "objects"))
+
+    async def shares():
+        async with sessions() as s:
+            return await s.scalar(
+                text("SELECT count(*) FROM conversation_shares WHERE conversation_id=:c"),
+                dict(c=conversation),
+            )
+
+    archive_id = (await service.run(org, conversation, apply=True))["archive_id"]
+    assert await shares() == 1
+    await service.restore(org, archive_id, apply=True)
+    assert await shares() == 1
+
+
 class LocalArchiveStorage:
     def __init__(self, root):
         self.root = root
