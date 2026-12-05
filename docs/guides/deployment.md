@@ -52,8 +52,8 @@ that is failing.
 | `http://localhost:3001` | Langfuse |
 
 Log in at the chat address as `user` / `user`, or at the admin address as `admin` /
-`admin`; `user2` and `admin2` belong to a second organization. These development
-accounts are realm fixtures: replace them before real use.
+`admin`; `user2` and `admin2` are a second member and administrator of the same
+organization. These development accounts are realm fixtures: replace them before real use.
 
 With `APP_DEBUG=true` and no model gateway configured, answers come from a
 development mock. That still exercises login, API, Temporal and the conversation
