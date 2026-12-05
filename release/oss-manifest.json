@@ -45,6 +45,7 @@
     "install-platform.sh",
     "seed-skills.sh",
     "start-with-llm-gateway.sh",
+    "stop.sh",
     "docs/**",
     ".gitleaks.toml"
   ],

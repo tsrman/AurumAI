@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.0.12 (2026-12-05)
+
+Conversation folders, a conversation API that keeps the platform's own fields to the platform,
+`./stop.sh`, and `hsr` 0.7.31 in the experimental sandbox image.
 
 ### Added
 
@@ -12,6 +15,19 @@
   conversation responses gain `folderId`, and requests without the new parameters behave as before.
   The upgrade runs a database migration that adds two tables. An archived conversation keeps its
   folder and returns to it when restored, if the folder still exists.
+- `./stop.sh` stops a Compose installation together with its conversation runners, which
+  `docker compose down` leaves running with their network. It refuses while a question may be
+  waiting for a user's answer, or when runners exist and the database cannot tell, unless `--force`
+  is given. Hermes sandboxes are not removed, and
+  runners still survive an upgrade until they are reaped (refs
+  [#269](https://github.com/tsrman/AurumAI/issues/269)).
+
+### Changed
+
+- The experimental `hsr` sandbox image pins `hsr` 0.7.31, which reuses the summary of compacted
+  history instead of summarizing it again on every turn
+  ([tsrman/hermes-rs#36](https://github.com/tsrman/hermes-rs/issues/36)). The default Hermes Agent
+  image is unchanged.
 
 ### Fixed
 
@@ -19,7 +35,7 @@
   Replacing `metadata` used to drop or rebind the Hermes agent that owns the conversation's workspace,
   moving the workspace off that agent's limits, and `status` accepted any value, including `deleted`
   without cancelling the active turn. `PATCH /v1/conversations/{id}` now refuses `status` and other
-  unknown fields, and neither create nor update accepts the platform's metadata keys (422).
+  unknown fields, and neither create nor update accepts the platform's metadata keys (400).
 
 ## v0.0.11 (2026-12-04)
 

@@ -94,8 +94,25 @@ tested restore are in [backup and recovery](../operations/backup-recovery.md).
 | Keycloak's data (in the `aurum_ai` database) | Accounts, roles, clients |
 | Milvus (`milvus_data`, `etcd_data`) | Knowledge-base vectors (rebuildable from documents) |
 
-`docker compose down` stops the stack and keeps volumes. `docker compose down -v` deletes
-them: it is not a repair step.
+## Stopping
+
+`./stop.sh` stops a Compose installation and keeps its volumes. The backend creates
+conversation runners through the Docker API, so Compose does not manage them and
+`docker compose down` alone leaves them, and their network, running. The script stops
+the backend, removes the runners attached to this installation's runner network
+(`RUNNER_DOCKER_NETWORK`) and runs `docker compose down`.
+
+* Anything a runner is doing is lost. The script changes nothing while a question may
+  be waiting for, or processing, a user's answer, when the database cannot be asked,
+  or when runners exist and the database is not running; start it with
+  `docker compose up -d --wait postgres`, or override with `./stop.sh --force`.
+* `./stop.sh -v` also deletes the volumes: it is not a repair step.
+* Compose files, project and profiles are selected with `COMPOSE_FILE`,
+  `COMPOSE_PROJECT_NAME` and `COMPOSE_PROFILES`; `-f`, `-p` and `--env-file` are not
+  accepted.
+* Hermes sandboxes, which `skill-executor` creates and manages, are not removed.
+* Runners also survive an upgrade done with `docker compose up -d --build`, until they
+  are reaped.
 
 ## Data lifecycle
 

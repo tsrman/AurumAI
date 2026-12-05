@@ -662,7 +662,7 @@ pool size of zero because there is no warm pool on Kubernetes.
   except those a durable wait protects (a pending question or confirmation).
 * **Startup sweeps.** `cleanup_stale` removes records whose runtime is gone;
   `sweep_orphans` removes labelled runtime objects whose Redis record is gone, which is
-  every runner after a host reboot because Redis has no volume.
+  for example every runner left on the host after the Redis data is deleted.
 * **Kubernetes safety.** Deletion verifies release and conversation labels and the Pod UID
   first, under a Redis lease sized to the full reconciliation budget, so a slow reconcile
   cannot be overtaken and an unrelated Pod is never deleted.
