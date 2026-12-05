@@ -5,7 +5,7 @@ import { ConversationActionsMenu } from "@/components/aurum/history/Conversation
 import * as foldersApi from "@/lib/folders-api";
 
 vi.mock("@/providers/AuthProvider", () => ({
-  useAuth: () => ({ isAuthenticated: true, user: { userId: "u1" } }),
+  useAuth: () => ({ isAuthenticated: true, user: { userId: "u1" }, hasCapability: () => false }),
 }));
 
 function openDialog(folderId: string | null) {

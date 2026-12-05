@@ -176,3 +176,17 @@ def test_each_route_lives_in_one_application() -> None:
     source = Path(__file__).parents[2] / "src"
     assert "admin_conversation_shares" in (source / "main_admin.py").read_text()
     assert "admin_conversation_shares" not in (source / "main_business.py").read_text()
+
+
+async def test_the_administrators_list_leaves_out_deleted_conversations(sharing: Team) -> None:
+    """A deleted conversation cannot be read by anyone, so there is nothing to revoke."""
+    gone, kept = await conversation(sharing.owner, "Gone"), await conversation(sharing.owner, "Kept")
+    for conv in (gone, kept):
+        await share(sharing.owner, conv, users=[sharing.friend.id])
+    sharing.db.info.pop("conversation_fence", None)
+    assert (await sharing.owner.http.delete(f"/v1/conversations/{gone}")).status_code == 204
+
+    async with _admin(sharing.db, sharing.org.id, sharing.stranger.user.id) as http:
+        listed = (await http.get("/v1/admin/conversation-shares")).json()["data"]
+
+    assert [row["conversationId"] for row in listed] == [kept]

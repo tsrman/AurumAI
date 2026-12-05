@@ -57,6 +57,8 @@ class ConversationResponse(BaseModel):
     agentDefinitionId: Optional[str] = None
     # The user's folder the conversation is filed in.
     folderId: Optional[str] = None
+    # Whether the owner shares it with anyone; always false for everybody else.
+    shared: bool = False
 
 
 class AttachedFile(BaseModel):

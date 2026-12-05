@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ExternalLink, Loader2, MonitorPlay } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useAppShell } from "@/hooks/useAppShell";
+import { useViewedConversation } from "./ConversationViewContext";
 import { previewTicketUrl, type SharedPreview } from "@/lib/previews-api";
 
 function PreviewCard({ conversationId, preview }: { conversationId: string; preview: SharedPreview }) {
@@ -56,12 +56,21 @@ function PreviewCard({ conversationId, preview }: { conversationId: string; prev
 /** Apps the answer's Hermes Agent shared from its sandbox, each opened at its own origin. */
 export function ConversationPreviews({ previews }: { previews: SharedPreview[] }) {
   const t = useTranslations("chat.previews");
-  const { activeConversationId } = useAppShell();
-  if (!activeConversationId || previews.length === 0) return null;
+  const { conversationId, readOnly } = useViewedConversation();
+  if (!conversationId || previews.length === 0) return null;
+  // A preview runs in the owner's sandbox; nobody else is let in.
+  if (readOnly) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-aurum-text-3">
+        <MonitorPlay className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {t("ownerOnly")}
+      </p>
+    );
+  }
   return (
     <div role="group" aria-label={t("label")} className="flex max-w-md flex-col gap-2">
       {previews.map((preview) => (
-        <PreviewCard key={preview.previewId} conversationId={activeConversationId} preview={preview} />
+        <PreviewCard key={preview.previewId} conversationId={conversationId} preview={preview} />
       ))}
     </div>
   );

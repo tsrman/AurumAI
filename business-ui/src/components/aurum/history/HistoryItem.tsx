@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Folder, MessageSquare } from "lucide-react";
+import { Folder, MessageSquare, Users } from "lucide-react";
 import { Badge } from "@/components/primitives/Badge";
 import { cn } from "@/lib/utils";
 import { formatShortDate } from "@/lib/date";
@@ -159,6 +159,12 @@ export function HistoryItem({
             <div className="mt-3 flex items-center gap-1.5 text-xs text-aurum-text-3">
               <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("messageCount", { count: conversation.messageCount })}</span>
+              {conversation.shared && (
+                <span className="ml-3 flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t("shared")}</span>
+                </span>
+              )}
               {folderName && (
                 <span className="ml-3 flex min-w-0 items-center gap-1.5">
                   <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -177,6 +183,7 @@ export function HistoryItem({
           onRename={startRename}
           onDelete={() => deleteConversation(conversation.id)}
           move={{ conversationId: conversation.id, folderId: conversation.folderId ?? null }}
+          share={{ conversationId: conversation.id, shared: conversation.shared ?? false }}
         />
       </div>
     </div>

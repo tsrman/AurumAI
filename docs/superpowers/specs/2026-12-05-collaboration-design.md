@@ -1,7 +1,6 @@
 # Collaboration between users — design
 
-Status: stage 1 is being implemented (its backend is written); stages 2 and 3 are
-not implemented.
+Status: stage 1 is written; stages 2 and 3 are not implemented.
 
 ## Scope
 

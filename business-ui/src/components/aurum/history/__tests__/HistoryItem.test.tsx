@@ -5,6 +5,7 @@ import { useHistory } from "@/hooks/useHistory";
 import type { Conversation, Agent } from "@/types/aurum";
 
 vi.mock("@/hooks/useHistory");
+vi.mock("@/providers/AuthProvider", () => ({ useAuth: () => ({ hasCapability: () => false }) }));
 
 const mockRenameConversation = vi.fn();
 const mockDeleteConversation = vi.fn();
@@ -57,6 +58,12 @@ describe("HistoryItem", () => {
   afterEach(() => {
     vi.resetAllMocks();
     vi.restoreAllMocks();
+  });
+
+  it("marks a conversation that is shared", () => {
+    render(<HistoryItem conversation={{ ...conversation, shared: true }} agent={agent} onClick={vi.fn()} />);
+
+    expect(screen.getByText("Shared")).toBeInTheDocument();
   });
 
   it("renders title, time and message count", () => {

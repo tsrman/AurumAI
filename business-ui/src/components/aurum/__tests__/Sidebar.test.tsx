@@ -119,6 +119,7 @@ describe("Sidebar", () => {
       isLoading: false,
       login: vi.fn(),
       logout: mockLogout,
+      hasCapability: () => false,
     } as unknown as ReturnType<typeof useAuth>);
 
     mockUseHistory();
@@ -301,6 +302,7 @@ describe("Sidebar", () => {
       isLoading: false,
       login: vi.fn(),
       logout: mockLogout,
+      hasCapability: () => false,
     } as unknown as ReturnType<typeof useAuth>);
 
     renderSidebar();

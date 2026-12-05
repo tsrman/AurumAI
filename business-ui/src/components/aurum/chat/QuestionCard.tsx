@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock3, RefreshCw } from "lucide-react";
 import { Button } from "@/components/primitives/Button";
+import { useIsReadOnly } from "./ConversationViewContext";
 import { cn } from "@/lib/utils";
 import type { QuestionAnswer, QuestionResponse } from "@/types/chat";
 import { useLocale, useTranslations } from "next-intl";
@@ -58,6 +59,7 @@ export function QuestionCard({ question, onAnswer }: QuestionCardProps) {
   const t = useTranslations("chat.question");
   const locale = useLocale();
   const errorMessage = useErrorMessage();
+  const readOnly = useIsReadOnly();
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +138,12 @@ export function QuestionCard({ question, onAnswer }: QuestionCardProps) {
         </span>
       </div>
 
-      {hasOptions ? (
+      {readOnly ? (
+        <div className="mt-3 text-sm text-aurum-text-2">
+          {hasOptions && <p>{question.options.map((option) => option.label).join(" · ")}</p>}
+          <p className="mt-1 text-aurum-text-3">{t("ownerAnswers")}</p>
+        </div>
+      ) : hasOptions ? (
         <div className="mt-4 flex flex-wrap gap-2" aria-label={t("options")}>
           {question.options.map((option) => (
             <Button

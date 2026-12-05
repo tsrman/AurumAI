@@ -261,12 +261,45 @@ The folders you leave open stay open in the same browser.
 
 ## History
 
-The **History** page lists your conversations, newest first. Open one to continue it.
+The **History** page has two tabs. **My conversations** lists yours, newest first; open one
+to continue it.
 A conversation in a folder shows the folder, and once you have folders, **Show** narrows
 the list to one folder or to the conversations outside folders. A folder's filter shows
 that folder only, not its subfolders.
-Conversations are private to you. Your administrator may archive old conversations under the organization's
+Conversations are private to you unless you [share](#sharing-a-conversation) one. Your
+administrator may archive old conversations under the organization's
 retention policy.
+
+## Sharing a conversation
+
+You can let colleagues read a conversation. This needs the **Share conversations**
+permission; ask your administrator if you do not see **Share**.
+
+- Choose **Share** in the conversation's menu and find people or groups of your
+  organization by name or e-mail. A conversation can be shared with up to 50 of them.
+- They see **everything in the conversation**: later messages too, and results obtained
+  with your permissions, such as answers drawn from a knowledge base they cannot open.
+  Sharing gives them no access to that knowledge base, your skills or your models.
+- They can read and copy, not write, answer questions or open an app preview. Your system
+  prompt, token counts, costs and folders are not shown to them.
+- A shared conversation is marked in your lists. To end access, open **Share** again and
+  remove the person or group. Copies they have already made stay theirs.
+- Your administrator can see who you share with and end it, without seeing the title or
+  the content.
+
+### Conversations shared with you
+
+**History → Shared with me** lists them. Opening one shows it read-only, with the name of
+its owner and of whoever wrote each message. New messages appear within a few seconds
+while the page is open.
+
+**Continue in my copy** makes a conversation of your own with the same messages, images
+and files, which you continue under your own permissions and quota. Nothing you do there
+reaches the original. A copy does not take over the system prompt, agent, knowledge
+bases, skills or Hermes Agent workspace; if you may not use the model, your
+organization's default is used and you are told. The files count as your uploads, so a
+conversation with more than 20 of them, over 200 MB of files or over 2,000 messages
+cannot be copied.
 
 ## Settings
 
@@ -287,7 +320,7 @@ The last two sections appear only when Hermes Agent is available to you.
 
 Access is default-deny. Your organization gives you **capabilities** (what you may
 do: send chat messages, create agents, knowledge bases or skills, use the web,
-generate images, use Hermes Agent) and **resource grants** (which models, skills,
+generate images, use Hermes Agent, share conversations) and **resource grants** (which models, skills,
 knowledge bases, agents and workflows you may use). Out of the box a member can send
 chat messages and use what has been granted to them. If something you need is missing,
 ask your administrator.

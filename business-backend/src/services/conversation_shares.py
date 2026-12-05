@@ -1,6 +1,7 @@
 """The owner's side of sharing: who is named, and the audit of every change."""
 
 import uuid
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -127,6 +128,17 @@ class ConversationShareService:
         )
         shown = groups[: max(MAX_MATCHES // 2, MAX_MATCHES - len(users))]
         return users[: MAX_MATCHES - len(shown)], shown
+
+    async def shared_among(self, session: AsyncSession, org: UUID, conversation_ids: Sequence[UUID]) -> set[UUID]:
+        """Which of these conversations are shared with anyone."""
+        if not conversation_ids:
+            return set()
+        found = await session.scalars(
+            select(ConversationShare.conversation_id)
+            .where(ConversationShare.org_id == org, ConversationShare.conversation_id.in_(conversation_ids))
+            .distinct()
+        )
+        return set(found)
 
     async def list(self, session: AsyncSession, org: UUID, conversation_id: UUID) -> list[ShareRow]:
         rows = await session.execute(

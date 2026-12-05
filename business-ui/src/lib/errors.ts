@@ -14,7 +14,15 @@ export type ErrorMessageKey =
   | "answerUnavailable"
   | "folderNameTaken"
   | "folderLimit"
-  | "folderTooDeep";
+  | "folderTooDeep"
+  | "shareLimit"
+  | "shareRecipientNotFound"
+  | "copyTooManyMessages"
+  | "copyTooManyFiles"
+  | "copyTooLarge"
+  | "copyModelUnavailable"
+  | "copySourceUnavailable"
+  | "copyStorageFailed";
 
 /** An error whose user-facing text is resolved in the active locale at display time. */
 export class LocalizedError extends Error {

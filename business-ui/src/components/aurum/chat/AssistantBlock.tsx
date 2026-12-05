@@ -14,6 +14,7 @@ import { SourceCitations } from "./SourceCitations";
 import { ConversationImages } from "./ConversationImages";
 import { ConversationFiles } from "./ConversationFiles";
 import { ConversationPreviews } from "./ConversationPreviews";
+import { useIsReadOnly } from "./ConversationViewContext";
 import { WorkflowProgress } from "./WorkflowProgress";
 import { MetricsWidget } from "./widgets/MetricsWidget";
 import { BarsWidget } from "./widgets/BarsWidget";
@@ -72,6 +73,7 @@ export function AssistantBlock({ message, onRegenerate }: AssistantBlockProps) {
   const t = useTranslations("chat.assistant");
   const { agents, myAgents } = useAppShell();
   const [copied, setCopied] = useState(false);
+  const readOnly = useIsReadOnly();
 
   // Gap between placing the placeholder message and the first SSE event
   // (message-start/thinking-delta/tool-calls/content-delta) — nothing else
@@ -184,7 +186,7 @@ export function AssistantBlock({ message, onRegenerate }: AssistantBlockProps) {
               )}
             </IconButton>
           )}
-          {message.failed ? (
+          {readOnly ? null : message.failed ? (
             <button
               type="button"
               onClick={() => onRegenerate?.(message.id)}

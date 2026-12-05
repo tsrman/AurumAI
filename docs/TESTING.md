@@ -56,6 +56,21 @@ Playwright specs under `business-ui/e2e` without the `.real` suffix, such as
 `npx playwright test e2e/folders.spec.ts`; they use the real backend and stub only the
 model's answer in the browser. CI does not run them.
 
+`e2e/sharing.spec.ts` is different: it needs answers that the backend stores, so start the
+stack with the deterministic gateway of `docker-compose.e2e.yml`, including the Admin app on
+port 3100:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile build build runner skill-sandbox
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml build backend backend-admin frontend admin-ui test-gateway
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --no-build backend backend-admin frontend admin-ui
+cd business-ui && npx playwright test e2e/sharing.spec.ts
+```
+
+It uses the development realm's `user`, `user2` and `admin`. A newly created organization has
+`conversations.share`; on an installation that existed before the capability, grant it first
+(Admin app, or `provision_org` preview and apply). Remove the overlay's gateway afterwards.
+
 ## Harness and documentation
 
 From the repository root, after installing backend and scripts dependencies:

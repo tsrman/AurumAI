@@ -6,6 +6,12 @@ normal UI/API; export and restore are operator procedures.
 
 ## Retention and eligibility
 
+A private copy of a conversation has history for which nothing ever ran. Such a
+conversation is accepted without a workflow execution only while it is marked as a copy
+and has no turn, execution, workflow run or recorded usage of its own; any other history
+without an execution stays blocked as lost provenance. Shares belong to the conversation's
+identity: they are not part of an archive and apply again after a restore.
+
 `APP_ARCHIVE_RETENTION_DAYS` defaults to **180**. Conversation age uses its latest
 creation/update/message/restore activity; an old but recently used conversation is
 not eligible. Audit payload uses record creation age.

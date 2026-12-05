@@ -11,7 +11,7 @@ Open the admin address (`http://localhost:3100` locally) and sign in with an acc
 that has the `org_admin` role in Keycloak. People without it cannot enter. The sidebar
 has three groups:
 
-- **People**: Users, Groups
+- **People**: Users, Groups, Shared conversations
 - **Workspace**: Agents, Skills and tools, Workflows, Knowledge bases, Models
 - **Monitoring**: Analytics
 
@@ -30,11 +30,12 @@ Access is **default-deny** and has two layers.
 
    | Capability | Allows |
    |---|---|
-   | `chat.send` | Start and continue conversations (the only default for a new organization) |
+   | `chat.send` | Start and continue conversations (default for a new organization) |
    | `workspace.agents.create` | Create agents |
    | `workspace.knowledge.create` | Create knowledge bases and upload documents |
    | `workspace.skills.create` | Add skills |
    | `sharing.manage` | Grant others access to resources (also needs the administrator role) |
+   | `conversations.share` | Let other users and groups read one's own conversations (given to new organizations; grant it to existing ones) |
    | `web.access` | Use web search and read |
    | `images.generate` | Create and edit images |
    | `agents.hermes` | Use Hermes Agent |
@@ -79,6 +80,18 @@ provisioning from the backend container:
 docker compose exec backend python -m src.cli.provision_org --all           # preview
 docker compose exec backend python -m src.cli.provision_org --all --apply
 ```
+
+## Shared conversations
+
+**People → Shared conversations** lists who lets whom read a conversation: owner,
+recipient, date and the start of the conversation's identifier. Titles and content are not
+shown, and revoking is not a way to read. **Revoke** ends that access on the next request;
+copies the recipient has made are theirs and stay. Deleted conversations are not
+listed: nobody can read them.
+
+Sharing is limited to people and groups of one organization. Taking the **Share
+conversations** permission away stops new sharing but leaves existing shares: revoke them
+here. A recipient also needs **Send chat messages**.
 
 ## Models
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, FileArchive, FileImage, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useAppShell } from "@/hooks/useAppShell";
+import { useViewedConversation } from "./ConversationViewContext";
 import { getConversationFileBlob, type AttachedFile } from "@/lib/files-api";
 
 function FileIcon({ contentType }: { contentType: string }) {
@@ -86,12 +86,12 @@ export function ConversationFiles({
   variant?: "generated" | "attached";
 }) {
   const t = useTranslations("chat.files");
-  const { activeConversationId } = useAppShell();
-  if (!activeConversationId || files.length === 0) return null;
+  const { conversationId } = useViewedConversation();
+  if (!conversationId || files.length === 0) return null;
   return (
     <ul aria-label={t(variant === "attached" ? "attachedLabel" : "label")} className="flex max-w-md flex-col gap-2">
       {files.map((file) => (
-        <FileCard key={file.fileId} conversationId={activeConversationId} file={file} />
+        <FileCard key={file.fileId} conversationId={conversationId} file={file} />
       ))}
     </ul>
   );

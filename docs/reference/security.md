@@ -24,7 +24,12 @@ operator. The deployment-specific procedures are in
   knowledge bases, agents and workflows) are evaluated **live**: revocation applies to
   the next request, including turns already running.
 - Resources are owned: conversations, files and previews are served only to their
-  owner, and downloads are always attachments.
+  owner, and downloads are always attachments. The one exception is a conversation its
+  owner shares: named users and groups of the same organization may **read** it, its
+  images and files, with a browser token. A share never allows writing, never opens a
+  preview and grants nothing on the resources the answers were drawn from. It is resolved
+  on every request, creation and revocation are audited, and an administrator can list and
+  revoke shares without reading titles or content.
 
 ## Tenant isolation
 

@@ -10,6 +10,7 @@ export function UserBubble({ message }: UserBubbleProps) {
   const images = message.images ?? [];
   return (
     <div className="flex flex-col items-end gap-2">
+      {message.authorName && <p className="text-xs font-medium text-aurum-text-3">{message.authorName}</p>}
       {images.length > 0 ? (
         <div className="w-full max-w-xs">
           <ConversationImages imageIds={images} variant="attached" />

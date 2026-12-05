@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Sharing conversations. An owner can let users and groups of the organization read a
+  conversation, including later messages. History has a **Shared with me** tab; a reader sees
+  the conversation read-only, kept up to date, and can continue in a private copy with the
+  messages, images and files. The Admin app lists shares and revokes them without showing
+  titles or content. New capability `conversations.share`; new API routes under
+  `/v1/conversations/{id}/shares`, `/v1/conversations/{id}/copy`, `/v1/shared-conversations`,
+  `/v1/share-recipients` and `/v1/admin/conversation-shares`. Conversation responses gain
+  `shared`, and reading one conversation also returns `access`, `owner` and message authors.
+
+### Changed
+
+- Archiving accepts a copy that nothing has run for yet, which has history without a workflow
+  execution; all other such history stays blocked.
+- `copied_from` joins the metadata keys only the platform writes.
+
+### Upgrade notes
+
+- The upgrade runs a database migration that adds the `conversation_shares` table.
+- New organizations get `conversations.share`. Existing ones do not: grant it in the Admin app,
+  or through `provision_org` preview and apply, which also re-applies the other provisioning
+  defaults.
+- A downgrade of the migration fails while the capability is granted; remove the grants first.
+
 ## v0.0.12 (2026-12-05)
 
 Conversation folders, a conversation API that keeps the platform's own fields to the platform,

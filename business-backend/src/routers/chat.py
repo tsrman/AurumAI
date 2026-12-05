@@ -64,6 +64,7 @@ from src.services.image_content import ImageContentError
 from src.services.image_tools import organization_image_models, recent_conversation_images
 from src.services.conversation_files import MAX_FILE_BYTES, FileRejected
 from src.services.conversation_folders import FolderError, conversation_folder_service
+from src.services.conversation_shares import conversation_share_service
 from src.services.file_uploads import (
     FileUploadError,
     check_unclaimed_files,
@@ -150,8 +151,10 @@ def _conv_response(
     *,
     hermes: bool = False,
     folder: uuid.UUID | None = None,
+    shared: bool = False,
 ) -> ConversationResponse:
     return ConversationResponse(
+        shared=shared,
         id=str(conv.id),
         folderId=str(folder) if folder else None,
         title=conv.title,
@@ -172,13 +175,18 @@ async def _folders_of(
     return await conversation_folder_service.folders_of(session, uuid.UUID(user.org_id or ""), ids)
 
 
+async def _shared_among(session: AsyncSession, user: UserInfo, ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    return await conversation_share_service.shared_among(session, uuid.UUID(user.org_id or ""), ids)
+
+
 async def _one_conversation_response(
     session: AsyncSession, user: UserInfo, conv: Conversation, org_default_temperature: float | None
 ) -> ConversationResponse:
     hermes = await _hermes_conversations(session, user.org_id or "", [conv.id])
     folders = await _folders_of(session, user, [conv.id])
+    shared = await _shared_among(session, user, [conv.id])
     return _conv_response(
-        conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id)
+        conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id), shared=conv.id in shared
     )
 
 
@@ -1471,9 +1479,12 @@ async def list_conversations(
     )
     hermes = await _hermes_conversations(session, user.org_id or "", [c.id for c in conversations])
     folders = await _folders_of(session, user, [c.id for c in conversations])
+    shared = await _shared_among(session, user, [c.id for c in conversations])
     return ApiResponse(
         data=[
-            _conv_response(c, org_default_temperature, hermes=c.id in hermes, folder=folders.get(c.id))
+            _conv_response(
+                c, org_default_temperature, hermes=c.id in hermes, folder=folders.get(c.id), shared=c.id in shared
+            )
             for c in conversations
         ],
         meta=_meta(),
@@ -1523,8 +1534,9 @@ async def get_conversation(
         conv.org_id,
         [conv.user_id, *(m.user_id for m in messages if m.role == "user")],
     )
+    shared = set() if viewing else await _shared_among(session, user, [conv.id])
     described = _conv_response(
-        conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id)
+        conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id), shared=conv.id in shared
     ).model_dump()
     shown = [_msg_response(m, authors.get(m.user_id) if m.role == "user" and m.user_id else None) for m in messages]
     if viewing:
