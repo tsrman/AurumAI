@@ -62,7 +62,8 @@ port 3100:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile build build runner skill-sandbox
-docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build backend backend-admin frontend admin-ui
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml build backend backend-admin frontend admin-ui test-gateway
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --no-build backend backend-admin frontend admin-ui
 cd business-ui && npx playwright test e2e/sharing.spec.ts
 ```
 
