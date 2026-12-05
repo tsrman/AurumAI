@@ -18,7 +18,13 @@ from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
 from src.models.user import User
 from src.repositories.conversation_repository import conversation_repository
-from src.routers.chat import _conv_response, _get_owned_conversation, _hermes_conversations, _readable_conversation
+from src.routers.chat import (
+    _conv_response,
+    _get_owned_conversation,
+    _hermes_conversations,
+    _message_counts,
+    _readable_conversation,
+)
 from src.schemas.common import ApiResponse, Meta, Pagination
 from src.schemas.conversation_share import (
     CopiedConversationResponse,
@@ -104,9 +110,12 @@ async def list_shared_conversations(
     temperature = await organization_model_settings_service.default_temperature(session, subject.org_id)
     hermes = await _hermes_conversations(session, user.org_id or "", [c.id for c in conversations])
     owners = await names_of(session, subject.org_id, [c.user_id for c in conversations])
+    counts = await _message_counts(session, user, [c.id for c in conversations])
     data = []
     for conv in conversations:
-        described = _conv_response(conv, temperature, hermes=conv.id in hermes).model_dump()
+        described = _conv_response(
+            conv, temperature, hermes=conv.id in hermes, messages=counts.get(conv.id, 0)
+        ).model_dump()
         described["agentDefinitionId"] = None
         data.append(SharedConversationResponse(**described, owner=owners[conv.user_id]))
     return ApiResponse(
@@ -146,9 +155,11 @@ async def copy_conversation(
     except CopyError as error:
         raise PlatformException(error.code, error.message, error.status) from None
     temperature = await organization_model_settings_service.default_temperature(session, subject.org_id)
+    copy_id = copied.conversation.id
+    counts = await _message_counts(session, user, [copy_id])
     return ApiResponse(
         data=CopiedConversationResponse(
-            **_conv_response(copied.conversation, temperature).model_dump(),
+            **_conv_response(copied.conversation, temperature, messages=counts.get(copy_id, 0)).model_dump(),
             copiedFrom=source_id,
             replacedModel=copied.replaced_model,
         ),

@@ -21,6 +21,11 @@ Sharing conversations for reading, and private copies of them.
   execution; all other such history stays blocked.
 - `copied_from` joins the metadata keys only the platform writes.
 
+### Fixed
+
+- Conversation responses report how many messages the conversation holds. History showed zero
+  under every conversation (#275).
+
 ### Upgrade notes
 
 - The upgrade runs a database migration that adds the `conversation_shares` table.
