@@ -129,15 +129,18 @@ export async function getConversation(
   }
 }
 
+/** `folder`: a folder id, or "none" for the conversations outside folders. */
 export async function listConversations(
   cursor?: string,
-  limit: number = 20
+  limit: number = 20,
+  folder?: string
 ): Promise<{
   data: ConversationResponse[];
   pagination: { cursor?: string; hasMore: boolean };
 }> {
   const searchParams: Record<string, string> = { limit: String(limit) };
   if (cursor) searchParams.cursor = cursor;
+  if (folder) searchParams.folder = folder;
   const response = await api
     .get("conversations", { searchParams })
     .json<ApiResponse<ConversationResponse[]>>();

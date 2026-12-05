@@ -55,6 +55,8 @@ class ConversationResponse(BaseModel):
     agent: Optional[Literal["hermes"]] = None
     # The administrator's agent the conversation last ran on (None for plain chat).
     agentDefinitionId: Optional[str] = None
+    # The user's folder the conversation is filed in.
+    folderId: Optional[str] = None
 
 
 class AttachedFile(BaseModel):

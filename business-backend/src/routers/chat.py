@@ -39,6 +39,8 @@ from src.schemas.conversation import (
     ConversationResponse,
     MessageResponse,
 )
+from src.routers.conversation_folders import refuse as refuse_folder
+from src.schemas.conversation_folder import ConversationFolderAssignment
 from src.schemas.common import ApiResponse, Meta, Pagination
 from src.schemas.document import DocumentResponse
 from src.core.temporal import get_temporal_client
@@ -60,6 +62,7 @@ from src.services.conversation_attachments import attach_file
 from src.services.image_content import ImageContentError
 from src.services.image_tools import organization_image_models, recent_conversation_images
 from src.services.conversation_files import MAX_FILE_BYTES, FileRejected
+from src.services.conversation_folders import FolderError, conversation_folder_service
 from src.services.file_uploads import (
     FileUploadError,
     check_unclaimed_files,
@@ -139,10 +142,15 @@ async def _hermes_conversations(session: AsyncSession, org_id: str, ids: list[uu
 
 
 def _conv_response(
-    conv: Conversation, org_default_temperature: float | None, *, hermes: bool = False
+    conv: Conversation,
+    org_default_temperature: float | None,
+    *,
+    hermes: bool = False,
+    folder: uuid.UUID | None = None,
 ) -> ConversationResponse:
     return ConversationResponse(
         id=str(conv.id),
+        folderId=str(folder) if folder else None,
         title=conv.title,
         model=conv.model,
         status=conv.status or "active",
@@ -152,6 +160,22 @@ def _conv_response(
         # A bound agent of the administrator's takes precedence over the generic Hermes.
         agent="hermes" if hermes and conv.agent_definition_id is None else None,
         agentDefinitionId=str(conv.agent_definition_id) if conv.agent_definition_id else None,
+    )
+
+
+async def _folders_of(
+    session: AsyncSession, user: UserInfo, ids: list[uuid.UUID]
+) -> dict[uuid.UUID, uuid.UUID]:
+    return await conversation_folder_service.folders_of(session, uuid.UUID(user.org_id or ""), ids)
+
+
+async def _one_conversation_response(
+    session: AsyncSession, user: UserInfo, conv: Conversation, org_default_temperature: float | None
+) -> ConversationResponse:
+    hermes = await _hermes_conversations(session, user.org_id or "", [conv.id])
+    folders = await _folders_of(session, user, [conv.id])
+    return _conv_response(
+        conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id)
     )
 
 
@@ -1415,19 +1439,24 @@ async def chat_completions(
 async def list_conversations(
     limit: int = 20,
     cursor: Optional[str] = None,
+    folder: uuid.UUID | Literal["none"] | None = None,
     user: UserInfo = Depends(get_current_user),
     session: AsyncSession = Depends(get_org_db_session),
 ) -> ApiResponse[list[ConversationResponse]]:
     conversations, has_more = await conversation_repository.list_by_user(
-        session, user.user_id, user.org_id or "", limit, cursor
+        session, user.user_id, user.org_id or "", limit, cursor, folder=folder
     )
     next_cursor = str(conversations[-1].id) if conversations and has_more else None
     org_default_temperature = await organization_model_settings_service.default_temperature(
         session, uuid.UUID(user.org_id or "")
     )
     hermes = await _hermes_conversations(session, user.org_id or "", [c.id for c in conversations])
+    folders = await _folders_of(session, user, [c.id for c in conversations])
     return ApiResponse(
-        data=[_conv_response(c, org_default_temperature, hermes=c.id in hermes) for c in conversations],
+        data=[
+            _conv_response(c, org_default_temperature, hermes=c.id in hermes, folder=folders.get(c.id))
+            for c in conversations
+        ],
         meta=_meta(),
         pagination=Pagination(cursor=next_cursor, hasMore=has_more),
     )
@@ -1468,9 +1497,12 @@ async def get_conversation(
         session, uuid.UUID(user.org_id or "")
     )
     hermes = await _hermes_conversations(session, user.org_id or "", [conv.id])
+    folders = await _folders_of(session, user, [conv.id])
     return ApiResponse(
         data={
-            **_conv_response(conv, org_default_temperature, hermes=conv.id in hermes).model_dump(),
+            **_conv_response(
+                conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id)
+            ).model_dump(),
             "messages": {
                 "data": [_msg_response(m) for m in messages],
                 "pagination": {
@@ -1504,8 +1536,31 @@ async def update_conversation(
     org_default_temperature = await organization_model_settings_service.default_temperature(
         session, uuid.UUID(user.org_id or "")
     )
-    hermes = await _hermes_conversations(session, user.org_id or "", [conv.id])
-    return ApiResponse(data=_conv_response(conv, org_default_temperature, hermes=conv.id in hermes), meta=_meta())
+    return ApiResponse(
+        data=await _one_conversation_response(session, user, conv, org_default_temperature), meta=_meta()
+    )
+
+
+@router.put("/conversations/{conversation_id}/folder")
+async def file_conversation(
+    conversation_id: str,
+    data: ConversationFolderAssignment,
+    user: UserInfo = Depends(get_current_user),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[ConversationResponse]:
+    """Puts the conversation into one of the caller's folders, or takes it out with null.
+    The conversation itself is not touched, so its place by activity stays."""
+    conv = await _get_owned_conversation(session, conversation_id, user, write=True)
+    org_id, owner_id, own_id = uuid.UUID(user.org_id or ""), uuid.UUID(user.user_id), conv.id
+    try:
+        await conversation_folder_service.assign(session, org_id, owner_id, own_id, data.folderId)
+    except FolderError as error:
+        refuse_folder(error)
+    conv = await _get_owned_conversation(session, conversation_id, user)
+    org_default_temperature = await organization_model_settings_service.default_temperature(session, org_id)
+    return ApiResponse(
+        data=await _one_conversation_response(session, user, conv, org_default_temperature), meta=_meta()
+    )
 
 
 @router.delete("/conversations/{conversation_id}", status_code=204)

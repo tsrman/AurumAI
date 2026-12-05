@@ -401,6 +401,11 @@ and message independently of where the payload lives. Foreign keys, unique and i
 keys and RLS reference the registries, so they stay valid when a payload partition is
 archived and later restored.
 
+Conversation folders (`conversation_folders`, `conversation_folder_items`) follow the same
+rule: membership references the registry rather than being a column of `conversations`, so
+it survives archive purge and the archive format does not change. Both tables are under
+forced RLS, and their composite foreign keys include the owner.
+
 Two rules follow for anyone writing queries against these tables:
 
 * A `messages` query must bound `created_at`; the history read uses the conversation's

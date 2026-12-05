@@ -18,6 +18,15 @@ vi.mock("@/providers/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/useModels", () => ({ useModels: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useSettings", () => ({ useSettings: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useFolders", () => ({
+  useFolders: () => ({ data: [], isLoading: false, isError: false }),
+  useFolderActions: () => ({
+    create: { reset: vi.fn() },
+    update: { reset: vi.fn() },
+    remove: { reset: vi.fn() },
+    file: { reset: vi.fn(), mutate: vi.fn() },
+  }),
+}));
 vi.mock("@/hooks/useHistory", () => ({
   useHistory: () => ({
     historyItems: [],

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { HistoryList } from "@/components/aurum/history/HistoryList";
 import { useHistory, type UseHistoryReturn } from "@/hooks/useHistory";
 import { useAppShell } from "@/hooks/useAppShell";
+import { useFolders } from "@/hooks/useFolders";
 import type { Agent, Conversation } from "@/types/aurum";
 
 vi.mock("@/hooks/useHistory", () => ({
@@ -11,6 +12,10 @@ vi.mock("@/hooks/useHistory", () => ({
 
 vi.mock("@/hooks/useAppShell", () => ({
   useAppShell: vi.fn(),
+}));
+
+vi.mock("@/hooks/useFolders", () => ({
+  useFolders: vi.fn(() => ({ data: [] })),
 }));
 
 const mockOpenConversation = vi.fn();
@@ -300,5 +305,79 @@ describe("HistoryList", () => {
 
     expect(screen.getByTestId("history-sentinel")).toBeInTheDocument();
     expect(ioInstances).toHaveLength(0);
+  });
+});
+
+describe("HistoryList folders", () => {
+  const folders = [
+    { id: "reports", name: "Reports", parentId: "work", conversationCount: 1 },
+    { id: "work", name: "Work", parentId: null, conversationCount: 0 },
+  ];
+
+  function withFolders(data: typeof folders) {
+    vi.mocked(useFolders).mockReturnValue({ data } as unknown as ReturnType<typeof useFolders>);
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(useAppShell).mockReturnValue({
+      agents: [agent],
+      myAgents: [],
+    } as unknown as ReturnType<typeof useAppShell>);
+    const filed = { ...makeConversation("c1", "Plan", "Today"), folderId: "reports" };
+    vi.mocked(useHistory).mockImplementation((options) =>
+      createUseHistoryMock({
+        historyItems: options?.folder === "work" ? [] : [{ date: "Today", conversations: [filed] }],
+      })
+    );
+    withFolders(folders);
+  });
+
+  it("names the folder of a filed conversation", () => {
+    render(<HistoryList />);
+
+    expect(screen.getByText("Folder: Work / Reports")).toBeInTheDocument();
+  });
+
+  it("filters by folder", () => {
+    render(<HistoryList />);
+    const filter = screen.getByRole("combobox", { name: "Show" });
+    expect(within(filter).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "All conversations",
+      "No folder",
+      "Work",
+      "Work / Reports",
+    ]);
+
+    fireEvent.change(filter, { target: { value: "work" } });
+
+    expect(useHistory).toHaveBeenLastCalledWith({ folder: "work" });
+    expect(screen.getByText("No conversations here.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveValue("work");
+  });
+
+  it("shares the filtered list with its cards", () => {
+    render(<HistoryList />);
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Show" }), {
+      target: { value: "reports" },
+    });
+    vi.mocked(useHistory).mockClear();
+    fireEvent.change(screen.getByRole("combobox", { name: "Show" }), { target: { value: "none" } });
+
+    expect(vi.mocked(useHistory).mock.calls.map(([options]) => options?.folder)).not.toContain(
+      undefined
+    );
+  });
+
+  it("shows everything again when the filtered folder is gone", () => {
+    const view = render(<HistoryList />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Show" }), { target: { value: "work" } });
+
+    withFolders([]);
+    view.rerender(<HistoryList />);
+
+    expect(screen.getByText("Plan")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 });

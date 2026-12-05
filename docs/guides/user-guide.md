@@ -31,7 +31,8 @@ assistant's own answers are not translated: they follow the language you write i
 - **Sidebar.** **New chat** starts a conversation. **Agents** lists the ordinary chat and
   the agents your administrator created and granted to you, each with its own model,
   instructions, tools and knowledge.
-  **History** lists your recent conversations. **Knowledge bases** and **History** below it
+  **Folders** holds your [folders](#folders), and **History** below it lists your recent
+  conversations that are not in a folder. The **Knowledge bases** and **History** links
   open the pages of the same name. At the bottom are the sidebar toggle, the theme
   switch, the language switcher and sign-out.
 - **Composer.** Type a message and press Enter to send it (Shift+Enter adds a line;
@@ -240,9 +241,30 @@ handed back the project. A follow-up asks it to keep the app running and share i
 - Start a new chat for an unrelated task; a long conversation carries everything before it.
 - Treat answers as drafts. The assistant can be wrong, and agents act with the access you have.
 
+## Folders
+
+Folders keep your conversations in order. They are yours alone: nobody else sees them,
+and a folder changes nothing about how its conversations answer.
+
+- **Create** a folder with the button next to **Folders** in the sidebar. A folder's menu
+  adds a subfolder; folders nest one level deep. Names are up to 100 characters and
+  unique among neighbouring folders, ignoring case. You can have up to 200 folders.
+- **File a conversation** by dragging it onto a folder, or with **Move to folder** in its
+  menu, which also works with a keyboard or on a touch screen. A conversation is in one
+  folder at a time, and it leaves the sidebar's recent list while it is there.
+- **Take it out** by dragging it back onto the recent list, or choose **No folder** in
+  **Move to folder**.
+- A folder's menu also renames and moves it. **Delete folder** removes the folder and its
+  subfolders; their conversations are kept and return to the recent list.
+
+The folders you leave open stay open in the same browser.
+
 ## History
 
 The **History** page lists your conversations, newest first. Open one to continue it.
+A conversation in a folder shows the folder, and once you have folders, **Show** narrows
+the list to one folder or to the conversations outside folders. A folder's filter shows
+that folder only, not its subfolders.
 Conversations are private to you. Your administrator may archive old conversations under the organization's
 retention policy.
 

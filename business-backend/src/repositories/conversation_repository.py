@@ -1,8 +1,9 @@
-from typing import List, Optional, Tuple
+from typing import List, Literal, Optional, Tuple
 from uuid import UUID
 from sqlalchemy import select, desc, func, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.models.conversation import Conversation
+from src.models.conversation_folder import ConversationFolderItem
 from src.models.data_identity import ConversationIdentity
 from src.repositories.base import BaseRepository
 
@@ -28,6 +29,7 @@ class ConversationRepository(BaseRepository[Conversation]):
         org_id: str,
         limit: int = 20,
         cursor: Optional[str] = None,
+        folder: UUID | Literal["none"] | None = None,
     ) -> Tuple[List[Conversation], bool]:
         # Sort by last activity, falling back to creation time for conversations
         # that haven't had a message yet (last_message_at is null until then).
@@ -38,6 +40,15 @@ class ConversationRepository(BaseRepository[Conversation]):
             Conversation.org_id == org_id,
             Conversation.status != "deleted",
         )
+
+        if folder is not None:
+            filed = select(ConversationFolderItem.conversation_id).where(
+                ConversationFolderItem.org_id == org_id, ConversationFolderItem.user_id == user_id
+            )
+            if folder == "none":
+                stmt = stmt.where(Conversation.id.not_in(filed))
+            else:
+                stmt = stmt.where(Conversation.id.in_(filed.where(ConversationFolderItem.folder_id == folder)))
 
         if cursor:
             try:

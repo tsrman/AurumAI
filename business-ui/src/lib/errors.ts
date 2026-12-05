@@ -11,7 +11,10 @@ export type ErrorMessageKey =
   | "questionClosed"
   | "knowledgeBaseNameRequired"
   | "noActiveConversation"
-  | "answerUnavailable";
+  | "answerUnavailable"
+  | "folderNameTaken"
+  | "folderLimit"
+  | "folderTooDeep";
 
 /** An error whose user-facing text is resolved in the active locale at display time. */
 export class LocalizedError extends Error {

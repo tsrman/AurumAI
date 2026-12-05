@@ -78,7 +78,7 @@ function mapMessageToUIMessage(
   };
 }
 
-export function useHistory(options?: { limit?: number }): UseHistoryReturn {
+export function useHistory(options?: { limit?: number; folder?: string }): UseHistoryReturn {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const {
@@ -96,7 +96,11 @@ export function useHistory(options?: { limit?: number }): UseHistoryReturn {
     fetchNextPage,
     isFetchingNextPage,
     refetch,
-  } = useConversations({ limit: options?.limit ?? 20, enabled: isAuthenticated });
+  } = useConversations({
+    limit: options?.limit ?? 20,
+    enabled: isAuthenticated,
+    folder: options?.folder,
+  });
 
   const updateMutation = useUpdateConversation();
   const deleteMutation = useDeleteConversation();
@@ -136,6 +140,7 @@ export function useHistory(options?: { limit?: number }): UseHistoryReturn {
         messageCount: conv.messageCount,
         agent: conv.agent ?? null,
         agentDefinitionId: conv.agentDefinitionId ?? null,
+        folderId: conv.folderId ?? null,
       });
       map.set(dateKey, list);
     }
@@ -170,6 +175,7 @@ export function useHistory(options?: { limit?: number }): UseHistoryReturn {
         messageCount: messages.length,
         agent: conversation.agent ?? null,
         agentDefinitionId: conversation.agentDefinitionId ?? null,
+        folderId: conversation.folderId ?? null,
       };
 
       setConversations((prev) => {

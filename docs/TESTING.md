@@ -51,6 +51,11 @@ npm run build
 separate. Runtime configuration/source URL behavior, complete chat history and
 permanent-denial/reconnect behavior are covered by relevant tests.
 
+Playwright specs under `business-ui/e2e` without the `.real` suffix, such as
+`history.spec.ts` and `folders.spec.ts`, run against a started stack with
+`npx playwright test e2e/folders.spec.ts`; they use the real backend and stub only the
+model's answer in the browser. CI does not run them.
+
 ## Harness and documentation
 
 From the repository root, after installing backend and scripts dependencies:

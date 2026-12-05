@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { Sidebar } from "../Sidebar";
 import { useHistory } from "@/hooks/useHistory";
+import { useFolderActions, useFolders } from "@/hooks/useFolders";
+import { CONVERSATION_DRAG_TYPE } from "@/components/aurum/folders/drag";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/providers/AuthProvider";
 import { useRouter, usePathname } from "next/navigation";
@@ -9,6 +11,7 @@ import { ThemeProvider } from "@/providers/ThemeProvider";
 import type { Conversation } from "@/types/aurum";
 
 vi.mock("@/hooks/useHistory");
+vi.mock("@/hooks/useFolders");
 vi.mock("@/hooks/useAppShell");
 vi.mock("@/providers/AuthProvider");
 vi.mock("next/navigation", () => ({
@@ -17,6 +20,21 @@ vi.mock("next/navigation", () => ({
 }));
 
 const mockLogout = vi.fn();
+const mockFile = vi.fn();
+
+function mockFolders(folders: { id: string; name: string }[] = []): void {
+  vi.mocked(useFolders).mockReturnValue({
+    data: folders.map((folder) => ({ parentId: null, conversationCount: 0, ...folder })),
+    isLoading: false,
+    isError: false,
+  } as unknown as ReturnType<typeof useFolders>);
+  vi.mocked(useFolderActions).mockReturnValue({
+    create: { reset: vi.fn() },
+    update: { reset: vi.fn() },
+    remove: { reset: vi.fn() },
+    file: { reset: vi.fn(), mutate: mockFile },
+  } as unknown as ReturnType<typeof useFolderActions>);
+}
 
 const mockPush = vi.fn();
 const mockToggleSide = vi.fn();
@@ -104,6 +122,7 @@ describe("Sidebar", () => {
     } as unknown as ReturnType<typeof useAuth>);
 
     mockUseHistory();
+    mockFolders();
   });
 
   afterEach(() => {
@@ -287,6 +306,29 @@ describe("Sidebar", () => {
     renderSidebar();
 
     expect(screen.getByText("noname@example.com")).toBeInTheDocument();
+  });
+
+  it("lists only unfiled conversations as recent", () => {
+    mockFolders([{ id: "work", name: "Work" }]);
+
+    renderSidebar();
+
+    expect(useHistory).toHaveBeenCalledWith({ limit: 10, folder: "none" });
+    expect(screen.getByText("Work")).toBeInTheDocument();
+    expect(screen.getByText("No conversations outside folders.")).toBeInTheDocument();
+  });
+
+  it("takes a conversation out of its folder when it is dropped on the recent list", () => {
+    renderSidebar();
+    const data: Record<string, string> = {
+      [CONVERSATION_DRAG_TYPE]: JSON.stringify({ id: "c1", folderId: "work" }),
+    };
+
+    fireEvent.drop(screen.getByTestId("recent-conversations"), {
+      dataTransfer: { types: Object.keys(data), getData: (type: string) => data[type] },
+    });
+
+    expect(mockFile).toHaveBeenCalledWith({ conversationId: "c1", folderId: null });
   });
 
   it("hides the history section in mini mode", () => {
