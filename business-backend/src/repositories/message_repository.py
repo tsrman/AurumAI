@@ -123,6 +123,29 @@ class MessageRepository(BaseRepository[Message]):
         result = await session.execute(stmt)
         return list(result.scalars().all())
 
+    async def count_by_conversations(
+        self,
+        session: AsyncSession,
+        org_id: UUID,
+        conversation_ids: list[UUID],
+    ) -> dict[UUID, int]:
+        """How many messages each conversation holds; one without any is absent."""
+        if not conversation_ids:
+            return {}
+        # The partition bound of `_history_lower_bound`, from the oldest conversation asked about.
+        began = await session.scalar(
+            select(func.min(ConversationIdentity.created_at)).where(
+                ConversationIdentity.id.in_(conversation_ids)
+            )
+        )
+        counted = [Message.org_id == org_id, Message.conversation_id.in_(conversation_ids)]
+        if began is not None:
+            counted.append(Message.created_at >= began - _HISTORY_SLACK)
+        rows = await session.execute(
+            select(Message.conversation_id, func.count()).where(*counted).group_by(Message.conversation_id)
+        )
+        return {conversation_id: total for conversation_id, total in rows}
+
     async def update_content(
         self,
         session: AsyncSession,
