@@ -1,7 +1,7 @@
 # Collaboration, stage 1: view and copy — implementation plan
 
-Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–4
-implemented; tasks 5–8 are not started.
+Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–5
+implemented; tasks 6–8 are not started.
 
 **Goal:** an owner shares a conversation with users and groups of the organization; they read
 it live and may continue in a private copy. Only the owner writes.
@@ -103,6 +103,8 @@ Release after the third. Each task is test-first; router tests install
 
 `POST /v1/conversations/{id}/copy` — owner or viewer, requires `chat.send`.
 
+* The body may name the copy (`title`); the interface sends a localized one.
+* A question still being answered is copied as it stands, without its turn.
 * New conversation owned by the caller, created through the ORM so identities and triggers
   apply. Title "<title> (copy)"; model kept if the caller may use it, otherwise the
   organization default, reported in the response. No agent binding
@@ -117,8 +119,14 @@ Release after the third. Each task is test-first; router tests install
 * Not copied: attachment knowledge base, skills, grants, tool operations, questions,
   workflow runs, Hermes state, shares, folder.
 * `extra.copied_from` records the source id (server-owned key).
-* Limits: 2 000 messages and 200 MB of objects per copy, refused with a clear error.
-  Objects are written first and removed if the database transaction fails.
+* Limits: 2 000 messages, 20 files and 200 MB of objects per copy, refused with a clear error.
+  The file and byte limits are those of uploads: a copy's files are its owner's uploads, count
+  toward them, and are all put into a new Hermes sandbox. Objects are copied inside the store
+  and removed if the copy is not written; after an unclear commit they are removed only when
+  the copy is surely absent.
+* Archiving: a copy with no turn of its own has history but no workflow execution. The
+  eligibility check accepts exactly that case: marked as a copy, and no turn, execution,
+  workflow run or usage of its own.
 * Tests: order of a long multi-turn copy equals the source's; images and files readable by
   the copier after the source share is revoked and after the source is deleted; no preview,
   binding or prompt carried over; limits; failure leaves no rows and no objects; a copy can

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,9 +18,11 @@ from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
 from src.models.user import User
 from src.repositories.conversation_repository import conversation_repository
-from src.routers.chat import _conv_response, _get_owned_conversation, _hermes_conversations
+from src.routers.chat import _conv_response, _get_owned_conversation, _hermes_conversations, _readable_conversation
 from src.schemas.common import ApiResponse, Meta, Pagination
 from src.schemas.conversation_share import (
+    CopiedConversationResponse,
+    CopyRequest,
     SharedConversationResponse,
     SharedGroup,
     SharedUser,
@@ -29,6 +31,7 @@ from src.schemas.conversation_share import (
     ShareResponse,
 )
 from src.services.authorization import authorization_service
+from src.services.conversation_copy import CopyError, conversation_copy_service
 from src.services.conversation_shares import ShareError, ShareRow, conversation_share_service
 from src.services.organization_model_settings import organization_model_settings_service
 from src.services.people import names_of
@@ -112,6 +115,44 @@ async def list_shared_conversations(
         pagination=Pagination(
             cursor=str(conversations[-1].id) if conversations and has_more else None, hasMore=has_more
         ),
+    )
+
+
+@router.post("/conversations/{conversation_id}/copy", status_code=status.HTTP_201_CREATED)
+async def copy_conversation(
+    conversation_id: str,
+    data: CopyRequest | None = None,
+    user: UserInfo = Depends(require_capability(Capability.CHAT_SEND)),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[CopiedConversationResponse]:
+    """A private copy of one's own or a shared conversation, to continue in."""
+    if user.raw_claims.get("type") == "session":
+        raise HTTPException(status_code=403, detail="Access denied")
+    source, _ = await _readable_conversation(session, conversation_id, user)
+    source_id = str(source.id)
+
+    async def still_readable() -> bool:
+        try:
+            await _readable_conversation(session, source_id, user)
+        except HTTPException:
+            return False
+        return True
+
+    subject = authorization_subject(user)
+    try:
+        copied = await conversation_copy_service.copy(
+            session, subject, source, still_readable, title=data.title if data else None
+        )
+    except CopyError as error:
+        raise PlatformException(error.code, error.message, error.status) from None
+    temperature = await organization_model_settings_service.default_temperature(session, subject.org_id)
+    return ApiResponse(
+        data=CopiedConversationResponse(
+            **_conv_response(copied.conversation, temperature).model_dump(),
+            copiedFrom=source_id,
+            replacedModel=copied.replaced_model,
+        ),
+        meta=_meta(),
     )
 
 

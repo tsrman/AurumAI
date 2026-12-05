@@ -40,6 +40,12 @@ class ObjectStorage:
             async with response["Body"] as stream:
                 return cast(bytes, await stream.read())
 
+    async def copy(self, source: str, key: str, *, bucket: str | None = None) -> None:
+        """Copies an object inside the store; its bytes do not pass through here."""
+        target = bucket or settings.S3_BUCKET
+        async with self._client() as s3:
+            await s3.copy_object(Bucket=target, Key=key, CopySource={"Bucket": target, "Key": source})
+
     async def delete(self, key: str, *, bucket: str | None = None) -> None:
         async with self._client() as s3:
             await s3.delete_object(Bucket=bucket or settings.S3_BUCKET, Key=key)

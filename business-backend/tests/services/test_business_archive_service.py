@@ -167,6 +167,155 @@ async def test_an_archived_conversation_is_shared_again_when_restored(archive_fi
     assert await shares() == 1
 
 
+async def test_a_private_copy_can_be_archived_and_restored(archive_fixture, tmp_path, monkeypatch):
+    """A copy has turn ids without turns and attachments no operation made."""
+    from src.core.authorization_types import AuthorizationSubject
+    from src.models.access_grant import AccessGrant
+    from src.models.conversation import Conversation
+    from src.models.conversation_file import ConversationFile
+    from src.models.conversation_image import ConversationImage
+    from src.models.message import Message
+    from src.models.user import User
+    from src.repositories.conversation_repository import conversation_repository
+    from src.services.archive.service import ArchiveService
+    from src.services import conversation_copy
+    from tests.services.test_business_archive_images import LocalPlatformImages
+
+    sessions, org, _ = archive_fixture
+    reader, source, turn, image, attached = uuid4(), uuid4(), uuid4(), uuid4(), uuid4()
+    async with sessions() as s:
+        s.add(User(id=reader, org_id=org, keycloak_id=uuid4(), email=f"{reader}@test.invalid"))
+        await s.flush()
+        s.add(
+            AccessGrant(
+                org_id=org, resource_type="model", resource_id="test", principal_type="user",
+                principal_id=reader, permission="read", created_via="provisioning",
+            )
+        )
+        s.add(Conversation(id=source, org_id=org, user_id=reader, title="live", model="test"))
+        await s.flush()
+        s.add(
+            Message(
+                org_id=org, conversation_id=source, turn_id=turn, user_id=reader, role="user", content="look",
+                extra={"image_ids": [str(image)], "files": [{"fileId": str(attached), "name": "a.txt"}]},
+            )
+        )
+        s.add(
+            ConversationImage(
+                id=image, org_id=org, conversation_id=source, turn_id=turn, origin="uploaded",
+                storage_key=f"conversation-images/{org}/{source}/uploads/{image}.png",
+                content_type="image/png", size_bytes=3,
+            )
+        )
+        s.add(
+            ConversationFile(
+                id=attached, org_id=org, conversation_id=source, turn_id=turn, origin="uploaded", name="a.txt",
+                storage_key=f"conversation-images/{org}/{source}/files/uploads/{attached}.txt",
+                content_type="text/plain", size_bytes=3, sha256="a" * 64,
+            )
+        )
+        await s.commit()
+
+    class Objects:
+        async def copy(self, source, key):
+            pass
+
+        async def delete(self, key):
+            raise AssertionError("nothing to undo")
+
+    monkeypatch.setattr(conversation_copy, "object_storage", Objects())
+
+    async def readable():
+        return True
+
+    async with sessions() as s:
+        original = await conversation_repository.get(s, str(source))
+        made = await conversation_copy.conversation_copy_service.copy(
+            s, AuthorizationSubject(reader, org, "member"), original, readable
+        )
+        copy = made.conversation.id
+    async with sessions() as s:
+        await s.execute(text("UPDATE conversations SET status='deleted' WHERE id=:c"), dict(c=copy))
+        await s.commit()
+    images = LocalPlatformImages(tmp_path / "platform")
+    async with sessions() as s:
+        for key in await s.scalars(
+            text(
+                "SELECT storage_key FROM conversation_images WHERE conversation_id=:c "
+                "UNION ALL SELECT storage_key FROM conversation_files WHERE conversation_id=:c"
+            ),
+            dict(c=copy),
+        ):
+            images.put(key, b"abc")
+    service = ArchiveService(sessions, LocalArchiveStorage(tmp_path / "objects"), images=images)
+    # The copy was made just now; retention is not what this is about.
+    service.retention_days = 0
+
+    async def rows(table):
+        async with sessions() as s:
+            return await s.scalar(text(f"SELECT count(*) FROM {table} WHERE conversation_id=:c"), dict(c=copy))
+
+    result = await service.run(org, copy, apply=True)
+    assert "archive_id" in result, result
+    await service.restore(org, result["archive_id"], apply=True)
+
+    assert [await rows(t) for t in ("messages", "conversation_images", "conversation_files")] == [1, 1, 1]
+
+
+@pytest.mark.parametrize(
+    ("copied", "ran", "provenance", "blocked"),
+    [
+        (True, None, True, None),
+        (False, None, True, "legacy_execution_provenance_missing"),
+        (True, "turn", True, "legacy_execution_provenance_missing"),
+        (True, "child_execution", True, "legacy_execution_provenance_missing"),
+        (True, None, False, "legacy_execution_provenance_missing"),
+    ],
+)
+async def test_only_an_untouched_copy_has_history_without_an_execution(
+    db, test_org, test_user, copied, ran, provenance, blocked
+):
+    from src.models.archive_control import ConversationExecution
+    from src.models.conversation import Conversation
+    from src.models.data_identity import ConversationIdentity
+    from src.models.interaction import InteractionTurn
+    from src.models.message import Message
+    from src.services.conversation_lifecycle import eligibility_blocker
+
+    conv = Conversation(
+        org_id=test_org.id, user_id=test_user.id, model="test",
+        extra={"copied_from": str(uuid4())} if copied else {},
+    )
+    db.add(conv)
+    await db.flush()
+    db.add(Message(org_id=test_org.id, conversation_id=conv.id, role="user", content="hi"))
+    if ran == "child_execution":
+        now = datetime.now(timezone.utc)
+        db.add(
+            ConversationExecution(
+                org_id=test_org.id, conversation_id=conv.id, generation=1, namespace="default",
+                workflow_id=f"child-{conv.id}", run_id=uuid4(), workflow_type="Child", task_queue="test",
+                parent_workflow_id="gone", parent_run_id=uuid4(), terminal_status="COMPLETED",
+                closed_at=now, observed_at=now, tree_complete=True,
+            )
+        )
+    if ran == "turn":
+        db.add(
+            InteractionTurn(
+                org_id=test_org.id, conversation_id=conv.id, owner_id=test_user.id, status="completed", limits={}
+            )
+        )
+    await db.flush()
+    identity = await db.get(ConversationIdentity, conv.id)
+    identity.execution_provenance_complete = provenance
+    await db.flush()
+    await db.refresh(conv)
+
+    reason = await eligibility_blocker(db, identity, conv, datetime.now(timezone.utc) + timedelta(days=1))
+
+    assert reason == blocked
+
+
 class LocalArchiveStorage:
     def __init__(self, root):
         self.root = root

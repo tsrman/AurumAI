@@ -1,6 +1,6 @@
 # Collaboration between users — design
 
-Status: stage 1 is being implemented (backend sharing and reading first); stages 2 and 3 are
+Status: stage 1 is being implemented (its backend is written); stages 2 and 3 are
 not implemented.
 
 ## Scope
@@ -111,8 +111,10 @@ Copy:
   use is replaced by the organization default, and the UI says so.
 * The server never copies the platform's agent binding from the source; it is set again
   from the copier's access.
-* A copy carries no agent binding, so a copy of a Hermes conversation starts with an empty
-  workspace if the copier then chooses a Hermes agent they may use.
+* A copy carries no agent binding and no Hermes state. If the copier then chooses a Hermes
+  agent, its workspace starts without the source's work, but its `inputs/` folder receives the
+  copied files, as it does any upload. Hence a copy holds at most as many files as can be
+  uploaded.
 * Records where it came from. Revoking the share later does not remove copies; the
   share dialog says this.
 

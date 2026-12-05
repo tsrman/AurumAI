@@ -159,6 +159,33 @@ async def settle_operation(
     await session.flush()
 
 
+async def _holds_only_a_copy(
+    session: AsyncSession, identity: ConversationIdentity, payload: Conversation
+) -> bool:
+    """A copy brings its history with it. Until something runs for it there is no
+    execution to have closed, which for any other history means lost provenance."""
+    if "copied_from" not in (payload.extra or {}):
+        return False
+    traces = (
+        select(InteractionTurn.id).where(
+            InteractionTurn.org_id == identity.org_id, InteractionTurn.conversation_id == identity.id
+        ),
+        select(ConversationExecution.id).where(
+            ConversationExecution.org_id == identity.org_id, ConversationExecution.conversation_id == identity.id
+        ),
+        select(WorkflowRun.id).where(
+            WorkflowRun.org_id == identity.org_id, WorkflowRun.conversation_id == identity.id
+        ),
+        select(LLMUsageEvent.id).where(
+            LLMUsageEvent.org_id == identity.org_id, LLMUsageEvent.conversation_id == identity.id
+        ),
+    )
+    for trace in traces:
+        if await session.scalar(select(exists(trace))):
+            return False
+    return True
+
+
 async def eligibility_blocker(
     session: AsyncSession, identity: ConversationIdentity, payload: Conversation, cutoff: datetime
 ) -> str | None:
@@ -276,7 +303,8 @@ async def eligibility_blocker(
         )
     )
     if not roots and history_present:
-        return "legacy_execution_provenance_missing"
+        if not await _holds_only_a_copy(session, identity, payload):
+            return "legacy_execution_provenance_missing"
     return None
 
 
