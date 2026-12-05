@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.0.13 (2026-12-05)
+
+Sharing conversations for reading, and private copies of them.
 
 ### Added
 

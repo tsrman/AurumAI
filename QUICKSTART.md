@@ -49,7 +49,8 @@ that an HTTP health response proves all optional features are ready.
 
 Open `http://localhost:3000`. Log in as `user`/`user` or `admin`/`admin`.
 Administration is at `http://localhost:3100` with the `admin` account.
-The realm also contains `user2`/`user2` and `admin2`/`admin2` for a second tenant.
+The realm also contains `user2`/`user2` and `admin2`/`admin2`, a second member and
+administrator of the same organization.
 
 Send a short message. With `APP_DEBUG=true` and no gateway credential, the response
 comes from the development mock. This still exercises UI, authentication, API,

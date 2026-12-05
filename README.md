@@ -34,7 +34,8 @@ For a minimal stack without starter tools, build the runner with
 
 Open the chat at `http://localhost:3000` and administration at
 `http://localhost:3100`. Development accounts are `user`/`user` and `admin`/`admin`;
-`user2`/`user2` and `admin2`/`admin2` belong to a second test organization.
+`user2`/`user2` and `admin2`/`admin2` are a second member and administrator of the same
+organization.
 The Keycloak console administrator (`admin` in the `master` realm) uses the
 generated `KEYCLOAK_ADMIN_PASSWORD` from `.env`; Keycloak applies it only when it
 initializes an empty database. All browser-facing ports listen on `127.0.0.1` by
@@ -73,6 +74,8 @@ retain their own licenses.
   otherwise) and the language switcher remembers the choice in the `NEXT_LOCALE`
   cookie. Agent prompts and model output are not translated.
 - Streaming AI chat with complete paginated history and reload recovery.
+- Conversation folders, and sharing a conversation with users and groups of the
+  organization to read or to continue in a private copy.
 - Organization-scoped authorization through capabilities and resource grants,
   live revocation, separate browser audiences and identity-only runner sessions.
 - MCP tools and uploaded code-skill bundles in bounded isolated sandboxes.
