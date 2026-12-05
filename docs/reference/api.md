@@ -46,7 +46,7 @@ Paths below are relative to the plane's host. The business routes are mounted un
 | `POST /v1/chat/completions` | Completion route that the conversation runner calls with its session token; also accepts a user token | `chat.send` |
 | `POST /v1/chat/{id}/cancel` | Cancel the answer in progress | owner |
 | `GET /v1/conversations`, `POST /v1/conversations` | List and create | `chat.send` |
-| `GET /v1/conversations/{id}`, `PATCH`, `DELETE` | Read, rename or update, delete | owner |
+| `GET /v1/conversations/{id}`, `PATCH`, `DELETE` | Read, rename or update, delete. `PATCH` changes `title`, `system_prompt`, `temperature` and the caller's own `metadata`; other fields (`status` included) and the platform's metadata keys `agent_definition_id` and `hermes_agent_definition_id` are 422 | owner |
 | `POST /v1/conversations/{id}/messages` | Append a message | owner |
 | `PATCH /v1/conversations/{id}/messages/{turn}/score` | Rate an answer | owner |
 | `GET /v1/conversations/{id}/turns/active`, `.../turns/{turn}`, `.../turns/{turn}/events` | Reload and resume a turn | owner |

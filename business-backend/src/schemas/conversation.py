@@ -1,19 +1,35 @@
-from typing import Optional, List, Any, Literal
-from pydantic import BaseModel, Field
+from typing import Annotated, Optional, List, Any, Literal
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from src.models.conversation import SERVER_EXTRA_KEYS
+
+
+def _callers_keys_only(metadata: dict[str, Any]) -> dict[str, Any]:
+    reserved = sorted(set(metadata) & set(SERVER_EXTRA_KEYS))
+    if reserved:
+        raise ValueError(f"metadata keys set by the platform: {', '.join(reserved)}")
+    return metadata
+
+
+ClientMetadata = Annotated[dict[str, Any], AfterValidator(_callers_keys_only)]
 
 
 class ConversationCreate(BaseModel):
     title: Optional[str] = "New conversation"
     model: str
     system_prompt: Optional[str] = None
-    metadata: Optional[dict[str, Any]] = Field(default_factory=dict)
+    metadata: Optional[ClientMetadata] = Field(default_factory=dict)
 
 
 class ConversationUpdate(BaseModel):
+    # A field this route does not change is refused, not silently ignored. In particular
+    # `status`: deleting has its own route, which also cancels the active turn.
+    model_config = ConfigDict(extra="forbid")
+
     title: Optional[str] = None
     system_prompt: Optional[str] = None
-    status: Optional[str] = None
-    metadata: Optional[dict[str, Any]] = None
+    # Replaces the caller's own metadata; the platform's keys stay.
+    metadata: Optional[ClientMetadata] = None
     # None (explicitly sent, distinguished from "field omitted" via
     # exclude_unset=True in the router) clears the override and falls back to
     # the organization default.
