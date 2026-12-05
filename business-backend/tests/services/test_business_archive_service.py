@@ -527,12 +527,12 @@ async def test_unknown_message_content_reference_blocks_export(archive_fixture, 
 
     sessions, org, conversation = archive_fixture
     async with sessions() as db:
-        await db.execute(
-            text(
-                "SELECT platform_ensure_partition('messages',created_at) FROM conversations WHERE id=:c"
-            ),
-            dict(c=conversation),
+        # Two statements: a month without a partition is created by altering tables, which
+        # a statement still reading `conversations` may not do.
+        began = await db.scalar(
+            text("SELECT created_at FROM conversations WHERE id=:c"), dict(c=conversation)
         )
+        await db.execute(text("SELECT platform_ensure_partition('messages',:at)"), dict(at=began))
         await db.execute(
             text(
                 "INSERT INTO messages(id,org_id,conversation_id,role,content_ref,created_at,updated_at) SELECT :m,org_id,id,'assistant','legacy/external/object',created_at,created_at FROM conversations WHERE id=:c"

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The chat and settings pages no longer ask for the available agents before sign-in is ready,
+  which the backend refused with 401 (#278).
+
 ## v0.0.13 (2026-12-05)
 
 Sharing conversations for reading, and private copies of them.
