@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The conversation API no longer lets an owner change what the platform keeps about a conversation.
+  Replacing `metadata` used to drop or rebind the Hermes agent that owns the conversation's workspace,
+  moving the workspace off that agent's limits, and `status` accepted any value, including `deleted`
+  without cancelling the active turn. `PATCH /v1/conversations/{id}` now refuses `status` and other
+  unknown fields, and neither create nor update accepts the platform's metadata keys (422).
+
 ## v0.0.11 (2026-12-04)
 
 The embedding services report healthy only when they can serve, an experimental `hsr` Hermes sandbox image, and dependency updates.

@@ -11,6 +11,11 @@ from src.models import data_identity  # noqa: F401
 from src.models.base import OrgScopedLeadingIndexModel
 
 
+# The keys of `Conversation.extra` the platform writes itself. The conversation API neither
+# sets nor drops them.
+SERVER_EXTRA_KEYS = ("agent_definition_id", "hermes_agent_definition_id")
+
+
 class Conversation(OrgScopedLeadingIndexModel):
     __tablename__ = "conversations"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True, server_default=func.now())

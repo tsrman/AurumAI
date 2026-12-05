@@ -92,7 +92,7 @@ from src.services.quota import (
     QuotaService,
     get_quota_service,
 )
-from src.models.conversation import Conversation
+from src.models.conversation import SERVER_EXTRA_KEYS, Conversation
 from src.models.hermes_session import HermesSession
 from src.models.message import Message
 from src.models.workflow_run import WorkflowRun, WorkflowRunStatus
@@ -1498,7 +1498,8 @@ async def update_conversation(
     # DB, so a client setting metadata got a 200 back and the value just
     # vanished. The column is named `extra`.
     if "metadata" in update_data:
-        update_data["extra"] = update_data.pop("metadata")
+        kept = {key: value for key, value in (conv.extra or {}).items() if key in SERVER_EXTRA_KEYS}
+        update_data["extra"] = {**(update_data.pop("metadata") or {}), **kept}
     conv = await conversation_repository.update(session, conv, **update_data)
     org_default_temperature = await organization_model_settings_service.default_temperature(
         session, uuid.UUID(user.org_id or "")
