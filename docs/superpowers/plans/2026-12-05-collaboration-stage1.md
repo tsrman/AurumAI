@@ -1,7 +1,7 @@
 # Collaboration, stage 1: view and copy — implementation plan
 
 Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–5
-implemented; tasks 6–8 are not started.
+implemented; tasks 6–8 are written.
 
 **Goal:** an owner shares a conversation with users and groups of the organization; they read
 it live and may continue in a private copy. Only the owner writes.
@@ -141,9 +141,11 @@ Release after the third. Each task is test-first; router tests install
   already tight on a 720 px window.
 * Read-only conversation view: owner's name, authors, no composer, **Continue in my
   copy**; previews shown as unavailable; questions without answer controls.
-* Live view: while open and visible, ask for the active turn every 5 seconds, follow its
-  event stream, then reload messages. About 12 requests per minute against the limit of
-  300; no polling in a hidden tab.
+* Live view: while open and visible, read the conversation's latest activity time every
+  5 seconds (one request) and reload the messages when it has changed; a running turn's
+  event stream is followed as in the chat. Asking only for the active turn would miss a
+  turn that starts and ends between two requests. About 12 requests per minute against the
+  limit of 300; no polling in a hidden tab.
 * Marker on shared conversations in the owner's lists.
 * All strings in `messages/en.json` and `messages/ru.json`.
 * Tests: component tests, then `e2e/sharing.spec.ts` with `user` and `user2`: share, read,

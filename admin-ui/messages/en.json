@@ -760,7 +760,8 @@
       "workflows": "Workflows",
       "knowledge": "Knowledge bases",
       "models": "Models",
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "sharing": "Shared conversations"
     },
     "about": "License and source",
     "expand": "Expand panel",
@@ -945,5 +946,24 @@
     "accessAria": "Access to {base}",
     "open": "Open",
     "openAria": "Open {base} in the chat app"
+  },
+  "sharingAdmin": {
+    "title": "Shared conversations",
+    "subtitle": "Who lets whom read a conversation. Titles and content are not shown here.",
+    "loading": "Loading...",
+    "empty": "No conversation is shared.",
+    "group": "Group",
+    "columns": {
+      "owner": "Owner",
+      "recipient": "Shared with",
+      "conversation": "Conversation",
+      "since": "Since",
+      "actions": "Actions"
+    },
+    "revoke": "Revoke",
+    "revokeOf": "Revoke access of {name}",
+    "confirmTitle": "Revoke access?",
+    "confirm": "{recipient} will no longer read this conversation of {owner}. Copies already made stay.",
+    "more": "Show more"
   }
 }

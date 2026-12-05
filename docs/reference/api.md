@@ -49,13 +49,37 @@ Paths below are relative to the plane's host. The business routes are mounted un
 | `PUT /v1/conversations/{id}/folder` | `{folderId}` files the conversation in one of your folders; `null` takes it out. Does not change its activity time | owner |
 | `GET /v1/conversation-folders`, `POST` | Your folders with `conversationCount`; create with `{name, parentId?}`. Two levels, 200 folders per user, names of 1-100 characters unique among siblings ignoring case. Refusals carry `error.code`: `folder_name_taken` and `folder_limit` (409), `folder_too_deep` (422), `folder_not_found` (404); a bad name is 400 | signed in; own folders only |
 | `PATCH /v1/conversation-folders/{id}`, `DELETE` | Rename or move (`{name?, parentId?}`, `parentId: null` moves to the top); delete with its subfolders, keeping the conversations | owner |
-| `GET /v1/conversations/{id}`, `PATCH`, `DELETE` | Read, rename or update, delete. `PATCH` changes `title`, `system_prompt`, `temperature` and the caller's own `metadata`; other fields (`status` included) and the platform's metadata keys `agent_definition_id` and `hermes_agent_definition_id` are 400 | owner |
+| `GET /v1/conversations/{id}`, `PATCH`, `DELETE` | Read (also a [viewer](#sharing)), rename or update, delete. `PATCH` changes `title`, `system_prompt`, `temperature` and the caller's own `metadata`; other fields (`status` included) and the platform's metadata keys `agent_definition_id`, `hermes_agent_definition_id` and `copied_from` are 400 | owner (read: also viewer) |
 | `POST /v1/conversations/{id}/messages` | Append a message | owner |
 | `PATCH /v1/conversations/{id}/messages/{turn}/score` | Rate an answer | owner |
-| `GET /v1/conversations/{id}/turns/active`, `.../turns/{turn}`, `.../turns/{turn}/events` | Reload and resume a turn | owner |
-| `GET /v1/conversations/{id}/turns/{turn}/sources` | Web sources cited in a turn | owner |
+| `GET /v1/conversations/{id}/turns/active`, `.../turns/{turn}`, `.../turns/{turn}/events` | Reload and resume a turn | owner or viewer |
+| `GET /v1/conversations/{id}/turns/{turn}/sources` | Web sources cited in a turn | owner or viewer |
 | `POST /v1/conversations/{id}/executions` | Run an agent or skill execution | owner |
 | `GET /v1/models` | Models the user may use | `chat.send` |
+
+### Sharing
+
+A **viewer** is someone a conversation is shared with, directly or through a group, who has
+`chat.send`. Viewers read it with a browser token only: a runner or sandbox session token
+never reads through a share. They may read the conversation and its messages, image and
+file content, turns, sources and questions; every other route stays the owner's. A viewer
+gets no system prompt, token counts, costs, folder or agent binding.
+
+| Method and path | Purpose | Needs |
+|---|---|---|
+| `GET /v1/conversations/{id}/shares`, `PUT`, `DELETE .../shares/{shareId}` | List; replace the whole set with `{userIds, groupIds}` (at most 50); remove one | owner; adding recipients needs `conversations.share` |
+| `GET /v1/share-recipients?search=` | Up to 20 users and groups of the organization, two characters or more | `conversations.share` |
+| `GET /v1/shared-conversations` | Conversations shared with you, by latest activity, with `owner`; `limit`, `cursor` | `chat.send` |
+| `POST /v1/conversations/{id}/copy` | Make a private copy, optionally named with `{title}`. Returns the new conversation with `copiedFrom` and, if the source's model is not yours to use, `replacedModel` | owner or viewer, `chat.send` |
+
+`GET /v1/conversations/{id}` adds `access` (`owner` or `viewer`), `owner` and, per user
+message, `author`; conversation responses carry `shared`, true only for the owner of a
+shared conversation. Sharing refusals carry `error.code`: `share_limit`,
+`share_with_owner` and `share_search_too_short` (422), `share_not_allowed` (403),
+`share_recipient_not_found` and `share_not_found` (404). Copy refusals:
+`copy_too_many_messages`, `copy_too_many_files` and `copy_too_large` (422; 2,000
+messages, 20 files, 200 MB), `copy_model_unavailable` (409), `copy_source_unavailable`
+(404), `copy_storage_failed` (502).
 
 ### Attachments, images and files
 
@@ -126,6 +150,7 @@ Every route needs the `org_admin` role unless noted.
 | `POST /v1/admin/authorization/preview/users/{id}`, `.../groups/{id}` | Preview effective access |
 | `GET/POST /v1/admin/authorization/grants`, `PUT .../grants/reconcile`, `DELETE .../grants/{id}` | Resource grants |
 | `GET /v1/admin/analytics/usage` | Usage report |
+| `GET /v1/admin/conversation-shares`, `DELETE .../{shareId}` | Who shares with whom, without titles or content; revoke |
 | `GET /v1/admin/models`, `PUT /v1/admin/settings/models` | Model catalog and defaults |
 | `GET/PUT /v1/admin/settings/images` | Image models and vision models |
 | `GET/PUT /v1/admin/settings/hermes` | Hermes model and egress mode |

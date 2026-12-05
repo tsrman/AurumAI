@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, ImageOff, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useAppShell } from "@/hooks/useAppShell";
+import { useViewedConversation } from "./ConversationViewContext";
 import { getConversationImageBlob } from "@/lib/images-api";
 
 type ImageVariant = "generated" | "attached";
@@ -89,8 +89,8 @@ export function ConversationImages({
   variant?: ImageVariant;
 }) {
   const t = useTranslations("chat.images");
-  const { activeConversationId } = useAppShell();
-  if (!activeConversationId || imageIds.length === 0) return null;
+  const { conversationId } = useViewedConversation();
+  if (!conversationId || imageIds.length === 0) return null;
   return (
     <div
       aria-label={t(variant === "attached" ? "attachedLabel" : "label")}
@@ -100,7 +100,7 @@ export function ConversationImages({
       {imageIds.map((imageId, index) => (
         <ConversationImage
           key={imageId}
-          conversationId={activeConversationId}
+          conversationId={conversationId}
           imageId={imageId}
           index={index}
           variant={variant}

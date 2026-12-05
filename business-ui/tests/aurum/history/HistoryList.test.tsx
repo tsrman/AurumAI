@@ -6,6 +6,8 @@ import { useAppShell } from "@/hooks/useAppShell";
 import { useFolders } from "@/hooks/useFolders";
 import type { Agent, Conversation } from "@/types/aurum";
 
+vi.mock("@/providers/AuthProvider", () => ({ useAuth: () => ({ hasCapability: () => false }) }));
+
 vi.mock("@/hooks/useHistory", () => ({
   useHistory: vi.fn(),
 }));

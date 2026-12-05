@@ -991,3 +991,30 @@ export async function previewAuthorization(payload: AccessPreviewRequest) {
     )
   ).json<ApiResponse<AccessPreviewResponse>>();
 }
+
+export interface SharePerson {
+  id: string;
+  name: string;
+  email: string;
+}
+
+/** Who shares with whom. An administrator sees neither titles nor content. */
+export interface AdminConversationShare {
+  id: string;
+  conversationId: string;
+  owner: SharePerson;
+  user: SharePerson | null;
+  group: { id: string; name: string } | null;
+  role: "viewer";
+  createdAt: string;
+}
+
+export async function getConversationShares(cursor?: string) {
+  return (
+    await api.get("admin/conversation-shares", { searchParams: cursor ? { cursor } : {} })
+  ).json<ApiResponse<AdminConversationShare[]> & { pagination: { hasMore: boolean; cursor?: string | null } }>();
+}
+
+export async function revokeConversationShare(shareId: string): Promise<void> {
+  await api.delete(`admin/conversation-shares/${shareId}`);
+}

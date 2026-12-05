@@ -33,9 +33,21 @@ export interface ConversationResponse {
   agentDefinitionId?: string | null;
   // The user's folder the conversation is filed in.
   folderId?: string | null;
+  // Whether the owner shares it with anyone; always false for everybody else.
+  shared?: boolean;
+  // Present where one conversation is read.
+  access?: "owner" | "viewer";
+  owner?: PersonName | null;
+}
+
+export interface PersonName {
+  id: string;
+  name: string;
 }
 
 export interface MessageResponse {
+  // Who wrote a user message. Set where a conversation is read.
+  author?: PersonName | null;
   id: string;
   role: string;
   content: string | null;

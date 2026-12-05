@@ -1,5 +1,11 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
+import { useAuth } from "@/providers/AuthProvider";
+
+vi.mock("@/providers/AuthProvider", () => ({ useAuth: vi.fn(() => ({ hasCapability: () => false })) }));
+vi.mock("@/components/aurum/sharing/ShareDialog", () => ({
+  ShareDialog: ({ conversationId }: { conversationId: string }) => <div role="dialog">{conversationId}</div>,
+}));
 import { ConversationActionsMenu } from "@/components/aurum/history/ConversationActionsMenu";
 
 function setup(props: Partial<React.ComponentProps<typeof ConversationActionsMenu>> = {}) {
@@ -138,4 +144,36 @@ test("disables the trigger and shows a spinner while deleting", () => {
   const trigger = screen.getByLabelText("Actions");
   expect(trigger).toBeDisabled();
   expect(document.querySelector("svg.animate-spin")).toBeInTheDocument();
+});
+
+function openShared(allowed: boolean, shared: boolean) {
+  vi.mocked(useAuth).mockReturnValue({
+    hasCapability: () => allowed,
+  } as unknown as ReturnType<typeof useAuth>);
+  render(
+    <ConversationActionsMenu
+      conversationTitle="Plan"
+      isDeleting={false}
+      onRename={vi.fn()}
+      onDelete={vi.fn()}
+      share={{ conversationId: "c-1", shared }}
+    />
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+}
+
+describe("ConversationActionsMenu sharing", () => {
+  it.each([
+    [true, false],
+    [false, true],
+  ])("offers sharing (may share: %s, already shared: %s)", (allowed, shared) => {
+    openShared(allowed, shared);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Share" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("c-1");
+  });
+
+  it("offers nothing to someone who may not share what is not shared", () => {
+    openShared(false, false);
+    expect(screen.queryByRole("menuitem", { name: "Share" })).not.toBeInTheDocument();
+  });
 });

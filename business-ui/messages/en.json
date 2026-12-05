@@ -12,7 +12,15 @@
     "answerUnavailable": "Answering is unavailable",
     "folderNameTaken": "A folder with this name already exists here",
     "folderLimit": "You have reached the limit of folders",
-    "folderTooDeep": "Folders can only be nested one level deep"
+    "folderTooDeep": "Folders can only be nested one level deep",
+    "shareLimit": "This conversation cannot be shared with more users and groups",
+    "shareRecipientNotFound": "That user or group is no longer available",
+    "copyTooManyMessages": "This conversation has too many messages to copy",
+    "copyTooManyFiles": "This conversation has too many files to copy",
+    "copyTooLarge": "The files of this conversation are too large to copy",
+    "copyModelUnavailable": "No model you may use is available for the copy",
+    "copySourceUnavailable": "This conversation is no longer available",
+    "copyStorageFailed": "The files could not be copied. Try again later"
   },
   "common": {
     "loading": "Loading...",
@@ -34,7 +42,11 @@
   "history": {
     "page": {
       "title": "History",
-      "subtitle": "Your recent conversations"
+      "subtitle": "Your recent conversations",
+      "tabs": "History sections",
+      "mine": "My conversations",
+      "shared": "Shared with me",
+      "sharedSubtitle": "Conversations others let you read"
     },
     "buckets": {
       "today": "Today",
@@ -48,7 +60,8 @@
       "messageCount": "{count, plural, one {# message} other {# messages}}",
       "open": "Open conversation {title}",
       "titleLabel": "Conversation title",
-      "folder": "Folder: {name}"
+      "folder": "Folder: {name}",
+      "shared": "Shared"
     },
     "list": {
       "loading": "Loading history...",
@@ -67,7 +80,8 @@
       "deleteTitle": "Delete the conversation?",
       "deleteDescription": "“{title}” will be deleted permanently.",
       "cancel": "Cancel",
-      "move": "Move to folder"
+      "move": "Move to folder",
+      "share": "Share"
     }
   },
   "knowledge": {
@@ -249,7 +263,8 @@
       "answer": "Answer",
       "sending": "Sending…",
       "submit": "Answer",
-      "retry": "Retry"
+      "retry": "Retry",
+      "ownerAnswers": "Only the owner can answer"
     },
     "sourceDrawer": {
       "unverifiedTitle": "Unverified source",
@@ -319,7 +334,8 @@
       "title": "Prototype in Hermes's sandbox",
       "hint": "Port {port}, opens in a new tab while the session lasts",
       "open": "Open prototype",
-      "failed": "The prototype is no longer running. Ask Hermes to start it again."
+      "failed": "The prototype is no longer running. Ask Hermes to start it again.",
+      "ownerOnly": "Only the owner can open this app preview"
     }
   },
   "settings": {
@@ -383,7 +399,8 @@
     "collapse": "Collapse",
     "logout": "Sign out",
     "userFallback": "User",
-    "emptyUnfiled": "No conversations outside folders."
+    "emptyUnfiled": "No conversations outside folders.",
+    "shared": "Shared"
   },
   "workflow": {
     "run": {
@@ -524,5 +541,37 @@
     "pickFolder": "Move to folder",
     "current": "current",
     "cancel": "Cancel"
+  },
+  "sharing": {
+    "dialog": {
+      "title": "Share the conversation",
+      "disclosure": "People you share with see everything in this conversation, including later messages and results obtained with your permissions. They can copy it, and the copies they have made stay after you remove their access.",
+      "search": "Find people and groups",
+      "noMatches": "No one found",
+      "add": "Share with {name}",
+      "current": "Has access",
+      "nobody": "Only you",
+      "remove": "Remove access for {name}",
+      "group": "Group",
+      "close": "Close"
+    },
+    "list": {
+      "loading": "Loading...",
+      "empty": "Nothing has been shared with you yet.",
+      "by": "Shared by {name}",
+      "more": "Show more"
+    },
+    "view": {
+      "loading": "Loading the conversation...",
+      "by": "Shared by {name} · read only",
+      "back": "Shared with me",
+      "empty": "There are no messages yet.",
+      "ended": "This conversation is no longer shared with you.",
+      "answering": "An answer is being written...",
+      "continue": "Continue in my copy",
+      "copyTitle": "{title} (copy)",
+      "modelReplaced": "The copy is ready. You may not use the model {was}, so it will use {model}.",
+      "openCopy": "Open my copy"
+    }
   }
 }

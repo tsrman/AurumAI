@@ -163,3 +163,29 @@ async def test_a_viewer_needs_to_be_allowed_to_chat_and_the_conversation_to_exis
     await sharing.db.execute(delete(OrganizationCapability).where(OrganizationCapability.org_id == sharing.org.id))
     await sharing.db.commit()
     assert await _role(sharing, sharing.friend, other) is None
+
+
+async def test_the_owner_sees_which_conversations_are_shared(sharing: Team) -> None:
+    owner = sharing.owner
+    shared_one, private = await conversation(owner, "Shared"), await conversation(owner, "Private")
+    await share(owner, shared_one, users=[sharing.friend.id], groups=[str(sharing.group.id)])
+
+    async def marks() -> dict[str, bool]:
+        listed = await owner.http.get("/v1/conversations")
+        return {row["id"]: row["shared"] for row in listed.json()["data"]}
+
+    async def opened(person, conv: str) -> bool:  # noqa: ANN001
+        sharing.db.info.pop("conversation_fence", None)
+        return (await person.http.get(f"/v1/conversations/{conv}")).json()["data"]["shared"]
+
+    assert await marks() == {shared_one: True, private: False}
+    assert (await opened(owner, shared_one), await opened(owner, private)) == (True, False)
+    renamed = await owner.http.patch(f"/v1/conversations/{shared_one}", json={"title": "Renamed"})
+    assert renamed.json()["data"]["shared"] is True
+    # Whom else it is shared with is the owner's business.
+    assert await opened(sharing.friend, shared_one) is False
+    theirs = await sharing.friend.http.get("/v1/shared-conversations")
+    assert [row["shared"] for row in theirs.json()["data"]] == [False]
+
+    await share(owner, shared_one)
+    assert await marks() == {shared_one: False, private: False}

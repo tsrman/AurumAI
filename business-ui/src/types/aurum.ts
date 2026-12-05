@@ -73,11 +73,15 @@ export interface Conversation {
   agentDefinitionId?: string | null;
   // The user's folder the conversation is filed in.
   folderId?: string | null;
+  // Whether the user shares it with anyone.
+  shared?: boolean;
 }
 
 export type Message = UserMessage | AssistantMessageView;
 
 export interface UserMessage {
+  // Who wrote it, where that is not simply the reader.
+  authorName?: string;
   id: string;
   role: "user";
   content: string;

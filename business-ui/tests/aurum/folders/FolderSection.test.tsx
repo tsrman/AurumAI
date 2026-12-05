@@ -9,7 +9,7 @@ import { useHistory } from "@/hooks/useHistory";
 
 vi.mock("@/hooks/useHistory");
 vi.mock("@/providers/AuthProvider", () => ({
-  useAuth: () => ({ isAuthenticated: true, user: { userId: "u1" } }),
+  useAuth: () => ({ isAuthenticated: true, user: { userId: "u1" }, hasCapability: () => false }),
 }));
 
 const work = { id: "work", name: "Work", parentId: null, conversationCount: 1 };

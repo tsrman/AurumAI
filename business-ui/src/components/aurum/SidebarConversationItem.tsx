@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { startConversationDrag } from "./folders/drag";
@@ -104,6 +104,9 @@ export function SidebarConversationItem({
         ) : (
           <>
             <span className="truncate">{conversation.title}</span>
+            {conversation.shared && (
+              <Users className="h-3.5 w-3.5 shrink-0 text-aurum-text-3" role="img" aria-label={t("shared")} />
+            )}
             <span className="ml-auto shrink-0 text-xs text-aurum-text-3">
               {conversation.time}
             </span>
@@ -119,6 +122,7 @@ export function SidebarConversationItem({
             onRename={startRename}
             onDelete={() => onDelete(conversation.id)}
             move={{ conversationId: conversation.id, folderId }}
+            share={{ conversationId: conversation.id, shared: conversation.shared ?? false }}
           />
         </div>
       )}

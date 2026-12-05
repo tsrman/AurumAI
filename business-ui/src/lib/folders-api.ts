@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
-import { LocalizedError, type ErrorMessageKey } from "@/lib/errors";
+import { type ErrorMessageKey } from "@/lib/errors";
+import { explained } from "@/lib/refusals";
 import type { ApiResponse } from "@/types/api";
 import type { ConversationResponse } from "@/types/chat";
 
@@ -18,27 +19,6 @@ const REFUSALS: Record<string, ErrorMessageKey> = {
   folder_too_deep: "folderTooDeep",
 };
 
-async function refusalCode(error: unknown): Promise<string | undefined> {
-  try {
-    const response = (error as { response?: Response }).response;
-    const body = (await response?.clone().json()) as { error?: { code?: string } } | undefined;
-    return body?.error?.code;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Turns a refusal with a known code into text the user can act on. */
-async function explained<T>(request: Promise<T>): Promise<T> {
-  try {
-    return await request;
-  } catch (error) {
-    const key = REFUSALS[(await refusalCode(error)) ?? ""];
-    if (key) throw new LocalizedError(key, { cause: error });
-    throw error;
-  }
-}
-
 export async function listFolders(): Promise<ConversationFolder[]> {
   const response = await api
     .get("conversation-folders")
@@ -51,7 +31,8 @@ export async function createFolder(payload: {
   parentId: string | null;
 }): Promise<ConversationFolder> {
   const response = await explained(
-    api.post("conversation-folders", { json: payload }).json<ApiResponse<ConversationFolder>>()
+    api.post("conversation-folders", { json: payload }).json<ApiResponse<ConversationFolder>>(),
+    REFUSALS
   );
   return response.data;
 }
@@ -61,7 +42,8 @@ export async function updateFolder(
   payload: { name?: string; parentId?: string | null }
 ): Promise<ConversationFolder> {
   const response = await explained(
-    api.patch(`conversation-folders/${id}`, { json: payload }).json<ApiResponse<ConversationFolder>>()
+    api.patch(`conversation-folders/${id}`, { json: payload }).json<ApiResponse<ConversationFolder>>(),
+    REFUSALS
   );
   return response.data;
 }

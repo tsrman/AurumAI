@@ -6,13 +6,14 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, status
-from sqlalchemy import select, tuple_
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from src.core.auth import UserInfo
 from src.core.authorization_dependencies import authorization_subject, require_org_admin
 from src.core.dependencies import get_org_db_session
+from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
 from src.models.data_identity import ConversationIdentity
 from src.models.group import Group
@@ -45,10 +46,17 @@ async def list_conversation_shares(
             (ConversationIdentity.org_id == ConversationShare.org_id)
             & (ConversationIdentity.id == ConversationShare.conversation_id),
         )
+        # Nobody reads a deleted conversation, so its shares are nothing to look after. An
+        # archived one is listed: its shares apply again once it is restored.
+        .join(
+            Conversation,
+            (Conversation.org_id == ConversationIdentity.org_id) & (Conversation.id == ConversationIdentity.id),
+            isouter=True,
+        )
         .join(owner, (owner.org_id == ConversationShare.org_id) & (owner.id == ConversationIdentity.user_id))
         .outerjoin(recipient, (recipient.org_id == ConversationShare.org_id) & (recipient.id == ConversationShare.user_id))
         .outerjoin(Group, (Group.org_id == ConversationShare.org_id) & (Group.id == ConversationShare.group_id))
-        .where(ConversationShare.org_id == org)
+        .where(ConversationShare.org_id == org, func.coalesce(Conversation.status, "") != "deleted")
     )
     if cursor is not None:
         after = (
