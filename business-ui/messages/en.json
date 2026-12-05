@@ -9,7 +9,10 @@
     "questionClosed": "This question no longer accepts answers",
     "knowledgeBaseNameRequired": "A knowledge base name is required",
     "noActiveConversation": "No active conversation",
-    "answerUnavailable": "Answering is unavailable"
+    "answerUnavailable": "Answering is unavailable",
+    "folderNameTaken": "A folder with this name already exists here",
+    "folderLimit": "You have reached the limit of folders",
+    "folderTooDeep": "Folders can only be nested one level deep"
   },
   "common": {
     "loading": "Loading...",
@@ -44,13 +47,17 @@
     "item": {
       "messageCount": "{count, plural, one {# message} other {# messages}}",
       "open": "Open conversation {title}",
-      "titleLabel": "Conversation title"
+      "titleLabel": "Conversation title",
+      "folder": "Folder: {name}"
     },
     "list": {
       "loading": "Loading history...",
       "loadFailed": "Could not load history.",
       "retry": "Retry",
-      "empty": "Conversation history is empty."
+      "empty": "Conversation history is empty.",
+      "filter": "Show",
+      "all": "All conversations",
+      "emptyFilter": "No conversations here."
     },
     "actions": {
       "trigger": "Actions",
@@ -59,7 +66,8 @@
       "delete": "Delete",
       "deleteTitle": "Delete the conversation?",
       "deleteDescription": "“{title}” will be deleted permanently.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "move": "Move to folder"
     }
   },
   "knowledge": {
@@ -374,7 +382,8 @@
     "expand": "Expand",
     "collapse": "Collapse",
     "logout": "Sign out",
-    "userFallback": "User"
+    "userFallback": "User",
+    "emptyUnfiled": "No conversations outside folders."
   },
   "workflow": {
     "run": {
@@ -489,5 +498,31 @@
     "linkShort": "License and source",
     "linkAria": "About AurumAI",
     "linkFull": "About AurumAI · License and source"
+  },
+  "folders": {
+    "title": "FOLDERS",
+    "add": "New folder",
+    "name": "Folder name",
+    "expand": "Expand folder {name}",
+    "collapse": "Collapse folder {name}",
+    "count": "{count, plural, one {# conversation} other {# conversations}}",
+    "emptyFolder": "This folder is empty.",
+    "loading": "Loading...",
+    "loadFailed": "Could not load folders.",
+    "retry": "Retry",
+    "showMore": "Show more",
+    "menu": "Folder actions: {name}",
+    "addSubfolder": "New subfolder",
+    "rename": "Rename",
+    "move": "Move folder",
+    "delete": "Delete folder",
+    "deleteTitle": "Delete the folder?",
+    "deleteDescription": "The folder “{name}” will be deleted. Its conversations are kept and return to the recent list.",
+    "deleteWithSubfolders": "The folder “{name}” and its subfolders will be deleted. Their conversations are kept and return to the recent list.",
+    "topLevel": "Top level",
+    "none": "No folder",
+    "pickFolder": "Move to folder",
+    "current": "current",
+    "cancel": "Cancel"
   }
 }

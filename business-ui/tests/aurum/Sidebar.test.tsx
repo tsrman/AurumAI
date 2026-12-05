@@ -5,6 +5,15 @@ import { ThemeProvider } from "@/providers/ThemeProvider";
 import { useAppShell } from "@/hooks/useAppShell";
 import { AppShell } from "@/components/aurum/AppShell";
 
+vi.mock("@/hooks/useFolders", () => ({
+  useFolders: () => ({ data: [], isLoading: false, isError: false }),
+  useFolderActions: () => ({
+    create: { reset: vi.fn() },
+    update: { reset: vi.fn() },
+    remove: { reset: vi.fn() },
+    file: { reset: vi.fn(), mutate: vi.fn() },
+  }),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/chat",
@@ -77,8 +86,8 @@ test("renders sidebar shell, main area and navigation structure", () => {
   expect(within(nav).getByText("AGENTS")).toBeInTheDocument();
   expect(within(nav).getByText("STUDIO")).toBeInTheDocument();
 
-  // Agent list renders built-in agents as buttons
-  expect(within(nav).getAllByRole("button")).toHaveLength(5);
+  // Agent list renders built-in agents as buttons, plus "New folder"
+  expect(within(nav).getAllByRole("button")).toHaveLength(6);
 
   // Studio links render as anchors
   const studioLinks = within(nav).getAllByRole("link");

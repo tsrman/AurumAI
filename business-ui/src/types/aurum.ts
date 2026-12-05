@@ -71,6 +71,8 @@ export interface Conversation {
   agent?: "hermes" | null;
   // The administrator's agent the conversation runs on (kept chosen after a reload).
   agentDefinitionId?: string | null;
+  // The user's folder the conversation is filed in.
+  folderId?: string | null;
 }
 
 export type Message = UserMessage | AssistantMessageView;

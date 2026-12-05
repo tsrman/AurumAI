@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- Conversation folders. A user can group their own conversations into folders, two levels deep, by
+  dragging them or with **Move to folder**; History shows each conversation's folder and filters by it.
+  Filed conversations leave the sidebar's recent list, and deleting a folder keeps its conversations.
+  Folders are private to their owner and need no new capability. New API routes under
+  `/v1/conversation-folders`, `PUT /v1/conversations/{id}/folder` and a `folder` list filter;
+  conversation responses gain `folderId`, and requests without the new parameters behave as before.
+  The upgrade runs a database migration that adds two tables. An archived conversation keeps its
+  folder and returns to it when restored, if the folder still exists.
+
 ### Fixed
 
 - The conversation API no longer lets an owner change what the platform keeps about a conversation.

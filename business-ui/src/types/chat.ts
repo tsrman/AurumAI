@@ -31,6 +31,8 @@ export interface ConversationResponse {
   agent?: "hermes" | null;
   // The administrator's agent the conversation last ran on.
   agentDefinitionId?: string | null;
+  // The user's folder the conversation is filed in.
+  folderId?: string | null;
 }
 
 export interface MessageResponse {

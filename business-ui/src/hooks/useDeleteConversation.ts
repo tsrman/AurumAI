@@ -9,6 +9,7 @@ export function useDeleteConversation() {
     mutationFn: (id: string) => deleteConversation(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["conversation-folders"] });
     },
   });
 }

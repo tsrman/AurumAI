@@ -3,7 +3,6 @@
 import {
   useMemo,
   useCallback,
-  useState,
 } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -13,7 +12,6 @@ import {
   BookOpen,
   History,
   PanelLeft,
-  MessageSquare,
   Loader2,
   LogOut,
   ShieldCheck,
@@ -22,15 +20,17 @@ import { cn } from "@/lib/utils";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useAuth } from "@/providers/AuthProvider";
 import { useHistory } from "@/hooks/useHistory";
+import { useFolderActions, useFolders } from "@/hooks/useFolders";
 import { getRuntimeConfig } from "@/lib/runtime-config";
 import { Button, IconButton } from "@/components/primitives";
 import { Badge } from "@/components/primitives/Badge";
-import { ConversationActionsMenu } from "./history/ConversationActionsMenu";
+import { conversationDropTarget } from "./folders/drag";
+import { FolderSection } from "./folders/FolderSection";
+import { SidebarConversationItem } from "./SidebarConversationItem";
 import { NavItem } from "./NavItem";
 import { UserCard } from "./UserCard";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import type { Conversation } from "@/types/aurum";
 import { useTranslations } from "next-intl";
 import { useErrorMessage } from "@/lib/errors";
 
@@ -66,117 +66,6 @@ const STUDIO_LINKS: {
   },
 ];
 
-interface SidebarConversationItemProps {
-  conversation: Conversation;
-  onClick: () => void;
-  onRename: (id: string, title: string) => void;
-  onDelete: (id: string) => void;
-  isRenaming: boolean;
-  isDeleting: boolean;
-}
-
-function SidebarConversationItem({
-  conversation,
-  onClick,
-  onRename,
-  onDelete,
-  isRenaming,
-  isDeleting,
-}: SidebarConversationItemProps) {
-  const t = useTranslations("sidebar");
-  const [isEditing, setIsEditing] = useState(false);
-  const [editTitle, setEditTitle] = useState(conversation.title);
-
-  function startRename() {
-    setEditTitle(conversation.title);
-    setIsEditing(true);
-  }
-
-  function saveRename() {
-    const trimmed = editTitle.trim();
-    if (!trimmed) {
-      setEditTitle(conversation.title);
-      setIsEditing(false);
-      return;
-    }
-    if (trimmed !== conversation.title) {
-      onRename(conversation.id, trimmed);
-    }
-    setIsEditing(false);
-  }
-
-  function cancelRename() {
-    setEditTitle(conversation.title);
-    setIsEditing(false);
-  }
-
-  function handleInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      saveRename();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      cancelRename();
-    }
-  }
-
-  return (
-    <div className="group relative flex w-full items-center">
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={isDeleting || isEditing}
-        aria-label={t("openConversation", { title: conversation.title })}
-        className={cn(
-          "flex w-full items-center gap-2 rounded-lg py-2 pl-3 pr-8 text-sm transition",
-          "text-aurum-text-2 hover:bg-aurum-surface-3 hover:text-aurum-text",
-          "disabled:cursor-not-allowed disabled:opacity-60"
-        )}
-      >
-        <MessageSquare className="h-4 w-4 shrink-0 text-aurum-text-3" aria-hidden="true" />
-        {isEditing ? (
-          <span className="min-w-0 flex-1" onClick={(e) => e.stopPropagation()}>
-            <input
-              type="text"
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              onBlur={saveRename}
-              onKeyDown={handleInputKeyDown}
-              disabled={isRenaming}
-              autoFocus
-              aria-label={t("conversationTitle")}
-              className={cn(
-                "w-full rounded border border-aurum-border bg-aurum-bg px-2 py-1 text-sm text-aurum-text",
-                "focus:outline-none focus:ring-2 focus:ring-aurum-accent/50",
-                isRenaming && "opacity-60"
-              )}
-              onClick={(e) => e.stopPropagation()}
-            />
-          </span>
-        ) : (
-          <>
-            <span className="truncate">{conversation.title}</span>
-            <span className="ml-auto shrink-0 text-xs text-aurum-text-3">
-              {conversation.time}
-            </span>
-          </>
-        )}
-      </button>
-
-      {!isEditing && (
-        <div className="absolute right-1 top-1/2 -translate-y-1/2">
-          <ConversationActionsMenu
-            conversationTitle={conversation.title}
-            isDeleting={isDeleting}
-            onRename={startRename}
-            onDelete={() => onDelete(conversation.id)}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function Sidebar() {
   const aboutT = useTranslations("about");
   const t = useTranslations("sidebar");
@@ -204,7 +93,9 @@ export function Sidebar() {
     deleteConversation,
     isRenaming,
     isDeleting,
-  } = useHistory({ limit: 10 });
+  } = useHistory({ limit: 10, folder: "none" });
+  const hasFolders = (useFolders().data?.length ?? 0) > 0;
+  const { file } = useFolderActions();
 
   const allAgents = useMemo(() => [...agents, ...myAgents], [agents, myAgents]);
 
@@ -292,8 +183,13 @@ export function Sidebar() {
       </div>
 
       <nav aria-label={t("navigation")} className="flex flex-1 flex-col overflow-hidden">
-        {/* Agents */}
-        <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-4 py-2">
+        {/* Agents: as tall as the list, so that folders and conversations get the rest. */}
+        <div
+          className={cn(
+            "flex flex-col gap-1 overflow-y-auto px-4 py-2",
+            sideMini ? "flex-1" : "max-h-[35%] shrink-0"
+          )}
+        >
           {!sideMini && (
             <div className="mb-1 px-3 text-xs font-bold tracking-wider text-aurum-text-3">
               {t("agents")}
@@ -312,53 +208,75 @@ export function Sidebar() {
           ))}
         </div>
 
-        {/* History */}
+        {/* Folders and recent conversations */}
         {!sideMini && (
-          <div className="flex max-h-[40%] flex-col gap-1 overflow-y-auto border-t border-aurum-border px-4 py-3">
-            <div className="mb-1 px-3 text-xs font-bold tracking-wider text-aurum-text-3">
-              {t("history")}
+          <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto border-t border-aurum-border px-4 py-3">
+            <FolderSection
+              onOpen={handleOpenConversation}
+              onRename={renameConversation}
+              onDelete={deleteConversation}
+              isRenaming={isRenaming}
+              isDeleting={isDeleting}
+            />
+
+            {/* Dropping a conversation here takes it out of its folder. */}
+            <div
+              data-testid="recent-conversations"
+              className="flex flex-1 flex-col gap-1"
+              {...conversationDropTarget(null, (conversationId, folderId) =>
+                file.mutate({ conversationId, folderId })
+              )}
+            >
+              <div className="mb-1 px-3 text-xs font-bold tracking-wider text-aurum-text-3">
+                {t("history")}
+              </div>
+              {file.error && (
+                <div role="alert" className="px-3 py-1 text-xs text-aurum-err-fg">
+                  {errorMessage(file.error)}
+                </div>
+              )}
+
+              {isLoading && recentConversations.length === 0 && (
+                <div
+                  className="flex items-center gap-2 px-3 py-2 text-sm text-aurum-text-3"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  {t("loading")}
+                </div>
+              )}
+
+              {isError && recentConversations.length === 0 && (
+                <div
+                  className="rounded-lg border border-aurum-border bg-aurum-surface px-3 py-2 text-sm text-aurum-err-fg"
+                  role="alert"
+                >
+                  {t("loadFailed")}
+                  {error?.message && (
+                    <span className="block text-xs text-aurum-err-fg/80">{errorMessage(error)}</span>
+                  )}
+                </div>
+              )}
+
+              {!isLoading && !isError && recentConversations.length === 0 && (
+                <div className="px-3 py-2 text-sm text-aurum-text-3">
+                  {t(hasFolders ? "emptyUnfiled" : "empty")}
+                </div>
+              )}
+
+              {recentConversations.map((conversation) => (
+                <SidebarConversationItem
+                  key={conversation.id}
+                  conversation={conversation}
+                  onClick={() => handleOpenConversation(conversation.id)}
+                  onRename={renameConversation}
+                  onDelete={deleteConversation}
+                  isRenaming={isRenaming}
+                  isDeleting={isDeleting}
+                />
+              ))}
             </div>
-
-            {isLoading && recentConversations.length === 0 && (
-              <div
-                className="flex items-center gap-2 px-3 py-2 text-sm text-aurum-text-3"
-                role="status"
-                aria-live="polite"
-              >
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                {t("loading")}
-              </div>
-            )}
-
-            {isError && recentConversations.length === 0 && (
-              <div
-                className="rounded-lg border border-aurum-border bg-aurum-surface px-3 py-2 text-sm text-aurum-err-fg"
-                role="alert"
-              >
-                {t("loadFailed")}
-                {error?.message && (
-                  <span className="block text-xs text-aurum-err-fg/80">{errorMessage(error)}</span>
-                )}
-              </div>
-            )}
-
-            {!isLoading && !isError && recentConversations.length === 0 && (
-              <div className="px-3 py-2 text-sm text-aurum-text-3">
-                {t("empty")}
-              </div>
-            )}
-
-            {recentConversations.map((conversation) => (
-              <SidebarConversationItem
-                key={conversation.id}
-                conversation={conversation}
-                onClick={() => handleOpenConversation(conversation.id)}
-                onRename={renameConversation}
-                onDelete={deleteConversation}
-                isRenaming={isRenaming}
-                isDeleting={isDeleting}
-              />
-            ))}
           </div>
         )}
 

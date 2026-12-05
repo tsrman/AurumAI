@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { Folder, MessageSquare } from "lucide-react";
 import { Badge } from "@/components/primitives/Badge";
 import { cn } from "@/lib/utils";
 import { formatShortDate } from "@/lib/date";
@@ -14,6 +14,9 @@ export interface HistoryItemProps {
   conversation: Conversation;
   agent: Agent | undefined;
   onClick: () => void;
+  /** The folder filter of the list, so that card and list share one request. */
+  folder?: string;
+  folderName?: string;
 }
 
 function getSnippet(messages: Message[]): string {
@@ -32,11 +35,13 @@ export function HistoryItem({
   conversation,
   agent,
   onClick,
+  folder,
+  folderName,
 }: HistoryItemProps) {
   const locale = useLocale();
   const t = useTranslations("history.item");
   const { renameConversation, deleteConversation, isRenaming, isDeleting } =
-    useHistory();
+    useHistory({ folder });
 
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(conversation.title);
@@ -154,6 +159,12 @@ export function HistoryItem({
             <div className="mt-3 flex items-center gap-1.5 text-xs text-aurum-text-3">
               <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("messageCount", { count: conversation.messageCount })}</span>
+              {folderName && (
+                <span className="ml-3 flex min-w-0 items-center gap-1.5">
+                  <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t("folder", { name: folderName })}</span>
+                </span>
+              )}
             </div>
           </>
         )}
@@ -165,6 +176,7 @@ export function HistoryItem({
           isDeleting={isDeleting}
           onRename={startRename}
           onDelete={() => deleteConversation(conversation.id)}
+          move={{ conversationId: conversation.id, folderId: conversation.folderId ?? null }}
         />
       </div>
     </div>

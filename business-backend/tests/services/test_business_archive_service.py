@@ -104,6 +104,41 @@ async def test_real_business_archive_roundtrip(archive_fixture, tmp_path):
     assert result["blocked_reason"] == "recent_activity"
 
 
+async def test_an_archived_conversation_keeps_its_folder_and_returns_to_it(archive_fixture, tmp_path):
+    from src.services.archive.service import ArchiveService
+
+    sessions, org, conversation = archive_fixture
+    folder = uuid4()
+    async with sessions() as s:
+        user = await s.scalar(
+            text("SELECT user_id FROM conversation_identities WHERE id=:c"), dict(c=conversation)
+        )
+        await s.execute(
+            text("INSERT INTO conversation_folders(id,org_id,user_id,name) VALUES(:f,:o,:u,'Old')"),
+            dict(f=folder, o=org, u=user),
+        )
+        await s.execute(
+            text(
+                "INSERT INTO conversation_folder_items(org_id,conversation_id,user_id,folder_id) VALUES(:o,:c,:u,:f)"
+            ),
+            dict(o=org, c=conversation, u=user, f=folder),
+        )
+        await s.commit()
+    service = ArchiveService(sessions, LocalArchiveStorage(tmp_path / "objects"))
+
+    async def filed_in():
+        async with sessions() as s:
+            return await s.scalar(
+                text("SELECT folder_id FROM conversation_folder_items WHERE conversation_id=:c"),
+                dict(c=conversation),
+            )
+
+    archive_id = (await service.run(org, conversation, apply=True))["archive_id"]
+    assert await filed_in() == folder
+    await service.restore(org, archive_id, apply=True)
+    assert await filed_in() == folder
+
+
 class LocalArchiveStorage:
     def __init__(self, root):
         self.root = root
