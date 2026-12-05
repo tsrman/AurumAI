@@ -11,6 +11,7 @@ from src.core.auth import UserInfo, get_current_user
 from src.core.dependencies import get_org_db_session
 from src.models.conversation import Conversation
 from src.models.conversation_image import ConversationImage
+from src.services.conversation_access import conversation_access
 from src.services.object_storage import object_storage
 
 
@@ -25,20 +26,26 @@ async def get_image_content(
     session: AsyncSession = Depends(get_org_db_session),
 ) -> Response:
     org_id = UUID(user.org_id or "")
+    reader = await conversation_access.owner_to_read(session, user, conversation_id)
     owner = await session.scalar(
         select(Conversation.id).where(
             Conversation.org_id == org_id,
             Conversation.id == conversation_id,
-            Conversation.user_id == UUID(user.user_id),
+            Conversation.user_id == reader,
             Conversation.status != "deleted",
         )
     )
+    sent = []
+    if reader != UUID(user.user_id):
+        # An upload not yet sent is not part of the conversation.
+        sent.append(ConversationImage.turn_id.is_not(None))
     image = (
         await session.scalar(
             select(ConversationImage).where(
                 ConversationImage.org_id == org_id,
                 ConversationImage.conversation_id == conversation_id,
                 ConversationImage.id == image_id,
+                *sent,
             )
         )
         if owner is not None

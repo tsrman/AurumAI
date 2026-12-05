@@ -1,0 +1,165 @@
+"""Sharing a conversation. Reading a shared one goes through the ordinary routes."""
+
+import uuid
+from datetime import datetime, timezone
+from typing import NoReturn
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.auth import UserInfo, get_current_user
+from src.core.authorization_dependencies import authorization_subject, require_capability
+from src.core.capability_catalog import Capability
+from src.core.dependencies import get_org_db_session
+from src.core.exceptions import PlatformException
+from src.models.conversation import Conversation
+from src.models.conversation_share import ConversationShare
+from src.models.user import User
+from src.repositories.conversation_repository import conversation_repository
+from src.routers.chat import _conv_response, _get_owned_conversation, _hermes_conversations
+from src.schemas.common import ApiResponse, Meta, Pagination
+from src.schemas.conversation_share import (
+    SharedConversationResponse,
+    SharedGroup,
+    SharedUser,
+    ShareRecipientMatches,
+    ShareRecipients,
+    ShareResponse,
+)
+from src.services.authorization import authorization_service
+from src.services.conversation_shares import ShareError, ShareRow, conversation_share_service
+from src.services.organization_model_settings import organization_model_settings_service
+from src.services.people import names_of
+
+router = APIRouter()
+
+
+def _meta() -> Meta:
+    return Meta(requestId=f"req_{uuid.uuid4().hex}", timestamp=datetime.now(timezone.utc).isoformat())
+
+
+def refuse(error: ShareError) -> NoReturn:
+    raise PlatformException(error.code, error.message, error.status) from None
+
+
+def _person(user: User) -> SharedUser:
+    return SharedUser(id=str(user.id), name=user.full_name or user.email, email=user.email)
+
+
+def share_response(row: ShareRow) -> ShareResponse:
+    share, user, group = row
+    return ShareResponse(
+        id=str(share.id),
+        role="viewer",
+        user=_person(user) if user else None,
+        group=SharedGroup(id=str(group.id), name=group.name) if group else None,
+        createdAt=share.created_at.isoformat(),
+    )
+
+
+async def _listing(session: AsyncSession, org: UUID, conversation_id: UUID) -> ApiResponse[list[ShareResponse]]:
+    rows = await conversation_share_service.list(session, org, conversation_id)
+    return ApiResponse(data=[share_response(row) for row in rows], meta=_meta())
+
+
+@router.get("/share-recipients")
+async def search_share_recipients(
+    search: str = Query(max_length=200),
+    user: UserInfo = Depends(require_capability(Capability.CONVERSATIONS_SHARE)),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[ShareRecipientMatches]:
+    needle = search.strip()
+    if len(needle) < 2:
+        raise PlatformException("share_search_too_short", "Type at least two characters", 422)
+    users, groups = await conversation_share_service.search_recipients(session, authorization_subject(user), needle)
+    return ApiResponse(
+        data=ShareRecipientMatches(
+            users=[_person(found) for found in users],
+            groups=[SharedGroup(id=str(group.id), name=group.name) for group in groups],
+        ),
+        meta=_meta(),
+    )
+
+
+@router.get("/shared-conversations")
+async def list_shared_conversations(
+    limit: int = Query(default=20, ge=1, le=100),
+    cursor: UUID | None = None,
+    user: UserInfo = Depends(get_current_user),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[list[SharedConversationResponse]]:
+    """What others have shared with the caller, by latest activity."""
+    subject = authorization_subject(user)
+    conversations: list[Conversation] = []
+    has_more = False
+    if await authorization_service.has_capability(session, subject, Capability.CHAT_SEND):
+        conversations, has_more = await conversation_repository.list_shared(
+            session, subject, limit, str(cursor) if cursor else None
+        )
+    temperature = await organization_model_settings_service.default_temperature(session, subject.org_id)
+    hermes = await _hermes_conversations(session, user.org_id or "", [c.id for c in conversations])
+    owners = await names_of(session, subject.org_id, [c.user_id for c in conversations])
+    data = []
+    for conv in conversations:
+        described = _conv_response(conv, temperature, hermes=conv.id in hermes).model_dump()
+        described["agentDefinitionId"] = None
+        data.append(SharedConversationResponse(**described, owner=owners[conv.user_id]))
+    return ApiResponse(
+        data=data,
+        meta=_meta(),
+        pagination=Pagination(
+            cursor=str(conversations[-1].id) if conversations and has_more else None, hasMore=has_more
+        ),
+    )
+
+
+@router.get("/conversations/{conversation_id}/shares")
+async def list_shares(
+    conversation_id: str,
+    user: UserInfo = Depends(get_current_user),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[list[ShareResponse]]:
+    conv = await _get_owned_conversation(session, conversation_id, user)
+    return await _listing(session, conv.org_id, conv.id)
+
+
+@router.put("/conversations/{conversation_id}/shares")
+async def replace_shares(
+    conversation_id: str,
+    data: ShareRecipients,
+    user: UserInfo = Depends(get_current_user),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[list[ShareResponse]]:
+    conv = await _get_owned_conversation(session, conversation_id, user, write=True)
+    org, conv_id = conv.org_id, conv.id
+    try:
+        await conversation_share_service.replace(
+            session, authorization_subject(user), conv, set(data.userIds), set(data.groupIds)
+        )
+    except ShareError as error:
+        refuse(error)
+    return await _listing(session, org, conv_id)
+
+
+@router.delete("/conversations/{conversation_id}/shares/{share_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_share(
+    conversation_id: str,
+    share_id: UUID,
+    user: UserInfo = Depends(get_current_user),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> Response:
+    conv = await _get_owned_conversation(session, conversation_id, user, write=True)
+    share = await session.scalar(
+        select(ConversationShare).where(
+            ConversationShare.org_id == conv.org_id,
+            ConversationShare.conversation_id == conv.id,
+            ConversationShare.id == share_id,
+        )
+    )
+    try:
+        await conversation_share_service.revoke(session, authorization_subject(user), share)
+    except ShareError as error:
+        refuse(error)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

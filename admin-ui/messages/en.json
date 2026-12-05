@@ -487,6 +487,10 @@
         "label": "Send chat messages",
         "description": "Start and continue AI conversations."
       },
+      "conversations_share": {
+        "label": "Share conversations",
+        "description": "Let other users and groups of the organization read one's own conversations."
+      },
       "sharing_manage": {
         "label": "Manage sharing",
         "description": "Grant others access to resources. Requires the administrator role as well."

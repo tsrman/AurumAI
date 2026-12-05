@@ -553,13 +553,16 @@ class InteractionService:
         session: AsyncSession,
         subject: AuthorizationSubject,
         conversation_id: UUID,
+        *,
+        owner_id: UUID | None = None,
     ) -> list[QuestionResponse]:
+        owner = owner_id or subject.user_id
         conversation = await session.scalar(
             select(Conversation).where(
                 Conversation.id == conversation_id,
                 Conversation.id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
                 Conversation.org_id == subject.org_id,
-                Conversation.user_id == subject.user_id,
+                Conversation.user_id == owner,
             )
         )
         if conversation is None:
@@ -579,7 +582,7 @@ class InteractionService:
                         UserQuestion.org_id == subject.org_id,
                         InteractionTurn.conversation_id == conversation_id,
                 InteractionTurn.conversation_id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
-                        InteractionTurn.owner_id == subject.user_id,
+                        InteractionTurn.owner_id == owner,
                     )
                     .order_by(UserQuestion.created_at, UserQuestion.id)
                 )
@@ -592,9 +595,11 @@ class InteractionService:
         session: AsyncSession,
         subject: AuthorizationSubject,
         conversation_id: UUID,
+        *,
+        owner_id: UUID | None = None,
     ) -> TurnSnapshot | None:
         return await self._turn_snapshot(
-            session, subject, conversation_id, turn_id=None, active_only=True
+            session, subject, conversation_id, turn_id=None, active_only=True, owner_id=owner_id
         )
 
     async def get_turn_snapshot(
@@ -603,9 +608,11 @@ class InteractionService:
         subject: AuthorizationSubject,
         conversation_id: UUID,
         turn_id: UUID,
+        *,
+        owner_id: UUID | None = None,
     ) -> TurnSnapshot:
         snapshot = await self._turn_snapshot(
-            session, subject, conversation_id, turn_id=turn_id, active_only=False
+            session, subject, conversation_id, turn_id=turn_id, active_only=False, owner_id=owner_id
         )
         if snapshot is None:  # exact lookups never return None
             raise InteractionNotFound()
@@ -619,13 +626,15 @@ class InteractionService:
         *,
         turn_id: UUID | None,
         active_only: bool,
+        owner_id: UUID | None = None,
     ) -> TurnSnapshot | None:
+        owner = owner_id or subject.user_id
         conversation = await session.scalar(
             select(Conversation.id).where(
                 Conversation.id == conversation_id,
                 Conversation.id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
                 Conversation.org_id == subject.org_id,
-                Conversation.user_id == subject.user_id,
+                Conversation.user_id == owner,
             )
         )
         if conversation is None:
@@ -633,7 +642,7 @@ class InteractionService:
         statement = select(InteractionTurn).where(
             InteractionTurn.org_id == subject.org_id,
             InteractionTurn.conversation_id == conversation_id,
-            InteractionTurn.owner_id == subject.user_id,
+            InteractionTurn.owner_id == owner,
         )
         if turn_id is not None:
             statement = statement.where(InteractionTurn.id == turn_id)

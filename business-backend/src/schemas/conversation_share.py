@@ -1,0 +1,51 @@
+from typing import Literal, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+
+from src.schemas.conversation import ConversationResponse, PersonName
+
+
+class ShareRecipients(BaseModel):
+    """Everyone the conversation is to be shared with; whoever is left out loses access."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    userIds: list[UUID] = []
+    groupIds: list[UUID] = []
+
+
+class SharedUser(BaseModel):
+    id: str
+    name: str
+    email: str
+
+
+class SharedGroup(BaseModel):
+    id: str
+    name: str
+
+
+class ShareResponse(BaseModel):
+    id: str
+    role: Literal["viewer"]
+    user: Optional[SharedUser] = None
+    group: Optional[SharedGroup] = None
+    createdAt: str
+
+
+class AdminShareResponse(ShareResponse):
+    conversationId: str
+    owner: SharedUser
+
+
+class ShareRecipientMatches(BaseModel):
+    users: list[SharedUser]
+    groups: list[SharedGroup]
+
+
+class SharedConversationResponse(ConversationResponse):
+    """A conversation as someone it is shared with sees it."""
+
+    access: Literal["viewer"] = "viewer"
+    owner: PersonName

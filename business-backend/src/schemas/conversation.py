@@ -71,6 +71,11 @@ class SharedPreview(BaseModel):
     port: int
 
 
+class PersonName(BaseModel):
+    id: str
+    name: str
+
+
 class MessageResponse(BaseModel):
     id: str
     role: str
@@ -99,3 +104,5 @@ class MessageResponse(BaseModel):
     previews: List[SharedPreview] = Field(default_factory=list)
     # The reason a failed turn ended with: shown, never sent back to a model.
     failed: bool = False
+    # Who wrote a user message. Set where a conversation is read.
+    author: Optional[PersonName] = None

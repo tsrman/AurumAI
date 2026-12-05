@@ -38,6 +38,7 @@ from src.schemas.conversation import (
     ConversationUpdate,
     ConversationResponse,
     MessageResponse,
+    PersonName,
 )
 from src.routers.conversation_folders import refuse as refuse_folder
 from src.schemas.conversation_folder import ConversationFolderAssignment
@@ -85,6 +86,8 @@ from src.services.model_access import ensure_model_allowed
 from src.services.hermes_access import HermesAccessDenied, require_hermes_capabilities
 from src.services.hermes_egress import organization_hermes_model
 from src.services.authorization import authorization_service
+from src.services.conversation_access import ConversationRole, conversation_access
+from src.services.people import names_of
 from src.services.session_manager import session_manager
 from src.services.llm_client import llm_client
 from src.services.model_parameters import resolve_temperature
@@ -179,7 +182,7 @@ async def _one_conversation_response(
     )
 
 
-def _msg_response(msg: Message) -> MessageResponse:
+def _msg_response(msg: Message, author: PersonName | None = None) -> MessageResponse:
     extra = msg.extra if isinstance(msg.extra, dict) else {}
     return MessageResponse(
         id=str(msg.id),
@@ -206,6 +209,7 @@ def _msg_response(msg: Message) -> MessageResponse:
         files=extra.get("files", []),
         previews=extra.get("previews", []),
         failed=extra.get("failed") is True,
+        author=author,
     )
 
 
@@ -243,6 +247,21 @@ def _parse_provider_usage(
     return parse_provider_usage(
         chunk_json, request_id=request_id, org_id=org_id, model=model, log=logger
     )
+
+
+async def _readable_conversation(
+    session: AsyncSession, conversation_id: str, user: UserInfo
+) -> tuple["Conversation", ConversationRole]:
+    """The caller's own conversation, or one shared with them. For reading routes only."""
+    try:
+        return await _get_owned_conversation(session, conversation_id, user), ConversationRole.OWNER
+    except HTTPException as refused:
+        if refused.status_code != status.HTTP_403_FORBIDDEN:
+            raise
+        access = await conversation_access.resolve(session, user, _parse_conversation_id(conversation_id))
+        if access is None:
+            raise
+        return access.conversation, access.role
 
 
 async def _get_owned_conversation(
@@ -1483,7 +1502,8 @@ async def get_conversation(
     user: UserInfo = Depends(get_current_user_or_session),
     session: AsyncSession = Depends(get_service_db_session),
 ) -> ApiResponse[dict[str, Any]]:
-    conv = await _get_owned_conversation(session, conversation_id, user, write=False)
+    conv, role = await _readable_conversation(session, conversation_id, user)
+    viewing = role is ConversationRole.VIEWER
     try:
         page = await message_repository.list_by_conversation(
             session, conversation_id, limit=limit + 1,
@@ -1497,14 +1517,28 @@ async def get_conversation(
         session, uuid.UUID(user.org_id or "")
     )
     hermes = await _hermes_conversations(session, user.org_id or "", [conv.id])
-    folders = await _folders_of(session, user, [conv.id])
+    folders = {} if viewing else await _folders_of(session, user, [conv.id])
+    authors = await names_of(
+        session,
+        conv.org_id,
+        [conv.user_id, *(m.user_id for m in messages if m.role == "user")],
+    )
+    described = _conv_response(
+        conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id)
+    ).model_dump()
+    shown = [_msg_response(m, authors.get(m.user_id) if m.role == "user" and m.user_id else None) for m in messages]
+    if viewing:
+        # Which of their agents the owner chose, and what the turns cost, are not the
+        # conversation's content.
+        described["agentDefinitionId"] = None
+        shown = [m.model_copy(update={"tokensIn": 0, "tokensOut": 0, "costUsd": 0.0}) for m in shown]
     return ApiResponse(
         data={
-            **_conv_response(
-                conv, org_default_temperature, hermes=conv.id in hermes, folder=folders.get(conv.id)
-            ).model_dump(),
+            **described,
+            "access": role.value,
+            "owner": authors.get(conv.user_id),
             "messages": {
-                "data": [_msg_response(m) for m in messages],
+                "data": shown,
                 "pagination": {
                     "hasMore": has_more,
                     "cursor": str(messages[-1].id) if has_more else None,

@@ -1,6 +1,7 @@
 from src.models.conversation_file import ConversationFile
 from src.models.conversation_folder import ConversationFolder, ConversationFolderItem
 from src.models.conversation_image import ConversationImage
+from src.models.conversation_share import ConversationShare
 from src.models.hermes_memory import HermesMemory
 from src.models.hermes_preview import HermesPreview, HermesPreviewTicket
 from src.models.hermes_session import HermesSession
@@ -12,6 +13,7 @@ __all__ = [
     "ConversationFolder",
     "ConversationFolderItem",
     "ConversationImage",
+    "ConversationShare",
     "HermesMemory",
     "HermesPreview",
     "HermesPreviewTicket",

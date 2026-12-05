@@ -1,10 +1,11 @@
-"""Owner-only durable turn snapshots and metadata-only status streams."""
+"""Durable turn snapshots and metadata-only status streams, for the owner and viewers."""
 
 import logging
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import aclosing
 from datetime import datetime, timezone
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -20,6 +21,7 @@ from src.core.database import async_session
 from src.core.events import event_bus
 from src.schemas.common import ApiResponse, Meta
 from src.schemas.interaction import TurnSnapshot
+from src.services.conversation_access import conversation_access
 from src.services.interaction import InteractionNotFound, interaction_service
 from src.services.streaming import (
     create_streaming_response,
@@ -83,7 +85,7 @@ def _snapshot_events(
 
 async def turn_event_stream(
     initial: TurnSnapshot,
-    load_snapshot: Callable[[], Awaitable[TurnSnapshot]],
+    load_snapshot: Callable[[], Awaitable[TurnSnapshot | None]],
     notifications: AsyncIterator[dict[str, Any]],
     *,
     timeout_seconds: float,
@@ -103,7 +105,10 @@ async def turn_event_stream(
                 hinted_turn = hint.get("turn_id") if hint is not None else None
                 if hinted_turn is not None and hinted_turn != str(initial.turn_id):
                     continue
-                snapshot = await load_snapshot()
+                reloaded = await load_snapshot()
+                if reloaded is None:
+                    return
+                snapshot = reloaded
             first = False
             for event_type, data in _snapshot_events(snapshot, seen):
                 yield sse_event(event_type, data)
@@ -122,8 +127,17 @@ async def get_active_turn(
     session: AsyncSession = Depends(get_org_db_session),
 ) -> ApiResponse[TurnSnapshot | None]:
     try:
-        snapshot = await interaction_service.get_active_turn_snapshot(
-            session, authorization_subject(user), conversation_id
+        snapshot = await conversation_access.read(
+            session,
+            user,
+            conversation_id,
+            partial(
+                interaction_service.get_active_turn_snapshot,
+                session,
+                authorization_subject(user),
+                conversation_id,
+            ),
+            InteractionNotFound,
         )
     except InteractionNotFound as exc:
         raise _not_found() from exc
@@ -138,8 +152,18 @@ async def get_turn(
     session: AsyncSession = Depends(get_org_db_session),
 ) -> ApiResponse[TurnSnapshot]:
     try:
-        snapshot = await interaction_service.get_turn_snapshot(
-            session, authorization_subject(user), conversation_id, turn_id
+        snapshot = await conversation_access.read(
+            session,
+            user,
+            conversation_id,
+            partial(
+                interaction_service.get_turn_snapshot,
+                session,
+                authorization_subject(user),
+                conversation_id,
+                turn_id,
+            ),
+            InteractionNotFound,
         )
     except InteractionNotFound as exc:
         raise _not_found() from exc
@@ -157,8 +181,12 @@ async def get_turn_events(
     channel = f"{user.org_id}:session:{conversation_id}:events"
     pubsub = await event_bus.subscribe_channel(channel)
     try:
-        initial = await interaction_service.get_turn_snapshot(
-            session, subject, conversation_id, turn_id
+        initial = await conversation_access.read(
+            session,
+            user,
+            conversation_id,
+            partial(interaction_service.get_turn_snapshot, session, subject, conversation_id, turn_id),
+            InteractionNotFound,
         )
     except InteractionNotFound as exc:
         await pubsub.unsubscribe(channel)
@@ -170,19 +198,24 @@ async def get_turn_events(
     # EVENT_SUBSCRIBE_TIMEOUT: one open stream per active chat would exhaust the pool.
     await session.rollback()
 
-    async def load_snapshot() -> TurnSnapshot:
+    async def load_snapshot() -> TurnSnapshot | None:
         # A short-lived session per reload: the connection returns to the pool as soon
         # as the snapshot is read, never held across the wait for the next hint.
         async with async_session() as fresh:
             fresh.info["org_id"] = user.org_id
             try:
-                return await interaction_service.get_turn_snapshot(
-                    fresh, subject, conversation_id, turn_id
+                # A viewer's share is looked up again on every reload.
+                return await conversation_access.read(
+                    fresh,
+                    user,
+                    conversation_id,
+                    partial(interaction_service.get_turn_snapshot, fresh, subject, conversation_id, turn_id),
+                    InteractionNotFound,
                 )
-            except InteractionNotFound as exc:
-                # An exact turn row cannot disappear without its owned conversation;
-                # close the stream rather than retargeting another active turn.
-                raise _not_found() from exc
+            except InteractionNotFound:
+                # The caller may no longer read it. Close the stream rather than
+                # retargeting another active turn.
+                return None
 
     notifications = event_bus.listen(
         pubsub,
