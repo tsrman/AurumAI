@@ -257,6 +257,8 @@ READS = {
     ("GET", "/conversations/{conversation_id}/questions"),
 }
 UPLOAD = {"files": {"file": ("a.txt", b"x", "text/plain")}}
+# Also open to a viewer, because what it writes is the viewer's own.
+COPIES = {("POST", "/conversations/{conversation_id}/copy")}
 # Everything else that names a conversation, with a body that would otherwise be accepted.
 OWNER_ONLY = {
     ("POST", "/chat/{conversation_id}/cancel"): {},
@@ -293,7 +295,7 @@ def test_every_route_that_names_a_conversation_is_classified() -> None:
         if "{conversation_id}" in path
         for method in operations
     }
-    assert found == READS | OWNER_ONLY.keys()
+    assert found == READS | COPIES | OWNER_ONLY.keys()
 
 
 def test_no_router_with_a_conversation_route_is_left_out_of_that_list() -> None:

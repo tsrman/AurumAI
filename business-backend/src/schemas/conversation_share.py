@@ -1,7 +1,7 @@
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from src.schemas.conversation import ConversationResponse, PersonName
 
@@ -49,3 +49,16 @@ class SharedConversationResponse(ConversationResponse):
 
     access: Literal["viewer"] = "viewer"
     owner: PersonName
+
+
+class CopyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # By default the source's title, marked as a copy.
+    title: Optional[str] = Field(default=None, min_length=1, max_length=500)
+
+
+class CopiedConversationResponse(ConversationResponse):
+    copiedFrom: str
+    # The source's model, when the caller may not use it and the copy got the default.
+    replacedModel: Optional[str] = None

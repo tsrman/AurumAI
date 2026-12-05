@@ -13,7 +13,7 @@ from src.models.base import OrgScopedLeadingIndexModel
 
 # The keys of `Conversation.extra` the platform writes itself. The conversation API neither
 # sets nor drops them.
-SERVER_EXTRA_KEYS = ("agent_definition_id", "hermes_agent_definition_id")
+SERVER_EXTRA_KEYS = ("agent_definition_id", "hermes_agent_definition_id", "copied_from")
 
 
 class Conversation(OrgScopedLeadingIndexModel):
