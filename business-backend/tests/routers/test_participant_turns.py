@@ -291,6 +291,38 @@ async def test_a_turn_names_who_it_answers_to_everyone_who_follows_it(world) -> 
     assert await whose() == {"owner": mine, "member": mine, "friend": mine}
 
 
+async def test_a_turn_of_someone_no_longer_taking_part_does_not_block_the_conversation(world) -> None:  # noqa: ANN001
+    from src.core.auth import UserInfo
+    from src.core.authorization_dependencies import authorization_subject
+    from src.services.interaction import InteractionConflict, interaction_service
+
+    team, conv = world
+    await share(team.owner, conv, users=[team.friend.id], participants=[team.member.id])
+    member = authorization_subject(
+        UserInfo(user_id=team.member.id, org_id=str(team.org.id), role="member", raw_claims={})
+    )
+    own = authorization_subject(
+        UserInfo(user_id=team.owner.id, org_id=str(team.org.id), role="member", raw_claims={})
+    )
+    stuck = uuid.uuid4()
+    await interaction_service.begin_turn(team.db, member, uuid.UUID(conv), stuck, None)
+    await team.db.commit()
+
+    # While they take part, their turn holds the conversation.
+    with pytest.raises(InteractionConflict):
+        await interaction_service.begin_turn(team.db, own, uuid.UUID(conv), uuid.uuid4(), None)
+    await team.db.rollback()
+
+    # Once they do not, their runner can no longer store the answer, so the turn is closed
+    # for the next one instead of holding the conversation for ever.
+    await team.owner.http.put(f"/v1/conversations/{conv}/shares", json={"userIds": [team.friend.id]})
+    fresh = uuid.uuid4()
+    await interaction_service.begin_turn(team.db, own, uuid.UUID(conv), fresh, None)
+    await team.db.commit()
+    assert await team.db.scalar(select(InteractionTurn.status).where(InteractionTurn.id == stuck)) == "cancelled"
+    assert await team.db.scalar(select(InteractionTurn.status).where(InteractionTurn.id == fresh)) == "active"
+
+
 async def test_without_the_capability_to_share_an_owner_can_lower_a_role_but_not_raise_one(world) -> None:  # noqa: ANN001
     from sqlalchemy import delete
 
