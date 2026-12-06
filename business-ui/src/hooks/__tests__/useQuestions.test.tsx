@@ -2,7 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { LIVE_INTERVAL_MS, useQuestions } from "../useQuestions";
+import { useQuestions } from "../useQuestions";
+import { LIVE_INTERVAL_MS } from "@/lib/live";
 import * as questionsApi from "@/lib/questions-api";
 import type { QuestionResponse, TurnStreamEvent } from "@/types/chat";
 

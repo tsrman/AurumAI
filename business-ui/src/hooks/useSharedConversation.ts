@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LIVE_INTERVAL_MS, questionKeys, useQuestions } from "@/hooks/useQuestions";
+import { questionKeys, useQuestions } from "@/hooks/useQuestions";
+import { LIVE_INTERVAL_MS } from "@/lib/live";
 import { getConversation } from "@/lib/chat-api";
 import { mapMessageToUIMessage } from "@/lib/history-messages";
 import { getConversationHead } from "@/lib/sharing-api";
