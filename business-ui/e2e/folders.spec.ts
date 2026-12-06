@@ -25,6 +25,22 @@ const recent = (page: Page) => page.getByTestId("recent-conversations");
 const conversation = (scope: Page | Locator, title: string) =>
   scope.getByRole("button", { name: `Open conversation ${title}` });
 
+/**
+ * Drags as a person does: the drag starts on the source before anything scrolls. `dragTo`
+ * scrolls the target into view between pressing the button and the first move, so in a short
+ * sidebar whatever slid under the pointer would be dragged instead.
+ */
+async function drag(page: Page, source: Locator, target: Locator) {
+  await source.hover();
+  await page.mouse.down();
+  const from = (await source.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2, { steps: 3 });
+  // Twice: the first move enters the target, the second is the `dragover` that accepts a drop.
+  await target.hover();
+  await target.hover();
+  await page.mouse.up();
+}
+
 async function folderMenu(page: Page, folder: string, item: string) {
   await sidebar(page).getByRole("button", { name: `Folder actions: ${folder}`, exact: true }).click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
@@ -87,7 +103,7 @@ test.describe("Conversation folders", () => {
       await startConversation(page, second);
 
       const workRow = sidebar(page).locator('[data-testid^="folder-row-"]').filter({ hasText: work });
-      await conversation(recent(page), first).dragTo(workRow);
+      await drag(page, conversation(recent(page), first), workRow);
       await expect(conversation(recent(page), first)).toHaveCount(0);
       await expect(conversation(sidebar(page), first)).toBeVisible();
       await expect(workRow.getByTitle("1 conversation")).toBeVisible();
@@ -120,10 +136,10 @@ test.describe("Conversation folders", () => {
 
       await page.goto("/chat");
       // Onto the heading: the middle of a long list may lie outside the scrolled area.
-      await conversation(sidebar(page), first).dragTo(recent(page).getByText("HISTORY", { exact: true }));
+      await drag(page, conversation(sidebar(page), first), recent(page).getByText("HISTORY", { exact: true }));
       await expect(conversation(recent(page), first)).toBeVisible();
 
-      await conversation(recent(page), first).dragTo(workRow);
+      await drag(page, conversation(recent(page), first), workRow);
       await expect(conversation(recent(page), first)).toHaveCount(0);
       await folderMenu(page, work, "Delete folder");
       const confirm = page.getByRole("alertdialog");
