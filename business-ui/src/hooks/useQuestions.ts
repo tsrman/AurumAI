@@ -10,14 +10,12 @@ import {
 } from "@/lib/questions-api";
 import type { QuestionAnswer, QuestionResponse, TurnStreamEvent } from "@/types/chat";
 import { LocalizedError } from "@/lib/errors";
+import { LIVE_INTERVAL_MS } from "@/lib/live";
 
 export const questionKeys = {
   list: (conversationId: string) => ["questions", conversationId] as const,
   activeTurn: (conversationId: string) => ["turn", "active", conversationId] as const,
 };
-
-/** How often a turn someone else may have started is looked for. */
-export const LIVE_INTERVAL_MS = 5000;
 
 /** `follow`: the conversation is shared, so a turn may start without this page sending it. */
 export function useQuestions(conversationId: string | null, options: { follow?: boolean } = {}) {

@@ -17,6 +17,7 @@ import { loadSourcesForMessage } from "@/lib/web-sources-api";
 import { filesFrom, type AttachedFile } from "@/lib/files-api";
 import { previewsFrom } from "@/lib/previews-api";
 import { imageIdsFrom } from "@/lib/images-api";
+import { useConversationFollow } from "@/hooks/useConversationFollow";
 import { questionKeys, useQuestions } from "@/hooks/useQuestions";
 import {
   generalResp,
@@ -245,6 +246,12 @@ export function useChat(): UseChatReturn {
   } | null>(null);
   const observedTurnRef = useRef<{ conversationId: string | null; active: boolean } | null>(null);
   const [historyRefresh, setHistoryRefresh] = useState(0);
+  // Someone the conversation is shared with wrote in it, however short the turn was.
+  useConversationFollow(
+    activeConversationId,
+    isLoading,
+    () => setHistoryRefresh((version) => version + 1)
+  );
   useEffect(() => {
     const previous = observedTurnRef.current;
     observedTurnRef.current = { conversationId: activeConversationId, active: hasActiveTurn };
