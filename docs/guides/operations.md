@@ -62,7 +62,8 @@ clients and mappers: apply realm changes through a reviewed upgrade, never by de
 volumes.
 
 Archive format versions are forward-only for jobs already started; an older job refuses
-content its version cannot carry.
+content its version cannot carry. A release also cannot restore an archive written in a
+newer format: format 5 (who sent each turn) needs the release that introduced it or later.
 
 ### Object storage: the MinIO community fork
 

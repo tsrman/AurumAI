@@ -1,6 +1,7 @@
 # Collaboration between users — design
 
-Status: stage 1 is written; stages 2 and 3 are not implemented.
+Status: stage 1 was released in v0.0.13; stage 2 is [planned](../plans/2026-12-06-collaboration-stage2.md);
+stage 3 is not implemented.
 
 ## Scope
 
@@ -158,7 +159,7 @@ Required changes:
 * Authorship in the UI.
 * Hermes conversations refuse participants.
 
-### Open decision: other people's text drives the sender's permissions
+### Decided: other people's text drives the sender's permissions
 
 In a shared conversation the history a turn reads was written partly by others. With the
 sender's permissions, text planted by one participant (or arriving in a file or web
@@ -172,7 +173,8 @@ does not prevent this.
 | Sender's full permissions, with a confirmation before a non-shared resource is used | Flexible; relies on people reading confirmations |
 | Sender's full permissions, warning in the UI | Simplest; the leak path stays open |
 
-It also needs a rule for tools that write to outside systems.
+Chosen on 2026-12-06: the recommended rule. Its details, and the question of tools that write
+to outside systems, are in the stage 2 plan.
 
 ## Stage 3: team spaces
 
@@ -191,9 +193,7 @@ space_conversations(org_id, space_id, conversation_id -> conversation_identities
 * A member's role on a conversation in a space follows the same resolver, so stages 1 and
   2 need no second permission path.
 
-## Open decisions
-
-1. The permission rule for shared conversations (above) — before stage 2.
+## Smaller decisions
 
 Defaults proposed without a decision: shared conversations cannot be filed into personal
 folders; reading needs only `chat.send`; a copy replaces a model the copier may not use;

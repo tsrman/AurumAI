@@ -189,3 +189,16 @@ async def test_the_owner_sees_which_conversations_are_shared(sharing: Team) -> N
 
     await share(owner, shared_one)
     assert await marks() == {shared_one: False, private: False}
+
+
+async def test_nobody_can_be_made_a_participant_yet(sharing: Team) -> None:
+    """The database knows the role before the application grants it."""
+    conv = await conversation(sharing.owner)
+
+    refused = await sharing.owner.http.put(
+        f"/v1/conversations/{conv}/shares",
+        json={"userIds": [sharing.friend.id], "groupIds": [], "role": "participant"},
+    )
+
+    assert (refused.status_code, code(refused)) == (400, "VALIDATION_ERROR"), refused.text
+    assert await _shares(sharing, conv) == []
