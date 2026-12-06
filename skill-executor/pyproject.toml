@@ -6,7 +6,7 @@ description = "Ephemeral sandbox container executor for code skills"
 requires-python = ">=3.12,<4.0.0"
 dependencies = [
     "fastapi>=0.141.0,<0.166.0",
-    "uvicorn>=0.34.0,<0.55.0",
+    "uvicorn>=0.34.0,<0.56.0",
     # The preview stream is a WebSocket route; uvicorn serves it only with this.
     "websockets>=15.0,<18.0",
     "pydantic>=2.10.0,<3.0.0",
