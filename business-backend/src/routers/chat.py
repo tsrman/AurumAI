@@ -209,10 +209,6 @@ def _msg_response(msg: Message, author: PersonName | None = None) -> MessageResp
         role=msg.role,
         content=msg.content,
         model=msg.model,
-        tokensIn=msg.tokens_in or 0,
-        tokensOut=msg.tokens_out or 0,
-        costUsd=float(msg.cost_usd or 0),
-        latencyMs=msg.latency_ms,
         toolCalls=msg.tool_calls if isinstance(msg.tool_calls, list) else [],
         toolResults=msg.tool_results if isinstance(msg.tool_results, dict) else {},
         createdAt=msg.created_at.isoformat(),
@@ -1564,10 +1560,8 @@ async def get_conversation(
     ).model_dump()
     shown = [_msg_response(m, authors.get(m.user_id) if m.role == "user" and m.user_id else None) for m in messages]
     if viewing:
-        # Which of their agents the owner chose, and what the turns cost, are not the
-        # conversation's content.
+        # Which of their agents the owner chose is not the conversation's content.
         described["agentDefinitionId"] = None
-        shown = [m.model_copy(update={"tokensIn": 0, "tokensOut": 0, "costUsd": 0.0}) for m in shown]
     return ApiResponse(
         data={
             **described,

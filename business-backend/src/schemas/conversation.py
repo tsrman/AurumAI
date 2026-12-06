@@ -81,10 +81,6 @@ class MessageResponse(BaseModel):
     role: str
     content: Optional[str]
     model: Optional[str]
-    tokensIn: int = 0
-    tokensOut: int = 0
-    costUsd: float = 0.0
-    latencyMs: Optional[int]
     toolCalls: Optional[List[Any]]
     # Keyed by tool_calls[].call_id — see conversation-runner's
     # ConversationWorkflow, which builds this alongside tool_calls before

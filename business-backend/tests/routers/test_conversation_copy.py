@@ -184,10 +184,11 @@ async def test_a_viewer_gets_a_private_conversation_with_the_same_content(source
     assert {m["id"] for m in now}.isdisjoint({m["id"] for m in was})
     assert {m["turnId"] for m in now}.isdisjoint({m["turnId"] for m in was})
     assert [m["turnId"] for m in now][0] == now[1]["turnId"] != now[2]["turnId"] == now[3]["turnId"]
-    assert {(m["tokensIn"], m["tokensOut"], m["costUsd"]) for m in now} == {(0, 0, 0.0)}
     assert all(m["previews"] == [] and m["sourceIds"] == [] for m in now)
     assert now[1]["faithfulnessScore"] == 0.5 and now[3]["failed"] is True
     stored = (await team.db.scalars(select(Message).where(Message.conversation_id == uuid.UUID(new)))).all()
+    # The owner's usage stays with the owner's messages.
+    assert {(m.tokens_in, m.tokens_out, float(m.cost_usd)) for m in stored} == {(0, 0, 0.0)}
     assert {m.feedback for m in stored} == {None}
     # The owner does not see the copy.
     assert (await team.owner.http.get(f"/v1/conversations/{new}")).status_code == 403

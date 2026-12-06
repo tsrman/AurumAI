@@ -50,10 +50,6 @@ export interface MessageResponse {
   role: string;
   content: string | null;
   model: string | null;
-  tokensIn: number;
-  tokensOut: number;
-  costUsd: number;
-  latencyMs: number | null;
   toolCalls: unknown[] | null;
   // Keyed by toolCalls[].call_id — see business-backend's MessageResponse.
   toolResults: Record<string, unknown> | null;
