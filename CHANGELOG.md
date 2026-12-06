@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.0.14 (2026-12-06)
 
-### Changed
+Participants: people and groups can write in a shared conversation, each message answered
+with its sender's own access.
+
+### Added
 
 - **Participants in shared conversations.** A conversation can be shared with the role
   `participant` (`participantUserIds` and `participantGroupIds` of the shares request, and a
@@ -11,34 +14,44 @@
   quota, and is billed to them. They answer the questions of and stop their own messages;
   the owner may stop any. The conversation's settings, uploads, workflows, sharing and
   Hermes Agent stay the owner's. Everyone who has the conversation open sees whose message
-  is being answered and follows it live (the owner's chat now checks a shared conversation
-  for new turns every five seconds); a message sent while another is being answered, or one
-  the conversation cannot answer, is refused with the reason. The turn snapshot gains
+  is being answered and follows it live (the owner's chat checks a shared conversation for
+  new turns every five seconds); a message sent while another is being answered, or one the
+  conversation cannot answer, is refused with the reason. A turn whose participant has lost
+  access cannot store its answer, so the next message closes it. The turn snapshot gains
   `actor`, and the administrators' list of shared conversations a role column.
-- Removing a user who only wrote messages in someone else's conversation no longer fails: the
-  messages stay, without their author. A user with recorded model usage still cannot be
-  removed. A migration adjusts two guards of the messages table. Restoring an archive whose
-  sender or author has been removed since blanks that person, as removing them does, instead
-  of refusing; the rest of the archive is still checked.
+
+### Changed
+
 - **A shared conversation uses only what all its readers can read.** While anyone else can
   read a conversation, a turn in it, the owner's own included, may use an agent, skill or
   MCP tool, knowledge base or workflow only if the owner and every recipient have access to
   it. An agent that needs more is refused there; this affects conversations already shared
   in v0.0.13. Files attached to the conversation, the model, and web and image permissions
   are not affected. Administrators among the readers restrict nothing of their organization.
-- Upgrade: three database migrations, and archive format 5. Archives written by earlier releases
-  still restore; earlier releases cannot restore format 5 archives.
+- Removing a user who only wrote messages in someone else's conversation no longer fails: the
+  messages stay, without their author. A user with recorded model usage still cannot be
+  removed. A migration adjusts two guards of the messages table. Restoring an archive whose
+  sender or author has been removed since blanks that person, as removing them does, instead
+  of refusing; the rest of the archive is still checked.
 
 ### Removed
 
 - `tokenCount` and `costUsd` are gone from conversation responses of the API, and `tokensIn`,
   `tokensOut`, `costUsd` and `latencyMs` from their messages: nothing recorded them, so they
-  were always zero or empty (#276, #285).
+  were always zero or empty (#276, #285). Clients that read these fields must stop.
 
 ### Fixed
 
 - The chat and settings pages no longer ask for the available agents before sign-in is ready,
   which the backend refused with 401 (#278).
+
+### Upgrade
+
+- Three database migrations run on start, and archives are written in format 5. Archives
+  written by earlier releases still restore; earlier releases cannot restore format 5
+  archives, so keep this in mind before going back.
+- Conversations already shared are limited as described above from the first turn after the
+  upgrade.
 
 ## v0.0.13 (2026-12-05)
 
