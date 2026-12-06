@@ -11,8 +11,12 @@ class ShareRecipients(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    # Who may read.
     userIds: list[UUID] = []
     groupIds: list[UUID] = []
+    # Who may also send turns. A person or group is named in one of the two lists.
+    participantUserIds: list[UUID] = []
+    participantGroupIds: list[UUID] = []
 
 
 class SharedUser(BaseModel):
@@ -28,7 +32,7 @@ class SharedGroup(BaseModel):
 
 class ShareResponse(BaseModel):
     id: str
-    role: Literal["viewer"]
+    role: Literal["viewer", "participant"]
     user: Optional[SharedUser] = None
     group: Optional[SharedGroup] = None
     createdAt: str
@@ -47,7 +51,7 @@ class ShareRecipientMatches(BaseModel):
 class SharedConversationResponse(ConversationResponse):
     """A conversation as someone it is shared with sees it."""
 
-    access: Literal["viewer"] = "viewer"
+    access: Literal["viewer", "participant"] = "viewer"
     owner: PersonName
 
 

@@ -97,6 +97,10 @@ class SkillDraftSubmit(BaseModel):
 def _runner(user: UserInfo) -> tuple[AuthorizationSubject, UUID]:
     if user.raw_claims.get("type") != "session":
         raise HTTPException(status_code=403, detail="Only runner session tokens are allowed")
+    if user.participant_in is not None:
+        # Hermes keeps its owner's memory and workspace: a runner that works for a
+        # participant never opens or reaches a session.
+        raise HTTPException(status_code=403, detail="Hermes Agent is not for participants")
     return authorization_subject(user), UUID(str(user.raw_claims["conversation_id"]))
 
 

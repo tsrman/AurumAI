@@ -58,12 +58,8 @@ async def llm_call(
     turn_id: str | None = None,
     publish_events: bool = True,
     hide_tool_call_tag: bool = False,
-    expected_user: str | None = None,
 ) -> str:
-    """`expected_user` names whose runner may make the call: a queued activity can reach
-    the runner that replaced it, whose token bills someone else.
-
-    `publish_events=False` fully suppresses this call's output (both
+    """`publish_events=False` fully suppresses this call's output (both
     reasoning and content) — used for internal, non-chat-facing calls that
     must never appear in the conversation's SSE stream (EvaluationWorkflow's
     judge call, CodeSkillSessionWorkflow's sub-loop). `hide_tool_call_tag`
@@ -72,10 +68,6 @@ async def llm_call(
     (almost all) content to stream live, just with a `<tool_call>` tag (and
     anything after it) held back so the user never sees the raw
     skill-selection protocol."""
-    if expected_user is not None and settings.user_id != expected_user:
-        raise ApplicationError(
-            "this runner works for another user", type="runner_replaced", non_retryable=True
-        )
     try:
         return await _stream_completion(request, turn_id, publish_events, hide_tool_call_tag)
     except _UnsupportedToolFormat as exc:

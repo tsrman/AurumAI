@@ -37,8 +37,9 @@ from src.schemas.conversation_share import (
     ShareResponse,
 )
 from src.services.authorization import authorization_service
+from src.services.conversation_access import conversation_access
 from src.services.conversation_copy import CopyError, conversation_copy_service
-from src.services.conversation_shares import ShareError, ShareRow, conversation_share_service
+from src.services.conversation_shares import ShareError, ShareRoleConflict, ShareRow, conversation_share_service
 from src.services.organization_model_settings import organization_model_settings_service
 from src.services.people import names_of
 
@@ -61,7 +62,7 @@ def share_response(row: ShareRow) -> ShareResponse:
     share, user, group = row
     return ShareResponse(
         id=str(share.id),
-        role="viewer",
+        role="participant" if share.role == "participant" else "viewer",
         user=_person(user) if user else None,
         group=SharedGroup(id=str(group.id), name=group.name) if group else None,
         createdAt=share.created_at.isoformat(),
@@ -111,13 +112,14 @@ async def list_shared_conversations(
     hermes = await _hermes_conversations(session, user.org_id or "", [c.id for c in conversations])
     owners = await names_of(session, subject.org_id, [c.user_id for c in conversations])
     counts = await _message_counts(session, user, [c.id for c in conversations])
+    roles = await conversation_access.roles_of(session, subject, [c.id for c in conversations])
     data = []
     for conv in conversations:
         described = _conv_response(
             conv, temperature, hermes=conv.id in hermes, messages=counts.get(conv.id, 0)
         ).model_dump()
         described["agentDefinitionId"] = None
-        data.append(SharedConversationResponse(**described, owner=owners[conv.user_id]))
+        data.append(SharedConversationResponse(**described, owner=owners[conv.user_id], access="participant" if roles[conv.id].value == "participant" else "viewer"))
     return ApiResponse(
         data=data,
         meta=_meta(),
@@ -186,10 +188,14 @@ async def replace_shares(
 ) -> ApiResponse[list[ShareResponse]]:
     conv = await _get_owned_conversation(session, conversation_id, user, write=True)
     org, conv_id = conv.org_id, conv.id
+    readers = [("user", i) for i in data.userIds] + [("group", i) for i in data.groupIds]
+    writers = [("user", i) for i in data.participantUserIds] + [("group", i) for i in data.participantGroupIds]
+    if len(set(readers) | set(writers)) != len(readers) + len(writers):
+        refuse(ShareRoleConflict())
+    roles = {**dict.fromkeys(readers, "viewer"), **dict.fromkeys(writers, "participant")}
+    hermes = conv.id in await _hermes_conversations(session, str(org), [conv.id])
     try:
-        await conversation_share_service.replace(
-            session, authorization_subject(user), conv, set(data.userIds), set(data.groupIds)
-        )
+        await conversation_share_service.replace(session, authorization_subject(user), conv, roles, hermes=hermes)
     except ShareError as error:
         refuse(error)
     return await _listing(session, org, conv_id)

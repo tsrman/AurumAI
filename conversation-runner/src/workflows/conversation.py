@@ -11,6 +11,8 @@ from temporalio.exceptions import ActivityError, ApplicationError, ChildWorkflow
 from src.workflows.lifecycle import register_lifecycle_execution
 
 with workflow.unsafe.imports_passed_through():
+    # One copy shared with the worker's interceptors (see actor_binding).
+    from src.actor_context import current_actor
     from src.workflows.activities import (
         cancel_hermes_turn,
         create_user_question,
@@ -226,6 +228,9 @@ class ConversationWorkflow:
                 turn_id = str(message.get("turn_id") or "")
                 self._active_turn_id = turn_id
                 self._cancelled = turn_id in self._cancelled_turn_ids
+                # What the turn starts is stamped with its sender (see actor_binding).
+                actor = message.get("actor_id")
+                bound = current_actor.set(actor if isinstance(actor, str) else None)
                 try:
                     await self._run_turn(message)
                 except Exception as exc:
@@ -245,6 +250,7 @@ class ConversationWorkflow:
                     # cancellation through untouched.
                     await self._fail_turn(message, exc)
                 finally:
+                    current_actor.reset(bound)
                     self._cancelled_turn_ids.discard(turn_id)
                     self._active_turn_id = None
 
@@ -564,7 +570,6 @@ class ConversationWorkflow:
             context_used=context_used_raw,
             answer=result,
             turn_id=turn_id,
-            actor_id=message.get("actor_id"),
         )
 
         await workflow.execute_activity(
@@ -901,7 +906,6 @@ class ConversationWorkflow:
         answer: str,
         turn_id: str,
         reveal_reason: bool = True,
-        actor_id: str | None = None,
     ) -> bool:
         if not settings.evaluator_enabled:
             return False
@@ -930,7 +934,6 @@ class ConversationWorkflow:
                     agent_answer=answer,
                     model=evaluator_model,
                     reveal_reason=reveal_reason,
-                    actor_id=actor_id,
                 ),
                 id=f"{self.conversation_id}-eval-{turn_id}",
             )
@@ -1101,7 +1104,6 @@ class ConversationWorkflow:
             # context_used here is the raw node outputs — admin-only.  Keep the
             # score, drop the judge's user-visible justification.
             reveal_reason=False,
-            actor_id=message.get("actor_id"),
         )
         await workflow.execute_activity(
             publish_event,

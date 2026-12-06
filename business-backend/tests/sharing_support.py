@@ -122,9 +122,15 @@ async def conversation(person: Person, title: str = "Plan") -> str:
     return str(made.json()["data"]["id"])
 
 
-async def share(person: Person, conv: str, *, users=(), groups=()) -> httpx.Response:  # noqa: ANN001
+async def share(person: Person, conv: str, *, users=(), groups=(), participants=(), participant_groups=()) -> httpx.Response:  # noqa: ANN001
     return await person.http.put(
-        f"/v1/conversations/{conv}/shares", json={"userIds": list(users), "groupIds": list(groups)}
+        f"/v1/conversations/{conv}/shares",
+        json={
+            "userIds": list(users),
+            "groupIds": list(groups),
+            "participantUserIds": list(participants),
+            "participantGroupIds": list(participant_groups),
+        },
     )
 
 

@@ -320,6 +320,49 @@ async def _get_owned_conversation(
     return conv
 
 
+async def _get_conversation_to_send_in(
+    session: AsyncSession, conversation_id: str, user: UserInfo
+) -> tuple["Conversation", bool]:
+    """The conversation a turn is sent in, under its write fence, and whether the sender
+    is a participant rather than the owner. Everything else a write changes stays the
+    owner's, through `_get_owned_conversation`."""
+    try:
+        return await _get_owned_conversation(session, conversation_id, user, write=True), False
+    except HTTPException as refused:
+        if refused.status_code != status.HTTP_403_FORBIDDEN:
+            raise
+        access = await conversation_access.resolve(session, user, _parse_conversation_id(conversation_id))
+        if access is None or access.role is not ConversationRole.PARTICIPANT:
+            raise
+    from src.services.conversation_lifecycle import lock_active_conversation
+
+    # Behind the same fence as the owner's writes, so archiving cannot interleave.
+    identity = await lock_active_conversation(session, access.conversation.org_id, access.conversation.id)
+    session.info["conversation_fence"] = (identity.org_id, identity.id, identity.generation)
+    return access.conversation, True
+
+
+async def _require_participant_turn(session: AsyncSession, request: ChatRequest, conv: "Conversation") -> None:
+    """What a participant may ask of a turn: to be answered by what the owner chose. The
+    conversation's settings are not theirs, and nothing they hold in files or uploads is
+    kept apart from the owner's yet."""
+    message = request.messages[-1]
+    if (
+        request.workflow_id is not None
+        or request.agent is not None
+        or message.image_ids
+        or message.file_ids
+        or (request.agent_definition_id not in (None, conv.agent_definition_id))
+        or (conv.agent_definition_id is None and request.model != conv.model)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A participant sends turns with the conversation's own settings",
+        )
+    if conv.id in await _hermes_conversations(session, str(conv.org_id), [conv.id]):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+
 async def _signal_or_start_conversation_workflow(
     temporal_client: Client,
     conversation_id: str,
@@ -400,10 +443,12 @@ async def cancel_generation(
     user: UserInfo = Depends(get_current_user),
     session: AsyncSession = Depends(get_org_db_session),
 ) -> None:
-    conv = await _get_owned_conversation(session, conversation_id, user, write=True)
+    conv, participant = await _get_conversation_to_send_in(session, conversation_id, user)
     cancellation = await interaction_service.cancel_active_turn(
         session, authorization_subject(user), conv.id
     )
+    if cancellation is None and participant:
+        return
     if cancellation is not None:
         # Persist cancellation before notifying workers: an in-flight web
         # response must fail its live-turn check even while the worker awaits I/O.
@@ -758,9 +803,15 @@ async def chat_stream(
     turn_id = uuid.uuid4()
     workflow_run: WorkflowRun | None = None
 
-    conv = await _get_owned_conversation(session, conversation_id, user, write=True)
+    conv, participant = await _get_conversation_to_send_in(session, conversation_id, user)
     # Read now: a rollback below expires the row.
     conversation_owner = str(conv.user_id)
+    if participant:
+        await _require_participant_turn(session, request, conv)
+        # Their turn runs on what the owner set up: the stored agent, else the stored model.
+        request = request.model_copy(
+            update={"agent_definition_id": conv.agent_definition_id, "model": conv.model}
+        )
     # What this turn may use: limited by everyone who can read the conversation.
     subject = await authorization_service.in_conversation(session, authorization_subject(user), conv.id)
     upload_ids = user_message.image_ids
@@ -771,6 +822,8 @@ async def chat_stream(
         turn_model = chat_agent.model_id
     # An administrator's Hermes agent runs the Hermes turn, on top of its own instructions.
     hermes = request.agent == "hermes" or (chat_agent is not None and chat_agent.kind == "hermes")
+    if participant and hermes:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     if chat_agent is not None and chat_agent.kind == "hermes":
         # The conversation's workspace belongs to the first Hermes agent that ran in it.
         if conv.hermes_agent_definition_id not in (None, chat_agent.id):
@@ -811,7 +864,7 @@ async def chat_stream(
 
     effective_workflow_id = request.workflow_id
     auto_routed = False
-    if effective_workflow_id is None and not hermes and chat_agent is None:
+    if effective_workflow_id is None and not hermes and chat_agent is None and not participant:
         effective_workflow_id = await _maybe_classify_workflow(session, quota, user, request, subject)
         auto_routed = effective_workflow_id is not None
 
@@ -1564,7 +1617,7 @@ async def get_conversation(
     session: AsyncSession = Depends(get_service_db_session),
 ) -> ApiResponse[dict[str, Any]]:
     conv, role = await _readable_conversation(session, conversation_id, user)
-    viewing = role is ConversationRole.VIEWER
+    viewing = role is not ConversationRole.OWNER
     try:
         page = await message_repository.list_by_conversation(
             session, conversation_id, limit=limit + 1,

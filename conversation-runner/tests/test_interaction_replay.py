@@ -8,6 +8,7 @@ from temporalio import workflow
 from temporalio.client import WorkflowHistory
 from temporalio.worker import Replayer
 
+from src.actor_binding import ActorBinding
 from src.workflows.agent import AgentWorkflow
 from src.workflows.conversation import ConversationInput, ConversationWorkflow
 from src.workflows.multi_agent import MultiAgentWorkflow
@@ -21,7 +22,7 @@ async def test_pre_explicit_evaluator_history_replays_without_a_personal_model_d
     monkeypatch.setattr("src.workflows.conversation.settings.evaluator_enabled", True)
     monkeypatch.setattr("src.workflows.conversation.settings.evaluator_model", "")
     history = _load_history("pre_explicit_evaluator_conversation_v1.json", "conversation-multi-agent")
-    result = await Replayer(workflows=[ConversationWorkflow]).replay_workflow(history, raise_on_replay_failure=False)
+    result = await Replayer(workflows=[ConversationWorkflow], interceptors=[ActorBinding()]).replay_workflow(history, raise_on_replay_failure=False)
     assert result.replay_failure is None
 
 
@@ -71,7 +72,7 @@ async def test_pre_question_histories_replay_with_current_workflow(
     )
     history = _load_history(filename, workflow_id)
 
-    result = await Replayer(workflows=[ConversationWorkflow]).replay_workflow(
+    result = await Replayer(workflows=[ConversationWorkflow], interceptors=[ActorBinding()]).replay_workflow(
         history, raise_on_replay_failure=False
     )
 
@@ -85,7 +86,7 @@ async def test_pre_question_agent_histories_replay_with_current_workflow(
 ) -> None:
     history = _load_history(filename, workflow_id)
 
-    result = await Replayer(workflows=[AgentWorkflow]).replay_workflow(
+    result = await Replayer(workflows=[AgentWorkflow], interceptors=[ActorBinding()]).replay_workflow(
         history, raise_on_replay_failure=False
     )
 
@@ -99,7 +100,7 @@ async def test_pre_web_multi_agent_histories_replay_with_current_workflow(
 ) -> None:
     history = _load_history(filename, workflow_id)
 
-    result = await Replayer(workflows=[MultiAgentWorkflow]).replay_workflow(
+    result = await Replayer(workflows=[MultiAgentWorkflow], interceptors=[ActorBinding()]).replay_workflow(
         history, raise_on_replay_failure=False
     )
 
@@ -133,6 +134,7 @@ async def test_replay_negative_control_detects_nondeterminism() -> None:
     )
 
     result = await Replayer(
+        interceptors=[ActorBinding()],
         workflows=[_IncompatibleConversationWorkflow]
     ).replay_workflow(history, raise_on_replay_failure=False)
 
@@ -146,5 +148,5 @@ async def test_replay_negative_control_detects_nondeterminism() -> None:
 )
 async def test_hermes_turns_recorded_before_questions_replay(filename: str) -> None:
     history = _load_history(filename, "conversation-conv-hermes")
-    result = await Replayer(workflows=[ConversationWorkflow]).replay_workflow(history, raise_on_replay_failure=False)
+    result = await Replayer(workflows=[ConversationWorkflow], interceptors=[ActorBinding()]).replay_workflow(history, raise_on_replay_failure=False)
     assert result.replay_failure is None

@@ -32,6 +32,7 @@ from src.services.authorization import (
     CapabilityAccessDenied,
     authorization_service,
 )
+from src.services.conversation_access import conversation_access
 from src.services.model_access import ensure_model_allowed
 from src.services.workflow_authorization import (
     WorkflowAuthorizationService,
@@ -265,6 +266,11 @@ class InteractionService:
     ) -> None:
         try:
             await self._authorization.require_capability(session, subject, Capability.CHAT_SEND)
+            # A turn of a participant goes on only while they still take part.
+            if turn.owner_id != subject.user_id and not await conversation_access.participates(
+                session, subject, turn.conversation_id
+            ):
+                raise InteractionAccessDenied()
             if turn.workflow_run_id is None:
                 conversation = await session.scalar(
                     select(Conversation).where(
@@ -347,12 +353,12 @@ class InteractionService:
                 Conversation.id == conversation_id,
                 Conversation.id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
                 Conversation.org_id == subject.org_id,
-                Conversation.user_id == subject.user_id,
             )
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if conversation is None:
+        # The owner, or someone the conversation is shared with as a participant.
+        if conversation is None or not await conversation_access.may_send(session, subject, conversation):
             raise InteractionNotFound()
         existing = await session.scalar(
             select(InteractionTurn)
@@ -780,19 +786,21 @@ class InteractionService:
                 Conversation.id == conversation_id,
                 Conversation.id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
                 Conversation.org_id == subject.org_id,
-                Conversation.user_id == subject.user_id,
             )
         )
-        if conversation is None:
+        if conversation is None or not await conversation_access.may_send(session, subject, conversation):
             raise InteractionNotFound()
+        # The owner stops whatever is running; a participant only their own turn.
+        mine = conversation.user_id == subject.user_id
         turn = await session.scalar(
             select(InteractionTurn)
             .where(
                 InteractionTurn.org_id == subject.org_id,
                 InteractionTurn.conversation_id == conversation_id,
                 InteractionTurn.conversation_id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
-                InteractionTurn.owner_id == subject.user_id,
+                InteractionTurn.owner_id == conversation.user_id,
                 InteractionTurn.status == "active",
+                *([] if mine else [sent_by(subject.user_id)]),
             )
             .with_for_update()
             .execution_options(populate_existing=True)

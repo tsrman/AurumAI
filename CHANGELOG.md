@@ -4,15 +4,21 @@
 
 ### Changed
 
-- Preparation for shared live conversations: every turn records who sent it. Nobody but the
-  owner can send one yet.
+- **Participants in shared conversations (API).** A conversation can be shared with the role
+  `participant` (`participantUserIds` and `participantGroupIds` of the shares request), who
+  send turns in it, cancel and answer their own, and are billed for them. The conversation's
+  model, agent, files and sharing stay the owner's; Hermes Agent conversations take no
+  participants. The interface for the role follows.
+- Removing a user who only wrote messages in someone else's conversation no longer fails: the
+  messages stay, without their author. A user with recorded model usage still cannot be
+  removed. A migration adjusts two guards of the messages table.
 - **A shared conversation uses only what all its readers can read.** While anyone else can
   read a conversation, a turn in it, the owner's own included, may use an agent, skill or
   MCP tool, knowledge base or workflow only if the owner and every recipient have access to
   it. An agent that needs more is refused there; this affects conversations already shared
   in v0.0.13. Files attached to the conversation, the model, and web and image permissions
   are not affected. Administrators among the readers restrict nothing of their organization.
-- Upgrade: two database migrations, and archive format 5. Archives written by earlier releases
+- Upgrade: three database migrations, and archive format 5. Archives written by earlier releases
   still restore; earlier releases cannot restore format 5 archives.
 
 ### Removed
