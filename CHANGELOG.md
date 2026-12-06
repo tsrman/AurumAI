@@ -11,7 +11,9 @@
   participants. The interface for the role follows.
 - Removing a user who only wrote messages in someone else's conversation no longer fails: the
   messages stay, without their author. A user with recorded model usage still cannot be
-  removed. A migration adjusts two guards of the messages table.
+  removed. A migration adjusts two guards of the messages table. Restoring an archive whose
+  sender or author has been removed since blanks that person, as removing them does, instead
+  of refusing; the rest of the archive is still checked.
 - **A shared conversation uses only what all its readers can read.** While anyone else can
   read a conversation, a turn in it, the owner's own included, may use an agent, skill or
   MCP tool, knowledge base or workflow only if the owner and every recipient have access to

@@ -130,9 +130,9 @@ Each task is test-first.
 * **Left out of this PR, by decision:** uploads (images, files, attachments) stay the owner's,
   because uploads record no uploader, so a participant's unsent upload could be claimed by
   the owner or by another participant. A participant's turn with images or files is refused.
-* **Open question for the product owner:** an archive naming a sender or author who has since
-  been removed refuses to restore. Recommended: restore blanks the missing reference, as the
-  removal itself does.
+* **Decided (2026-12-06):** an archive naming a sender or author who has since been removed
+  restores with that person blanked, as removing them does to live rows; the inventory check
+  puts the blanked people back for its digest only, so the rest is still verified.
 
 ## Task 6: live updates
 
