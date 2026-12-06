@@ -859,3 +859,36 @@ async def test_stream_that_never_reached_the_gateway_logs_nothing_unaccounted(db
     assert response.status_code == 200
     assert "tokens unaccounted" not in caplog.text
     assert quota.cancelled == [quota.reservations[0]["request_id"]]
+
+
+@pytest.mark.asyncio
+async def test_a_participants_model_call_is_billed_to_the_participant_not_the_owner(db) -> None:
+    """The runner of a turn in someone else's conversation carries its sender's token."""
+    quota = RecordingQuotaService()
+    quota.reserve_error = QuotaExceededError("requests", used=1, limit=1, period_end=date(2026, 9, 1))
+
+    def participant() -> UserInfo:
+        user = _runner_session_user()
+        user.participant_in = uuid.UUID(RUNNER_CONVERSATION_ID)
+        return user
+
+    async def _db_session():
+        yield db
+
+    test_app = _make_app(user_override=participant, session_override=_db_session, quota_service=quota)
+    async with httpx.AsyncClient(transport=ASGITransport(app=test_app), base_url="http://test") as client:
+        await client.post(
+            "/v1/chat/completions", json={"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+        )
+    quota.reserve_error = None
+
+    async def stream(request, *, on_accepted=None):  # noqa: ANN001, ANN202
+        yield "data: [DONE]\n\n"
+
+    with patch("src.routers.chat.llm_client.stream_chat", side_effect=stream):
+        async with httpx.AsyncClient(transport=ASGITransport(app=test_app), base_url="http://test") as client:
+            await client.post(
+                "/v1/chat/completions", json={"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+            )
+
+    assert [r["user_id"] for r in quota.reservations] == [uuid.UUID(RUNNER_USER_ID)]

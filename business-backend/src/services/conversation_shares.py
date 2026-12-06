@@ -53,6 +53,16 @@ class ShareLimit(ShareError):
     message = f"A conversation is shared with at most {MAX_RECIPIENTS} users and groups"
 
 
+class ShareRoleConflict(ShareError):
+    code = "share_role_conflict"
+    message = "A user or group has one role in a conversation"
+
+
+class ShareParticipantHermes(ShareError):
+    code = "share_participant_hermes"
+    message = "A Hermes Agent conversation is shared for reading only"
+
+
 class ShareNotAllowed(ShareError):
     status = 403
     code = "share_not_allowed"
@@ -88,6 +98,36 @@ def record_change(
             resource_id=str(conversation_id),
             before_state=[] if created else state,
             after_state=state if created else [],
+            correlation_id=uuid.uuid4().hex,
+        )
+    )
+
+
+def record_role_change(
+    session: AsyncSession,
+    actor: AuthorizationSubject,
+    conversation_id: UUID,
+    shares: list[ConversationShare],
+    before: list[str],
+) -> None:
+    """Shares whose role changed: the state before and after, recipient by recipient."""
+
+    def state(roles: list[str]) -> list[dict[str, str]]:
+        return [
+            {"principal_type": kind, "principal_id": str(principal), "role": role}
+            for share, role in zip(shares, roles, strict=True)
+            for kind, principal in [_recipient(share)]
+        ]
+
+    session.add(
+        AuthorizationAuditEvent(
+            org_id=actor.org_id,
+            actor_id=actor.user_id,
+            action="share.role",
+            resource_type="conversation",
+            resource_id=str(conversation_id),
+            before_state=state(before),
+            after_state=state([share.role for share in shares]),
             correlation_id=uuid.uuid4().hex,
         )
     )
@@ -159,32 +199,43 @@ class ConversationShareService:
         session: AsyncSession,
         actor: AuthorizationSubject,
         conversation: Conversation,
-        user_ids: set[UUID],
-        group_ids: set[UUID],
+        roles: dict[Recipient, str],
+        *,
+        hermes: bool = False,
     ) -> None:
-        """Makes the shares name exactly these. The caller holds the conversation's write
-        fence, so two changes of one conversation do not interleave."""
-        if actor.user_id in user_ids:
+        """Makes the shares name exactly these, each with its role. The caller holds the
+        conversation's write fence, so two changes of one conversation do not interleave.
+        Adding someone, or making someone a participant, needs the capability to share;
+        removing someone or lowering their role does not."""
+        if ("user", actor.user_id) in roles:
             raise ShareWithOwner
-        if len(user_ids) + len(group_ids) > MAX_RECIPIENTS:
+        if len(roles) > MAX_RECIPIENTS:
             raise ShareLimit
         current = {_recipient(share): share for share, _, _ in await self.list(session, actor.org_id, conversation.id)}
-        wanted: set[Recipient] = {("user", i) for i in user_ids} | {("group", i) for i in group_ids}
-        added = wanted - current.keys()
-        removed = [current[key] for key in current.keys() - wanted]
+        raised = {key for key, role in roles.items() if role == "participant" and getattr(current.get(key), "role", None) != "participant"}
+        if hermes and raised:
+            raise ShareParticipantHermes
+        added = roles.keys() - current.keys()
+        removed = [current[key] for key in current.keys() - roles.keys()]
+        if (added or raised) and not await authorization_service.has_capability(
+            session, actor, Capability.CONVERSATIONS_SHARE
+        ):
+            raise ShareNotAllowed
         if added:
-            if not await authorization_service.has_capability(session, actor, Capability.CONVERSATIONS_SHARE):
-                raise ShareNotAllowed
             await self._check_recipients(session, actor.org_id, added)
         for share in removed:
             await session.delete(share)
+        changed = [(current[key], roles[key]) for key in roles.keys() & current.keys() if current[key].role != roles[key]]
+        before = [share.role for share, _ in changed]
+        for share, role in changed:
+            share.role = role
         created = [
             ConversationShare(
                 org_id=actor.org_id,
                 conversation_id=conversation.id,
                 user_id=principal if kind == "user" else None,
                 group_id=principal if kind == "group" else None,
-                role="viewer",
+                role=roles[(kind, principal)],
                 created_by=actor.user_id,
             )
             for kind, principal in sorted(added)
@@ -194,6 +245,8 @@ class ConversationShareService:
             record_change(session, actor, conversation.id, "share.create", created)
         if removed:
             record_change(session, actor, conversation.id, "share.revoke", removed)
+        if changed:
+            record_role_change(session, actor, conversation.id, [share for share, _ in changed], before)
         await session.commit()
 
     async def _check_recipients(self, session: AsyncSession, org: UUID, added: set[Recipient]) -> None:

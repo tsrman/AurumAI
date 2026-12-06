@@ -36,7 +36,7 @@ class ConversationShare(Base):
         UniqueConstraint("org_id", "conversation_id", "user_id", name="uq_conversation_share_user"),
         UniqueConstraint("org_id", "conversation_id", "group_id", name="uq_conversation_share_group"),
         CheckConstraint("num_nonnulls(user_id, group_id) = 1", name="ck_conversation_share_recipient"),
-        CheckConstraint("role = 'viewer'", name="ck_conversation_share_role"),
+        CheckConstraint("role IN ('viewer', 'participant')", name="ck_conversation_share_role"),
         Index("ix_conversation_shares_user", "org_id", "user_id", postgresql_where=text("user_id IS NOT NULL")),
         Index("ix_conversation_shares_group", "org_id", "group_id", postgresql_where=text("group_id IS NOT NULL")),
     )

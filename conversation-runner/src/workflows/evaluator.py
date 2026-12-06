@@ -38,8 +38,6 @@ class EvaluationInput:
     # drop the user-visible explanation.  Langfuse still gets the full reason:
     # it is an operator surface, governed by the existing capture settings.
     reveal_reason: bool = True
-    # The sender of the judged turn, whose runner alone may call the judge.
-    actor_id: str | None = None
 
 
 @workflow.defn(name="EvaluationWorkflow")
@@ -77,10 +75,7 @@ Respond only with a JSON object with the fields "score" (0 or 1) and "reason" (s
             # and get appended to whatever answer is currently on screen).
             raw = await workflow.execute_activity(
                 llm_call,
-                # Evaluations started without a sender keep their recorded arguments.
-                args=(request, None, False)
-                if input.actor_id is None
-                else (request, None, False, False, input.actor_id),
+                args=(request, None, False),
                 start_to_close_timeout=timedelta(minutes=2),
                 retry_policy=_ACTIVITY_RETRY_POLICY,
             )

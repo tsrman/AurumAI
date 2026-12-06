@@ -1,7 +1,7 @@
 # Collaboration, stage 2: shared live conversation — implementation plan
 
-Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–4
-are written.
+Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–5
+are written; task 6 is interface work and moved to PR 4.
 
 **Goal:** an owner lets people and groups take part in a conversation. Each turn runs as its
 sender, is billed to its sender, and may use only resources every member can read (decided
@@ -122,19 +122,25 @@ Each task is test-first.
   (`restore_dependency_missing`), as it does for any missing reference: decide whether that
   stays.
 * Quota, usage and audit are recorded for the sender.
-* **Prerequisite for opening the role:** only the judge call is bound to its sender. A
-  queued activity of a cancelled or finished turn can still be retried on the runner that
-  replaced its own, and would run with the next sender's token (billed to them, checked
-  against their grants), while the turn waits behind it. Every activity of a turn that calls
-  the backend with the runner token must carry the turn's `actor_id` as `expected_user`,
-  multi-agent children included. Test: an ordinary turn's `llm_call` refuses on another
-  user's runner.
+* **Prerequisite, done:** the runner stamps every activity and child workflow of a turn with
+  the turn's sender (a worker interceptor with a header), and refuses a stamped activity on a
+  runner working for someone else, without retry; work without a stamp is not checked, for
+  signals of older releases. Tests: a turn of another sender is refused whole and the next
+  turn still runs; the judge is refused too; replay of recorded histories passes.
+* **Left out of this PR, by decision:** uploads (images, files, attachments) stay the owner's,
+  because uploads record no uploader, so a participant's unsent upload could be claimed by
+  the owner or by another participant. A participant's turn with images or files is refused.
+* **Open question for the product owner:** an archive naming a sender or author who has since
+  been removed refuses to restore. Recommended: restore blanks the missing reference, as the
+  removal itself does.
 
 ## Task 6: live updates
 
-* Everyone with the conversation open learns of a new turn and follows its events; losing
-  access closes the stream. Verify first what the interface polls today, and choose
-  between polling and a conversation event stream.
+Verified: the interface already polls a small head request every five seconds for viewers
+and loads the messages again on change; the turn, active-turn and event routes serve every
+reader, including the owner watching a participant's turn, and end when access ends (tested
+for participants). No backend work remains; the interface for owners and participants moves
+to task 7.
 
 ## Task 7: interfaces
 

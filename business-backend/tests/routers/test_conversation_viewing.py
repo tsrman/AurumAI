@@ -281,6 +281,14 @@ OWNER_ONLY = {
 }
 
 
+# Open to a participant too: they stop and answer what they sent, and nothing of anyone else's.
+OF_THEIR_OWN_TURNS = {
+    ("POST", "/chat/{conversation_id}/cancel"),
+    ("POST", "/conversations/{conversation_id}/turns/{turn_id}/cancel"),
+    ("POST", "/conversations/{conversation_id}/questions/{question_id}/answer"),
+}
+
+
 def test_every_route_that_names_a_conversation_is_classified() -> None:
     """A new route is owner-only until somebody decides here that viewers may use it."""
     from fastapi import FastAPI
@@ -295,6 +303,7 @@ def test_every_route_that_names_a_conversation_is_classified() -> None:
         for method in operations
     }
     assert found == READS | COPIES | OWNER_ONLY.keys()
+    assert OF_THEIR_OWN_TURNS <= OWNER_ONLY.keys()
 
 
 def test_no_router_with_a_conversation_route_is_left_out_of_that_list() -> None:
@@ -307,9 +316,14 @@ def test_no_router_with_a_conversation_route_is_left_out_of_that_list() -> None:
     assert naming <= {module.__name__.rsplit(".", 1)[1] for module in ROUTERS}
 
 
+@pytest.mark.parametrize("role", ["viewer", "participant"])
 @pytest.mark.parametrize(("method", "path"), sorted(OWNER_ONLY))
-async def test_a_viewer_can_change_nothing(world, method: str, path: str) -> None:  # noqa: ANN001
+async def test_a_viewer_can_change_nothing(world, method: str, path: str, role: str) -> None:  # noqa: ANN001
     team, conv, ids = world
+    if role == "participant":
+        # What a participant may do to someone else's turn is nothing either; see the
+        # tests of participants for what they may do to their own.
+        await share(team.owner, conv, users=[team.member.id], participants=[team.friend.id])
     url = "/v1" + path.format(
         conversation_id=conv, turn_id=ids["turn"], image_id=ids["draft_image"], file_id=ids["draft_file"],
         question_id=uuid.uuid4(), preview_id=uuid.uuid4(),
@@ -318,7 +332,9 @@ async def test_a_viewer_can_change_nothing(world, method: str, path: str) -> Non
 
     refused = await team.friend.http.request(method, url, **OWNER_ONLY[(method, path)])
 
-    assert refused.status_code in (403, 404), (refused.status_code, refused.text)
+    # Stopping a turn nobody of theirs is running is a harmless nothing for a participant.
+    nothing = (204,) if role == "participant" and path == "/chat/{conversation_id}/cancel" else ()
+    assert refused.status_code in (403, 404, *nothing), (refused.status_code, refused.text)
     row = await team.db.scalar(select(Conversation).where(Conversation.id == uuid.UUID(conv)))
     await team.db.refresh(row)
     assert (row.title, row.status) == ("Contract review", "active")

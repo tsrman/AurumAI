@@ -3,7 +3,6 @@ from temporalio import activity
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
-from src.workflows import conversation
 from src.workflows.evaluator import EvaluationInput, EvaluationWorkflow
 
 
@@ -188,57 +187,3 @@ async def test_internal_context_keeps_the_score_but_hides_the_reason():
     assert score_calls == [
         ("conv-1", "faithfulness", 0.0, "node beta reported internal revenue of 4.2M")
     ]
-
-
-@pytest.mark.asyncio
-async def test_the_judge_call_is_bound_to_the_sender_of_the_turn():
-    expected: list[str] = []
-
-    @activity.defn(name="llm_call")
-    async def llm_call(
-        request: dict,
-        turn_id: str | None = None,
-        publish_events: bool = True,
-        hide_tool_call_tag: bool = False,
-        expected_user: str | None = None,
-    ) -> str:
-        expected.append(str(expected_user))
-        return "{}"
-
-    record_score, _ = _make_record_langfuse_score()
-    record_msg_score, _ = _make_record_message_score()
-
-    await _run_evaluation_workflow(
-        EvaluationInput(
-            conversation_id="conv-5",
-            turn_id="turn-5",
-            query="q",
-            context_used="ctx",
-            agent_answer="answer",
-            model="test-model",
-            actor_id="sender",
-        ),
-        [llm_call, record_score, record_msg_score],
-    )
-
-    assert expected == ["sender"]
-
-
-@pytest.mark.asyncio
-async def test_the_evaluation_of_a_turn_names_its_sender(monkeypatch):
-    started: list[EvaluationInput] = []
-
-    async def start(name, input, **kwargs):  # noqa: ANN001, ANN003
-        started.append(input)
-
-    monkeypatch.setattr(conversation.settings, "evaluator_enabled", True)
-    monkeypatch.setattr(conversation.workflow, "patched", lambda name: False)
-    monkeypatch.setattr(conversation.workflow, "start_child_workflow", start)
-    running = conversation.ConversationWorkflow()
-    running.conversation_id = "conv-6"
-
-    assert await running._start_evaluation(
-        query="q", context_used=None, answer="a", turn_id="turn-6", actor_id="sender"
-    )
-
-    assert started[0].actor_id == "sender"

@@ -1,7 +1,8 @@
 """Who may read a conversation: its owner, and those it is shared with.
 
 Computed on every request and never carried in a token, so a revoked share or a left group
-takes effect at once. A share only ever lets someone read; writing stays with the owner.
+takes effect at once. A viewer only reads. A participant also sends turns, and nothing more:
+the conversation's settings, files and sharing stay with the owner.
 """
 
 from collections.abc import Awaitable, Callable
@@ -32,6 +33,7 @@ T = TypeVar("T")
 class ConversationRole(StrEnum):
     OWNER = "owner"
     VIEWER = "viewer"
+    PARTICIPANT = "participant"
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,15 +66,7 @@ class ConversationAccessService:
         # A conversation that does not exist is the fence's to refuse.
         if owner is None or owner == subject.user_id:
             return None
-        share = await session.scalar(
-            select(ConversationShare.id)
-            .where(
-                shared_with(subject),
-                ConversationShare.conversation_id == conversation_id,
-                ConversationShare.role == "participant",
-            )
-            .limit(1)
-        )
+        share = await self._share_role(session, subject, conversation_id)
         newest_sender = await session.scalar(
             select(InteractionTurn.actor_id)
             .where(
@@ -83,7 +77,7 @@ class ConversationAccessService:
             .limit(1)
         )
         if (
-            share is None
+            share != ConversationRole.PARTICIPANT
             or newest_sender != subject.user_id
             or not await authorization_service.has_capability(session, subject, Capability.CHAT_SEND)
         ):
@@ -105,9 +99,8 @@ class ConversationAccessService:
             return None
         if conversation.user_id == subject.user_id:
             return ConversationAccess(conversation, ConversationRole.OWNER)
-        if await self.may_view(session, user, conversation):
-            return ConversationAccess(conversation, ConversationRole.VIEWER)
-        return None
+        role = await self.share_role(session, user, conversation)
+        return ConversationAccess(conversation, role) if role is not None else None
 
     async def owner_to_read(self, session: AsyncSession, user: UserInfo, conversation_id: UUID) -> UUID:
         """Whose rows a read of this conversation returns: for a viewer the owner's. Anyone
@@ -130,37 +123,87 @@ class ConversationAccessService:
             return await load()
         except missing:
             access = await self.resolve(session, user, conversation_id)
-            if access is None or access.role is not ConversationRole.VIEWER:
+            if access is None or access.role is ConversationRole.OWNER:
                 raise
             return await load(owner_id=access.conversation.user_id)
 
+    async def may_send(self, session: AsyncSession, subject: AuthorizationSubject, conversation: Conversation) -> bool:
+        """Whether this person may start a turn in the conversation: its owner, or someone
+        a share makes a participant. Checked where the turn is started, in its transaction."""
+        if conversation.user_id == subject.user_id:
+            return True
+        if conversation.org_id != subject.org_id or conversation.status == "deleted":
+            return False
+        return await self._share_role(
+            session, subject, conversation.id
+        ) is ConversationRole.PARTICIPANT and await authorization_service.has_capability(
+            session, subject, Capability.CHAT_SEND
+        )
+
+    async def participates(self, session: AsyncSession, subject: AuthorizationSubject, conversation_id: UUID) -> bool:
+        """Whether a share makes this person a participant right now (the capability to
+        send is checked by the caller)."""
+        return await self._share_role(session, subject, conversation_id) is ConversationRole.PARTICIPANT
+
     async def may_view(self, session: AsyncSession, user: UserInfo, conversation: Conversation) -> bool:
         """For someone who is not the owner."""
+        return await self.share_role(session, user, conversation) is not None
+
+    async def share_role(
+        self, session: AsyncSession, user: UserInfo, conversation: Conversation
+    ) -> ConversationRole | None:
+        """The one answer to what a share lets this person do, for someone who is not the
+        owner: participant if any share naming them, directly or through a group, says so,
+        else viewer, else None."""
         # A runner's or sandbox's token carries a person's identity. Following their shares
         # with it would let a tool read everything ever shared with them.
         if user.raw_claims.get("type") == "session":
             # Except the one conversation its runner takes part in (see session_participation).
-            return user.participant_in == conversation.id
+            return ConversationRole.PARTICIPANT if user.participant_in == conversation.id else None
         subject = authorization_subject(user)
         if conversation.org_id != subject.org_id or conversation.status == "deleted":
-            return False
-        found = await session.scalar(
-            select(ConversationShare.id)
-            .join(
-                ConversationIdentity,
-                (ConversationIdentity.org_id == ConversationShare.org_id)
-                & (ConversationIdentity.id == ConversationShare.conversation_id),
+            return None
+        role = await self._share_role(session, subject, conversation.id)
+        if role is None or not await authorization_service.has_capability(session, subject, Capability.CHAT_SEND):
+            return None
+        return role
+
+    async def roles_of(
+        self, session: AsyncSession, subject: AuthorizationSubject, conversation_ids: list[UUID]
+    ) -> dict[UUID, ConversationRole]:
+        """What shares let this person do in each of these conversations."""
+        rows = await session.execute(
+            select(ConversationShare.conversation_id, ConversationShare.role).where(
+                shared_with(subject), ConversationShare.conversation_id.in_(conversation_ids)
             )
-            .where(
-                shared_with(subject),
-                ConversationShare.conversation_id == conversation.id,
-                ConversationIdentity.lifecycle == "active",
+        )
+        found: dict[UUID, ConversationRole] = {}
+        for conversation_id, role in rows:
+            if role == "participant" or conversation_id not in found:
+                found[conversation_id] = ConversationRole(role)
+        return found
+
+    async def _share_role(
+        self, session: AsyncSession, subject: AuthorizationSubject, conversation_id: UUID
+    ) -> ConversationRole | None:
+        roles = set(
+            await session.scalars(
+                select(ConversationShare.role)
+                .join(
+                    ConversationIdentity,
+                    (ConversationIdentity.org_id == ConversationShare.org_id)
+                    & (ConversationIdentity.id == ConversationShare.conversation_id),
+                )
+                .where(
+                    shared_with(subject),
+                    ConversationShare.conversation_id == conversation_id,
+                    ConversationIdentity.lifecycle == "active",
+                )
             )
-            .limit(1)
         )
-        return found is not None and await authorization_service.has_capability(
-            session, subject, Capability.CHAT_SEND
-        )
+        if "participant" in roles:
+            return ConversationRole.PARTICIPANT
+        return ConversationRole.VIEWER if roles else None
 
 
 conversation_access = ConversationAccessService()

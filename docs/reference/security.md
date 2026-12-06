@@ -26,8 +26,13 @@ operator. The deployment-specific procedures are in
 - Resources are owned: conversations, files and previews are served only to their
   owner, and downloads are always attachments. The one exception is a conversation its
   owner shares: named users and groups of the same organization may **read** it, its
-  images and files, with a browser token. A share never allows writing, never opens a
-  preview and grants nothing on the resources the answers were drawn from. It is resolved
+  images and files, with a browser token. A share has a role: a *viewer* only reads; a
+  *participant* also sends turns and stops or answers their own. Neither changes the
+  conversation's settings, uploads, renames, deletes or shares it, nor opens a preview, and
+  a share grants nothing on the resources the answers were drawn from. A Hermes Agent
+  conversation is never shared with participants. A participant's turn runs on their own
+  runner and token, so it is billed to them and recorded as theirs; a runner activity of
+  one person's turn is refused on another person's runner. It is resolved
   on every request, creation and revocation are audited, and an administrator can list and
   revoke shares without reading titles or content.
 - While anyone but its owner can read a conversation, an agent, skill, knowledge base or

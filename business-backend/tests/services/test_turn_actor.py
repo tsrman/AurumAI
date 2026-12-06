@@ -12,10 +12,11 @@ from sqlalchemy import text
 
 from src.core.authorization_types import AuthorizationSubject
 from src.models.conversation import Conversation
+from src.models.conversation_share import ConversationShare
 from src.models.interaction import InteractionTurn
 from src.models.user import User
 from src.schemas.interaction import AnswerRequest, QuestionCreateRequest, QuestionRequest, TurnLimits
-from src.services.interaction import InteractionConflict, InteractionNotFound
+from src.services.interaction import InteractionAccessDenied, InteractionConflict, InteractionNotFound
 from tests.services.test_interaction_service import _registration, _service
 
 
@@ -48,6 +49,11 @@ async def shared_turn(db, test_org, test_user):
         limits=TurnLimits().model_dump(),
     )
     db.add(turn)
+    db.add(
+        ConversationShare(
+            org_id=test_org.id, conversation_id=conversation.id, user_id=participant.id, role="participant"
+        )
+    )
     await db.flush()
     stranger = await _person(db, test_org.id)
     return SimpleNamespace(
@@ -110,6 +116,21 @@ async def test_only_the_sender_runs_the_turn_and_answers_its_questions(shared_tu
         world.db, world.participant, world.conversation.id, question.question_id, uuid4(), answer
     )
     assert answered.status == "answered"
+
+
+async def test_a_participant_removed_from_the_conversation_cannot_answer_any_more(shared_turn) -> None:  # noqa: ANN001
+    world = shared_turn
+    service, *_ = _service()
+    execution = await _register(world, service, world.participant)
+    question = await _ask(world, service, execution.id, world.participant)
+    await world.db.execute(text("DELETE FROM conversation_shares WHERE conversation_id=:c"), {"c": world.conversation.id})
+
+    with pytest.raises(InteractionAccessDenied):
+        await service.answer_question(
+            world.db, world.participant, world.conversation.id, question.question_id, uuid4(), AnswerRequest(text="Oslo")
+        )
+    # Stopping their own turn stays possible: it only ends what they started.
+    await service.cancel_turn(world.db, world.participant, world.conversation.id, world.turn.id)
 
 
 async def test_only_the_sender_finishes_the_turn(shared_turn) -> None:  # noqa: ANN001

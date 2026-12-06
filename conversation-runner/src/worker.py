@@ -3,6 +3,7 @@ import asyncio
 from temporalio.client import Client
 from temporalio.worker import Worker
 
+from src.actor_binding import ActorBinding
 from src.config import settings
 from src.workflows.conversation import ConversationWorkflow
 from src.workflows.agent import AgentWorkflow
@@ -50,6 +51,7 @@ async def run(client: Client) -> None:
     worker = Worker(
         client,
         task_queue=task_queue,
+        interceptors=[ActorBinding()],
         workflows=[
             ConversationWorkflow,
             AgentWorkflow,
