@@ -17,6 +17,8 @@ export type ErrorMessageKey =
   | "folderTooDeep"
   | "shareLimit"
   | "shareRecipientNotFound"
+  | "shareRoleConflict"
+  | "shareParticipantHermes"
   | "copyTooManyMessages"
   | "copyTooManyFiles"
   | "copyTooLarge"

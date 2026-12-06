@@ -39,6 +39,7 @@ import type {
   MessageResponse,
   QuestionAnswer,
   QuestionResponse,
+  TurnSnapshotResponse,
   SSEEvent,
 } from "@/types/chat";
 import { useLocale, useTranslations } from "next-intl";
@@ -172,6 +173,7 @@ export interface UseChatReturn {
   activeConversationId: string | null;
   questions: QuestionResponse[];
   hasActiveTurn: boolean;
+  activeTurn: TurnSnapshotResponse | null;
   answerQuestion: (
     questionId: string,
     answer: QuestionAnswer,
@@ -221,8 +223,12 @@ export function useChat(): UseChatReturn {
   const {
     questions,
     hasActiveTurn,
+    activeTurn,
     answer: answerQuestion,
-  } = useQuestions(activeConversationId);
+  } = useQuestions(activeConversationId, {
+    // Someone it is shared with may start a turn that this page did not send.
+    follow: activeConversation?.shared === true,
+  });
 
   const generationRef = useRef(0);
   // Admission starts before ensureConversationId's await, not when the POST
@@ -1405,6 +1411,7 @@ export function useChat(): UseChatReturn {
     activeConversationId,
     questions,
     hasActiveTurn,
+    activeTurn,
     answerQuestion,
     ensureConversationId,
   };

@@ -15,17 +15,34 @@ export interface SharedGroup {
   name: string;
 }
 
+export type ShareRole = "viewer" | "participant";
+
 export interface ConversationShare {
   id: string;
-  role: "viewer";
+  role: ShareRole;
   user: SharedUser | null;
   group: SharedGroup | null;
   createdAt: string;
 }
 
+/** Who may read, and who may also send messages. Nobody is in both lists. */
 export interface Recipients {
   userIds: string[];
   groupIds: string[];
+  participantUserIds: string[];
+  participantGroupIds: string[];
+}
+
+/** The whole set the shares make up, as the server takes it. */
+export function recipientsOf(shares: ConversationShare[]): Recipients {
+  const ids = (role: ShareRole, of: "user" | "group") =>
+    shares.flatMap((share) => (share.role === role && share[of] ? [share[of]!.id] : []));
+  return {
+    userIds: ids("viewer", "user"),
+    groupIds: ids("viewer", "group"),
+    participantUserIds: ids("participant", "user"),
+    participantGroupIds: ids("participant", "group"),
+  };
 }
 
 export type SharedConversation = ConversationResponse & { owner: PersonName };
@@ -41,6 +58,8 @@ const REFUSALS: Record<string, ErrorMessageKey> = {
   share_limit: "shareLimit",
   share_not_allowed: "forbidden",
   share_recipient_not_found: "shareRecipientNotFound",
+  share_role_conflict: "shareRoleConflict",
+  share_participant_hermes: "shareParticipantHermes",
   copy_too_many_messages: "copyTooManyMessages",
   copy_too_many_files: "copyTooManyFiles",
   copy_too_large: "copyTooLarge",

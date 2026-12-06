@@ -83,15 +83,20 @@ docker compose exec backend python -m src.cli.provision_org --all --apply
 
 ## Shared conversations
 
-**People → Shared conversations** lists who lets whom read a conversation: owner,
-recipient, date and the start of the conversation's identifier. Titles and content are not
+**People → Shared conversations** lists who lets whom read or take part in a conversation:
+owner, recipient, role (viewer or participant), date and the start of the conversation's
+identifier. Titles and content are not
 shown, and revoking is not a way to read. **Revoke** ends that access on the next request;
 copies the recipient has made are theirs and stay. Deleted conversations are not
 listed: nobody can read them.
 
 While a conversation is shared, its turns use only the agents, skills, knowledge bases and
-workflows that the owner and every recipient have access to; grant the resource to all of
-them, or to their group, to use it there.
+workflows that the owner and every recipient, participants and viewers alike, have access
+to; grant the resource to all of them, or to their group, to use it there. A participant's
+messages are answered with their own permissions and quota: they need **Send chat
+messages**, and the model of the conversation must be one they may use, otherwise their
+message is refused. Removing a user who only wrote in other people's conversations keeps
+those messages without their author.
 
 Sharing is limited to people and groups of one organization. Taking the **Share
 conversations** permission away stops new sharing but leaves existing shares: revoke them

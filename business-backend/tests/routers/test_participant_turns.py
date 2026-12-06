@@ -255,6 +255,42 @@ async def test_everyone_with_the_conversation_follows_a_participants_turn_until_
     assert (await team.friend.http.get(f"/v1/conversations/{conv}/turns/{turn_id}")).status_code == 200
 
 
+async def test_a_turn_names_who_it_answers_to_everyone_who_follows_it(world) -> None:  # noqa: ANN001
+    from src.core.auth import UserInfo
+    from src.core.authorization_dependencies import authorization_subject
+    from src.services.interaction import interaction_service
+
+    team, conv = world
+    await share(team.owner, conv, users=[team.friend.id], participants=[team.member.id])
+    member = authorization_subject(
+        UserInfo(user_id=team.member.id, org_id=str(team.org.id), role="member", raw_claims={})
+    )
+    own = authorization_subject(
+        UserInfo(user_id=team.owner.id, org_id=str(team.org.id), role="member", raw_claims={})
+    )
+
+    async def whose() -> dict[str, dict]:
+        shown = {}
+        for label, person in (("owner", team.owner), ("member", team.member), ("friend", team.friend)):
+            data = (await person.http.get(f"/v1/conversations/{conv}/turns/active")).json()["data"]
+            shown[label] = data["actor"]
+        return shown
+
+    first = uuid.uuid4()
+    await interaction_service.begin_turn(team.db, member, uuid.UUID(conv), first, None)
+    await team.db.commit()
+    named = {"id": team.member.id, "name": team.member.user.full_name or team.member.user.email}
+    assert await whose() == {"owner": named, "member": named, "friend": named}
+
+    # A turn the owner sent names the owner.
+    await interaction_service.cancel_active_turn(team.db, own, uuid.UUID(conv))
+    await team.db.commit()
+    await interaction_service.begin_turn(team.db, own, uuid.UUID(conv), uuid.uuid4(), None)
+    await team.db.commit()
+    mine = {"id": team.owner.id, "name": team.owner.user.full_name or team.owner.user.email}
+    assert await whose() == {"owner": mine, "member": mine, "friend": mine}
+
+
 async def test_without_the_capability_to_share_an_owner_can_lower_a_role_but_not_raise_one(world) -> None:  # noqa: ANN001
     from sqlalchemy import delete
 

@@ -49,6 +49,7 @@ export function SharedConversations({ canWrite }: { canWrite: boolean }) {
               <tr>
                 <Th>{t("columns.owner")}</Th>
                 <Th>{t("columns.recipient")}</Th>
+                <Th>{t("columns.role")}</Th>
                 <Th>{t("columns.conversation")}</Th>
                 <Th>{t("columns.since")}</Th>
                 <Th className="text-right">{t("columns.actions")}</Th>
@@ -68,6 +69,7 @@ export function SharedConversations({ canWrite }: { canWrite: boolean }) {
                     </p>
                     <p className="text-xs text-aurum-text-3">{share.user?.email ?? t("group")}</p>
                   </Td>
+                  <Td>{t(share.role)}</Td>
                   <Td className="font-mono text-xs">
                     <span title={share.conversationId}>{share.conversationId.slice(0, 8)}</span>
                   </Td>

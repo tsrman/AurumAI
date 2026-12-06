@@ -2,14 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { questionKeys, useQuestions } from "@/hooks/useQuestions";
+import { LIVE_INTERVAL_MS, questionKeys, useQuestions } from "@/hooks/useQuestions";
 import { getConversation } from "@/lib/chat-api";
 import { mapMessageToUIMessage } from "@/lib/history-messages";
 import { getConversationHead } from "@/lib/sharing-api";
 import { useAuth } from "@/providers/AuthProvider";
 import { loadSourcesForMessage } from "@/lib/web-sources-api";
-
-export const LIVE_INTERVAL_MS = 5000;
 
 const GONE = new Set([403, 404, 410]);
 
@@ -52,12 +50,13 @@ export function useSharedConversation(conversationId: string) {
   const head = useQuery({
     queryKey: ["shared-conversation", conversationId, "head"],
     queryFn: () => getConversationHead(conversationId),
-    enabled: full.isSuccess && full.data.conversation.access === "viewer",
+    // Whoever the conversation is shared with follows it: a participant's own turns too.
+    enabled: full.isSuccess && full.data.conversation.access !== "owner",
     refetchInterval: LIVE_INTERVAL_MS,
     retry: false,
     gcTime: 0,
   });
-  const { questions, hasActiveTurn } = useQuestions(isAuthenticated ? conversationId : null);
+  const { questions, hasActiveTurn, activeTurn, answer } = useQuestions(isAuthenticated ? conversationId : null);
 
   const latest = head.data?.lastMessageAt;
   const shown = full.data?.conversation.lastMessageAt;
@@ -81,6 +80,9 @@ export function useSharedConversation(conversationId: string) {
     data: ended ? undefined : full.data,
     questions: ended ? [] : questions,
     hasActiveTurn,
+    activeTurn,
+    answer,
+    refresh: refetch,
     accessEnded: ended,
     error: ended || full.data ? null : full.error,
   };

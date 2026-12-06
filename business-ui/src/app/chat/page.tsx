@@ -8,6 +8,7 @@ import { AgentCard } from "@/components/aurum/chat/AgentCard";
 import { SuggestionGrid } from "@/components/aurum/chat/SuggestionGrid";
 import { SourceDrawer } from "@/components/aurum/chat/SourceDrawer";
 import { useChat } from "@/hooks/useChat";
+import { useTurnAnswering } from "@/hooks/useTurnAnswering";
 import { useAuth } from "@/providers/AuthProvider";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useTranslations } from "next-intl";
@@ -26,10 +27,16 @@ export default function ChatPage() {
     activeConversationId,
     questions,
     hasActiveTurn,
+    activeTurn,
     answerQuestion,
     ensureConversationId,
   } = useChat();
-  const { isLoading: authLoading } = useAuth();
+  const { isLoading: authLoading, user } = useAuth();
+  const answering = useTurnAnswering(activeTurn);
+  // A turn that someone the conversation is shared with sent: not this page's to stream, but
+  // the owner may still stop it.
+  const sender = hasActiveTurn ? activeTurn?.actor : null;
+  const othersTurn = Boolean(sender && sender.id !== user?.userId);
   const { activeModelId } = useAppShell();
   const admissionPending = authLoading || !activeModelId;
   const hasMessages = messages.length > 0;
@@ -64,6 +71,7 @@ export default function ChatPage() {
           messages={messages}
           questions={questions}
           onRegenerate={regenerate}
+          answering={answering}
           onAnswer={answerQuestion}
         />
       ) : (
@@ -89,10 +97,11 @@ export default function ChatPage() {
 
       <Composer
         onSend={guardedSend}
-        isStreaming={isStreaming}
+        isStreaming={isStreaming || othersTurn}
         onStop={cancel}
         disabled={admissionPending}
         blockedByActiveTurn={hasActiveTurn}
+        waitingFor={othersTurn ? sender?.name : undefined}
         conversationId={activeConversationId}
         ensureConversationId={ensureConversationId}
       />

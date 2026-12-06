@@ -11,7 +11,8 @@ Detailed fresh verification belongs in the release report and CI.
 - Streaming conversations with isolated Docker/Kubernetes runners and complete
   paginated persistent history.
 - Personal conversation folders, and sharing a conversation with users and groups for
-  reading or for continuing in a private copy.
+  reading, for writing in together as participants whose turns run with their own access,
+  or for continuing in a private copy.
 - MCP skills, uploaded multi-round code skills and sandbox isolation.
 - Knowledge bases, attachments, document parsing/indexing and hybrid retrieval.
 - Durable multi-agent DAG workflows, versioned templates, routing, conditional

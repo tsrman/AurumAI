@@ -37,7 +37,7 @@ describe("SharedConversations", () => {
     vi.mocked(api.getConversationShares).mockResolvedValue({
       data: [
         share("s-1", { user: { id: "u-2", name: "Fred Friend", email: "fred@example.com" } }),
-        share("s-2", { group: { id: "g-1", name: "Analysts" } }),
+        share("s-2", { group: { id: "g-1", name: "Analysts" }, role: "participant" }),
       ],
       pagination: { hasMore: false },
     } as unknown as Awaited<ReturnType<typeof api.getConversationShares>>);
@@ -52,6 +52,14 @@ describe("SharedConversations", () => {
     expect(rows[1]).toHaveTextContent("Fred Friend");
     expect(rows[1]).toHaveTextContent("0a1b2c3d");
     expect(rows[2]).toHaveTextContent("Analysts");
+  });
+
+  it("says who may only read and who may also write", async () => {
+    open();
+    const rows = await screen.findAllByRole("row");
+    expect(within(rows[0]).getByRole("columnheader", { name: "Role" })).toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent("Viewer");
+    expect(rows[2]).toHaveTextContent("Participant");
   });
 
   it("revokes only after confirmation", async () => {

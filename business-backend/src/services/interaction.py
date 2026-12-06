@@ -25,6 +25,7 @@ from src.schemas.interaction import (
     QuestionResponse,
     TurnQuestionState,
     TurnLimits,
+    TurnActor,
     TurnSnapshot,
 )
 from src.services.authorization import (
@@ -34,6 +35,7 @@ from src.services.authorization import (
 )
 from src.services.conversation_access import conversation_access
 from src.services.model_access import ensure_model_allowed
+from src.services.people import names_of
 from src.services.workflow_authorization import (
     WorkflowAuthorizationService,
     WorkflowStepAccessDenied,
@@ -673,8 +675,12 @@ class InteractionService:
                 .order_by(UserQuestion.created_at, UserQuestion.id)
             )
         ).all()
+        sender = (await names_of(session, subject.org_id, [turn.actor_id or turn.owner_id])).get(
+            turn.actor_id or turn.owner_id
+        )
         return TurnSnapshot(
             turn_id=turn.id,
+            actor=TurnActor(id=sender.id, name=sender.name) if sender else None,
             status=cast(Any, turn.status),
             version=turn.version,
             questions=[

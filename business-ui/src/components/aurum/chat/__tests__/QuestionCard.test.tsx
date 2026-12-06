@@ -166,4 +166,22 @@ describe("QuestionCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The answer deadline has passed");
     expect(onAnswer).toHaveBeenCalledTimes(1);
   });
+
+  it("leaves a question to whoever was asked, and says who", () => {
+    render(
+      <QuestionCard
+        question={{ ...pendingQuestion, options: [{ id: "eu", label: "Europe" }] }}
+        onAnswer={vi.fn()}
+        canAnswer={false}
+        askedOf="Mia Member"
+      />
+    );
+    expect(screen.queryByRole("button", { name: "Europe" })).not.toBeInTheDocument();
+    expect(screen.getByText("Only Mia Member can answer")).toBeInTheDocument();
+  });
+
+  it("lets the one who was asked answer even where the rest is read only", () => {
+    render(<QuestionCard question={pendingQuestion} onAnswer={vi.fn()} canAnswer />);
+    expect(screen.getByRole("textbox", { name: "Answer" })).toBeInTheDocument();
+  });
 });

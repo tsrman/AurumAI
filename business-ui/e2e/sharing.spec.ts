@@ -35,11 +35,15 @@ async function openShareDialog(page: Page, title: string) {
   return page.getByRole("dialog", { name: "Share the conversation" });
 }
 
-async function shareWith(page: Page, title: string, email: string) {
+async function shareWith(page: Page, title: string, email: string, role: "Viewer" | "Participant" = "Viewer") {
   const dialog = await openShareDialog(page, title);
   await dialog.getByRole("searchbox").fill(email.slice(0, 5));
   await dialog.getByRole("button", { name: /^Share with / }).filter({ hasText: email }).click();
   await expect(dialog.getByRole("button", { name: /^Remove access for / })).toHaveCount(1);
+  if (role === "Participant") {
+    await dialog.getByRole("combobox", { name: /^Role of / }).selectOption({ label: "Participant" });
+    await expect(dialog.getByRole("combobox", { name: /^Role of / })).toHaveValue("participant");
+  }
   await dialog.getByRole("button", { name: "Close" }).click();
 }
 
@@ -134,6 +138,61 @@ test.describe("Sharing a conversation", () => {
       await row.getByRole("button", { name: /^Revoke access of / }).click();
       await admin.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
       await expect(admin.getByText("No conversation is shared.")).toBeVisible();
+      await reader.goto(sharedAddress);
+      await expect(reader.getByText("This conversation is no longer shared with you.")).toBeVisible({
+        timeout: 20_000,
+      });
+
+      expect(crashes).toEqual([]);
+    } finally {
+      await cleanUp(owner, run);
+      await cleanUp(reader, run);
+    }
+  });
+
+  test("a participant writes in the conversation and the owner follows", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const run = `p${Date.now()}`;
+    const title = `Joint ${run}`;
+    const crashes: string[] = [];
+    const reader = await person(browser, "user2");
+    const owner = await person(browser, "user");
+    for (const page of [owner, reader]) page.on("pageerror", (error) => crashes.push(error.message));
+
+    try {
+      const readerEmail = await emailOf(reader);
+      await say(owner, title, 1);
+      await shareWith(owner, title, readerEmail, "Participant");
+
+      await reader.getByRole("link", { name: "History" }).click();
+      await reader.getByRole("link", { name: "Shared with me" }).click();
+      await reader.getByRole("link", { name: new RegExp(title) }).click();
+      await expect(reader.getByText(/· you can write$/)).toBeVisible();
+      await expect(answers(reader)).toHaveCount(1);
+      // What a participant is not offered.
+      await expect(reader.getByRole("button", { name: "Attach file" })).toHaveCount(0);
+      await expect(reader.getByRole("button", { name: "Regenerate" })).toHaveCount(0);
+      const sharedAddress = reader.url();
+
+      await reader.getByLabel("Message").fill(`From the participant ${run}`);
+      await reader.getByLabel("Send").click();
+      await expect(answers(reader)).toHaveCount(2, { timeout: 90_000 });
+      // The owner's open chat learns of the turn and shows its result without a reload.
+      await expect(answers(owner)).toHaveCount(2, { timeout: 60_000 });
+      await expect(owner.getByText(`From the participant ${run}`)).toBeVisible();
+
+      // The owner writes on; the participant follows.
+      await say(owner, `Owner again ${run}`, 3);
+      await expect(answers(reader)).toHaveCount(3, { timeout: 30_000 });
+
+      // Taking the role away closes the page.
+      const dialog = await openShareDialog(owner, title);
+      await dialog.getByRole("button", { name: /^Remove access for / }).click();
+      await expect(dialog.getByText("Only you")).toBeVisible();
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await expect(reader.getByText("This conversation is no longer shared with you.")).toBeVisible({
+        timeout: 20_000,
+      });
       await reader.goto(sharedAddress);
       await expect(reader.getByText("This conversation is no longer shared with you.")).toBeVisible({
         timeout: 20_000,

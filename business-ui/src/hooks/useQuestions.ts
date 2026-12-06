@@ -16,7 +16,11 @@ export const questionKeys = {
   activeTurn: (conversationId: string) => ["turn", "active", conversationId] as const,
 };
 
-export function useQuestions(conversationId: string | null) {
+/** How often a turn someone else may have started is looked for. */
+export const LIVE_INTERVAL_MS = 5000;
+
+/** `follow`: the conversation is shared, so a turn may start without this page sending it. */
+export function useQuestions(conversationId: string | null, options: { follow?: boolean } = {}) {
   const queryClient = useQueryClient();
   const versionsRef = useRef(new Map<string, number>());
   const turnVersionsRef = useRef(new Map<string, number>());
@@ -30,6 +34,8 @@ export function useQuestions(conversationId: string | null) {
     queryKey: questionKeys.activeTurn(conversationId ?? ""),
     queryFn: () => getActiveTurn(conversationId as string),
     enabled,
+    // react-query holds the interval while the page is hidden.
+    refetchInterval: options.follow ? LIVE_INTERVAL_MS : false,
   });
 
   useEffect(() => {

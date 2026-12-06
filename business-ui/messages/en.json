@@ -15,6 +15,8 @@
     "folderTooDeep": "Folders can only be nested one level deep",
     "shareLimit": "This conversation cannot be shared with more users and groups",
     "shareRecipientNotFound": "That user or group is no longer available",
+    "shareRoleConflict": "A person or group can have only one role in a conversation",
+    "shareParticipantHermes": "A Hermes Agent conversation can be shared for reading only",
     "copyTooManyMessages": "This conversation has too many messages to copy",
     "copyTooManyFiles": "This conversation has too many files to copy",
     "copyTooLarge": "The files of this conversation are too large to copy",
@@ -264,7 +266,8 @@
       "sending": "Sending…",
       "submit": "Answer",
       "retry": "Retry",
-      "ownerAnswers": "Only the owner can answer"
+      "ownerAnswers": "Only the owner can answer",
+      "onlyAnswers": "Only {name} can answer"
     },
     "sourceDrawer": {
       "unverifiedTitle": "Unverified source",
@@ -287,6 +290,7 @@
       "attachFailedReason": "could not attach",
       "attachFailed": "Could not attach the file",
       "answerQuestionFirst": "Answer the question above to continue",
+      "waitingFor": "{name}'s message is being answered…",
       "placeholderAgent": "Message for “{agent}” · type “/” for commands",
       "placeholder": "Message · type “/” for commands",
       "attachmentProcessing": "· processing…",
@@ -545,13 +549,16 @@
   "sharing": {
     "dialog": {
       "title": "Share the conversation",
-      "disclosure": "People you share with see everything in this conversation, including later messages and results obtained with your permissions. They can copy it, and the copies they have made stay after you remove their access.",
+      "disclosure": "People you share with see everything in this conversation, including later messages and results obtained with your permissions. Viewers only read. Participants can also send messages; each of their messages is answered with their own access, and only what everyone here can use. They can copy it, and the copies they have made stay after you remove their access.",
       "search": "Find people and groups",
       "noMatches": "No one found",
       "add": "Share with {name}",
       "current": "Has access",
       "nobody": "Only you",
       "remove": "Remove access for {name}",
+      "role": "Role of {name}",
+      "viewer": "Viewer",
+      "participant": "Participant",
       "group": "Group",
       "close": "Close"
     },
@@ -561,6 +568,16 @@
       "by": "Shared by {name}",
       "more": "Show more"
     },
+    "participant": {
+      "message": "Message",
+      "placeholder": "Write to the conversation",
+      "send": "Send",
+      "stop": "Stop generating",
+      "busy": "Another message is being answered. Send yours when it ends.",
+      "refused": "This conversation cannot answer you now: it uses a model, agent or skill that you or another reader may not use, or your access has changed.",
+      "other": "The message was not sent. Try again.",
+      "settings": "The conversation uses the model and agent the owner chose; answers are limited to what you and everyone here can use."
+    },
     "view": {
       "loading": "Loading the conversation...",
       "by": "Shared by {name} · read only",
@@ -568,6 +585,9 @@
       "empty": "There are no messages yet.",
       "ended": "This conversation is no longer shared with you.",
       "answering": "An answer is being written...",
+      "byWriting": "Shared by {name} · you can write",
+      "answeringTo": "{name}'s message is being answered…",
+      "answeringYou": "Your message is being answered…",
       "continue": "Continue in my copy",
       "copyTitle": "{title} (copy)",
       "modelReplaced": "The copy is ready. You may not use the model {was}, so it will use {model}.",

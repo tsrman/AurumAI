@@ -51,10 +51,77 @@ describe("ShareDialog", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Share with Analysts" }));
     expect(screen.queryByRole("button", { name: "Share with Friend" })).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(api.replaceShares).toHaveBeenCalledWith("c-1", { userIds: ["u-friend"], groupIds: ["g-1"] })
+      expect(api.replaceShares).toHaveBeenCalledWith("c-1", {
+        userIds: ["u-friend"],
+        groupIds: ["g-1"],
+        participantUserIds: [],
+        participantGroupIds: [],
+      })
     );
     // The search is done with: left in place, it would read "No one found".
     await waitFor(() => expect(screen.getByRole("searchbox")).toHaveValue(""));
+  });
+
+  it("says that a participant sends messages that are answered with their own access", async () => {
+    open();
+    expect(await screen.findByText(/see everything in this conversation/i)).toHaveTextContent(/participants/i);
+    expect(screen.getByText(/see everything in this conversation/i)).toHaveTextContent(/only what everyone here can use/i);
+  });
+
+  it("shows each recipient's role and raises one to participant over the whole set", async () => {
+    vi.mocked(api.listShares).mockResolvedValue([
+      existing,
+      { id: "s-2", role: "viewer", user: null, group: analysts, createdAt: "2026-12-05T10:00:00Z" },
+    ]);
+    open();
+    const role = await screen.findByRole("combobox", { name: "Role of Friend" });
+    expect(role).toHaveValue("viewer");
+    fireEvent.change(role, { target: { value: "participant" } });
+    await waitFor(() =>
+      expect(api.replaceShares).toHaveBeenCalledWith("c-1", {
+        userIds: [],
+        groupIds: ["g-1"],
+        participantUserIds: ["u-friend"],
+        participantGroupIds: [],
+      })
+    );
+  });
+
+  it("keeps a participant a participant when someone else is added", async () => {
+    vi.mocked(api.listShares).mockResolvedValue([{ ...existing, role: "participant" }]);
+    open();
+    expect(await screen.findByRole("combobox", { name: "Role of Friend" })).toHaveValue("participant");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "an" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Share with Analysts" }));
+    await waitFor(() =>
+      expect(api.replaceShares).toHaveBeenCalledWith("c-1", {
+        userIds: [],
+        groupIds: ["g-1"],
+        participantUserIds: ["u-friend"],
+        participantGroupIds: [],
+      })
+    );
+  });
+
+  it("lets a role be lowered but not raised without the right to share", async () => {
+    allowSharing(false);
+    vi.mocked(api.listShares).mockResolvedValue([
+      { ...existing, role: "participant" },
+      { id: "s-2", role: "viewer", user: null, group: analysts, createdAt: "2026-12-05T10:00:00Z" },
+    ]);
+    open();
+    expect(await screen.findByRole("combobox", { name: "Role of Analysts" })).toBeDisabled();
+    const lowered = screen.getByRole("combobox", { name: "Role of Friend" });
+    expect(lowered).toBeEnabled();
+    fireEvent.change(lowered, { target: { value: "viewer" } });
+    await waitFor(() =>
+      expect(api.replaceShares).toHaveBeenCalledWith("c-1", {
+        userIds: ["u-friend"],
+        groupIds: ["g-1"],
+        participantUserIds: [],
+        participantGroupIds: [],
+      })
+    );
   });
 
   it("does not search for a single character", async () => {

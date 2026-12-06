@@ -145,8 +145,16 @@ class TurnQuestionState(InteractionSchema):
     version: int = Field(ge=1)
 
 
+class TurnActor(InteractionSchema):
+    id: str
+    name: str
+
+
 class TurnSnapshot(InteractionSchema):
     turn_id: UUID
+    # Who sent the turn, which everyone following it may see: the owner when it has no
+    # other sender.
+    actor: TurnActor | None = None
     status: Literal["active", "completed", "failed", "cancelled"]
     version: int = Field(ge=1)
     questions: list[TurnQuestionState]

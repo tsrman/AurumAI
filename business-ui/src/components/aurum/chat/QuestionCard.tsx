@@ -12,6 +12,10 @@ import { useErrorMessage } from "@/lib/errors";
 export interface QuestionCardProps {
   question: QuestionResponse;
   onAnswer: (answer: QuestionAnswer, idempotencyKey: string) => Promise<void>;
+  /** Whether the reader may answer; by default only where the conversation is their own. */
+  canAnswer?: boolean;
+  /** Who is asked, when that is not the reader. */
+  askedOf?: string;
 }
 
 function newIdempotencyKey(): string {
@@ -55,11 +59,12 @@ function dateTimeLabel(value: string, locale: string): string {
   }).format(parsed);
 }
 
-export function QuestionCard({ question, onAnswer }: QuestionCardProps) {
+export function QuestionCard({ question, onAnswer, canAnswer, askedOf }: QuestionCardProps) {
   const t = useTranslations("chat.question");
   const locale = useLocale();
   const errorMessage = useErrorMessage();
-  const readOnly = useIsReadOnly();
+  const viewing = useIsReadOnly();
+  const readOnly = canAnswer === undefined ? viewing : !canAnswer;
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,7 +146,9 @@ export function QuestionCard({ question, onAnswer }: QuestionCardProps) {
       {readOnly ? (
         <div className="mt-3 text-sm text-aurum-text-2">
           {hasOptions && <p>{question.options.map((option) => option.label).join(" · ")}</p>}
-          <p className="mt-1 text-aurum-text-3">{t("ownerAnswers")}</p>
+          <p className="mt-1 text-aurum-text-3">
+            {askedOf ? t("onlyAnswers", { name: askedOf }) : t("ownerAnswers")}
+          </p>
         </div>
       ) : hasOptions ? (
         <div className="mt-4 flex flex-wrap gap-2" aria-label={t("options")}>

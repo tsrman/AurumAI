@@ -7,16 +7,14 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/primitives/Button";
 import { SHARE_SEARCH_MINIMUM, useRecipientSearch, useShares } from "@/hooks/useSharing";
 import { useErrorMessage } from "@/lib/errors";
-import type { ConversationShare, Recipients } from "@/lib/sharing-api";
+import { recipientsOf, type ConversationShare, type ShareRole } from "@/lib/sharing-api";
 import { useAuth } from "@/providers/AuthProvider";
 
 const SEARCH_DELAY_MS = 300;
 
-function recipientsOf(shares: ConversationShare[]): Recipients {
-  return {
-    userIds: shares.flatMap((share) => (share.user ? [share.user.id] : [])),
-    groupIds: shares.flatMap((share) => (share.group ? [share.group.id] : [])),
-  };
+/** The whole set of shares with one recipient moved to another role. */
+function withRole(shares: ConversationShare[], shareId: string, role: ShareRole) {
+  return recipientsOf(shares.map((share) => (share.id === shareId ? { ...share, role } : share)));
 }
 
 function Person({ group, name, detail }: { group: boolean; name: string; detail?: string }) {
@@ -69,6 +67,8 @@ export function ShareDialog({ conversationId, onClose }: { conversationId: strin
 
   const current = shares.data ?? [];
   const kept = recipientsOf(current);
+  const everyone = [...kept.userIds, ...kept.participantUserIds];
+  const everyGroup = [...kept.groupIds, ...kept.participantGroupIds];
   // The whole set is sent, so nothing is changed before the current one is known.
   const busy = !shares.isSuccess || shares.isFetching || replace.isPending || remove.isPending;
   const failure = replace.error ?? remove.error ?? shares.error ?? found.error;
@@ -76,10 +76,10 @@ export function ShareDialog({ conversationId, onClose }: { conversationId: strin
   const matches = searching && found.data
     ? [
         ...found.data.users
-          .filter((user) => !kept.userIds.includes(user.id))
+          .filter((user) => !everyone.includes(user.id))
           .map((user) => ({ id: user.id, name: user.name, detail: user.email, group: false })),
         ...found.data.groups
-          .filter((group) => !kept.groupIds.includes(group.id))
+          .filter((group) => !everyGroup.includes(group.id))
           .map((group) => ({ id: group.id, name: group.name, detail: t("group"), group: true })),
       ]
     : [];
@@ -87,6 +87,7 @@ export function ShareDialog({ conversationId, onClose }: { conversationId: strin
   function add(match: { id: string; group: boolean }) {
     replace.mutate(
       {
+        ...kept,
         userIds: match.group ? kept.userIds : [...kept.userIds, match.id],
         groupIds: match.group ? [...kept.groupIds, match.id] : kept.groupIds,
       },
@@ -158,6 +159,17 @@ export function ShareDialog({ conversationId, onClose }: { conversationId: strin
                 return (
                   <li key={share.id} className="flex items-center gap-2 px-1 py-1 text-sm text-aurum-text">
                     <Person group={Boolean(share.group)} name={name} detail={share.user?.email ?? t("group")} />
+                    <select
+                      value={share.role}
+                      // Raising a role needs the right to share; lowering one does not.
+                      disabled={busy || (!maySearch && share.role === "viewer")}
+                      onChange={(e) => replace.mutate(withRole(current, share.id, e.target.value as ShareRole))}
+                      aria-label={t("role", { name })}
+                      className="rounded-input border border-aurum-border bg-aurum-bg px-2 py-1 text-xs text-aurum-text focus:outline-none focus:ring-2 focus:ring-aurum-accent/50 disabled:opacity-60"
+                    >
+                      <option value="viewer">{t("viewer")}</option>
+                      <option value="participant">{t("participant")}</option>
+                    </select>
                     <button
                       type="button"
                       disabled={busy}
