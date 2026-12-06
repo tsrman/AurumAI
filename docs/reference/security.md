@@ -30,6 +30,12 @@ operator. The deployment-specific procedures are in
   preview and grants nothing on the resources the answers were drawn from. It is resolved
   on every request, creation and revocation are audited, and an administrator can list and
   revoke shares without reading titles or content.
+- While anyone but its owner can read a conversation, an agent, skill, knowledge base or
+  workflow is usable there only if the owner and every recipient may read it, groups taken
+  as they are at that request; administrators pass for resources of their organization.
+  Models and capabilities follow the sender alone. The limit covers browser turns, runner
+  and sandbox tokens and workflow steps.
+- A runner token acts for one user. A runner is replaced when another user's turn needs it.
 
 ## Tenant isolation
 

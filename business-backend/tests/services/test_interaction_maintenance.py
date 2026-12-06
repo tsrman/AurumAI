@@ -75,6 +75,7 @@ async def test_maintenance_refreshes_each_exact_runtime_once(monkeypatch) -> Non
             org_id="org-1",
             conversation_id="conv-1",
             owner_id="user-1",
+            actor_id=None,
             status="pending",
             expires_at=now + timedelta(hours=1),
             settlement_until=now + timedelta(hours=1, minutes=5),
@@ -84,6 +85,7 @@ async def test_maintenance_refreshes_each_exact_runtime_once(monkeypatch) -> Non
             org_id="org-1",
             conversation_id="conv-1",
             owner_id="user-1",
+            actor_id=None,
             status="answered",
             expires_at=now,
             settlement_until=now + timedelta(minutes=5),
@@ -113,6 +115,7 @@ async def test_durable_guard_scopes_same_conversation_to_organization(monkeypatc
                 org_id="org-2",
                 conversation_id="conv-1",
                 owner_id="user-2",
+                actor_id=None,
             )
         ]
     )
@@ -128,8 +131,8 @@ async def test_durable_guard_scopes_same_conversation_to_organization(monkeypatc
 async def test_maintenance_continues_after_one_runtime_refresh_fails(monkeypatch) -> None:
     module = importlib.import_module("src.services.interaction_maintenance")
     waits = [
-        SimpleNamespace(org_id="org-1", conversation_id="conv-1", owner_id="user-1"),
-        SimpleNamespace(org_id="org-2", conversation_id="conv-2", owner_id="user-2"),
+        SimpleNamespace(org_id="org-1", conversation_id="conv-1", owner_id="user-1", actor_id=None),
+        SimpleNamespace(org_id="org-2", conversation_id="conv-2", owner_id="user-2", actor_id=None),
     ]
     monkeypatch.setattr(module, "load_protected_waits", AsyncMock(return_value=waits))
     refresh = AsyncMock(side_effect=[RuntimeError("runtime lookup failed"), True])
@@ -139,3 +142,15 @@ async def test_maintenance_continues_after_one_runtime_refresh_fails(monkeypatch
 
     assert maintained == 1
     assert refresh.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_maintenance_refreshes_the_runner_of_the_waiting_turns_sender(monkeypatch) -> None:
+    module = importlib.import_module("src.services.interaction_maintenance")
+    waits = [SimpleNamespace(org_id="org-1", conversation_id="conv-1", owner_id="owner", actor_id="friend")]
+    monkeypatch.setattr(module, "load_protected_waits", AsyncMock(return_value=waits))
+    runtime = SimpleNamespace(refresh_owned_waiting_runtime=AsyncMock(return_value=True))
+
+    assert await module.maintain_interaction_waits(runtime, object()) == 1
+
+    runtime.refresh_owned_waiting_runtime.assert_awaited_once_with("conv-1", "friend", "org-1")

@@ -29,6 +29,8 @@ class ProtectedWait:
     expires_at: datetime
     settlement_until: datetime
     reconciliation: bool
+    # The sender of the waiting turn, whose runner waits; None stands for the owner.
+    actor_id: UUID | None = None
 
 
 def wait_protected(
@@ -70,6 +72,7 @@ async def load_protected_waits(
                 org_id=row["org_id"],
                 conversation_id=row["conversation_id"],
                 owner_id=row["owner_id"],
+                actor_id=row["actor_id"],
                 status=row["question_status"],
                 expires_at=row["expires_at"],
                 settlement_until=row["settlement_until"],
@@ -95,14 +98,14 @@ async def maintain_interaction_waits(
     """Keep each existing exact-owned waiting runtime alive once per pass."""
     waits = await load_protected_waits(session_factory)
     unique = {
-        (str(wait.org_id), str(wait.conversation_id), str(wait.owner_id))
+        (str(wait.org_id), str(wait.conversation_id), str(wait.actor_id or wait.owner_id))
         for wait in waits
     }
     maintained = 0
-    for org_id, conversation_id, owner_id in sorted(unique):
+    for org_id, conversation_id, sender_id in sorted(unique):
         try:
             if await runtime.refresh_owned_waiting_runtime(
-                conversation_id, owner_id, org_id
+                conversation_id, sender_id, org_id
             ):
                 maintained += 1
         except Exception:

@@ -564,6 +564,7 @@ class ConversationWorkflow:
             context_used=context_used_raw,
             answer=result,
             turn_id=turn_id,
+            actor_id=message.get("actor_id"),
         )
 
         await workflow.execute_activity(
@@ -900,6 +901,7 @@ class ConversationWorkflow:
         answer: str,
         turn_id: str,
         reveal_reason: bool = True,
+        actor_id: str | None = None,
     ) -> bool:
         if not settings.evaluator_enabled:
             return False
@@ -928,6 +930,7 @@ class ConversationWorkflow:
                     agent_answer=answer,
                     model=evaluator_model,
                     reveal_reason=reveal_reason,
+                    actor_id=actor_id,
                 ),
                 id=f"{self.conversation_id}-eval-{turn_id}",
             )
@@ -1098,6 +1101,7 @@ class ConversationWorkflow:
             # context_used here is the raw node outputs — admin-only.  Keep the
             # score, drop the judge's user-visible justification.
             reveal_reason=False,
+            actor_id=message.get("actor_id"),
         )
         await workflow.execute_activity(
             publish_event,

@@ -393,6 +393,7 @@ async def test_get_or_create_stores_versioned_docker_runner_record(
         "resource_uid": "cold-c1",
         "container_id": "cold-c1",
         "conversation_id": "conv-1",
+        "user_id": "user-1",
         "ip_address": "172.20.0.5",
         "last_active": ANY,
         "token_issued_at": ANY,
@@ -625,6 +626,7 @@ async def test_kubernetes_get_or_create_creates_bound_resource_and_versioned_rec
         "resource_name": "runner-conv-k8s-create",
         "resource_uid": "uid-created-1",
         "conversation_id": "conv-k8s-create",
+        "user_id": "user-1",
         "ip_address": "10.42.0.11",
         "last_active": ANY,
         "token_issued_at": ANY,
@@ -2083,3 +2085,62 @@ async def test_two_orgs_with_the_same_conversation_id_do_not_collide(
     assert set(fake_redis._hash) == {"org-a:shared-id", "org-b:shared-id"}
     assert json.loads(fake_redis._hash["org-a:shared-id"])["container_id"] == "container-org-a"
     assert json.loads(fake_redis._hash["org-b:shared-id"])["container_id"] == "container-org-b"
+
+
+@pytest.mark.parametrize("kind", ["docker", "kubernetes"])
+@pytest.mark.asyncio
+async def test_another_sender_gets_a_runner_of_their_own(fake_redis: FakeRedis, kind: Literal["docker", "kubernetes"]) -> None:
+    runtime = FakeRunnerRuntime(kind=kind)
+    manager = SessionManager(runtime=runtime)
+
+    first = await manager.get_or_create("conv-1", "owner", "org-1", owner_id="owner")
+    again = await manager.get_or_create("conv-1", "owner", "org-1", owner_id="owner")
+    other = await manager.get_or_create("conv-1", "friend", "org-1", owner_id="owner")
+
+    assert again.container_id == first.container_id
+    assert [binding.user_id for _, _, binding in runtime.created] == ["owner", "friend"]
+    assert len(runtime.deleted) == 1
+    assert session_token_service.decode(runtime.created[-1][2].session_token)["sub"] == "friend"
+    assert other.conversation_id == "conv-1"
+    assert json.loads(fake_redis._hash["org-1:conv-1"])["user_id"] == "friend"
+
+
+@pytest.mark.parametrize(("sender", "created"), [("owner", 1), ("friend", 2)])
+@pytest.mark.asyncio
+async def test_a_runner_recorded_without_a_user_is_the_owners(fake_redis: FakeRedis, sender: str, created: int) -> None:
+    runtime = FakeRunnerRuntime()
+    manager = SessionManager(runtime=runtime)
+    await manager.get_or_create("conv-1", "owner", "org-1")
+    record = json.loads(fake_redis._hash["org-1:conv-1"])
+    del record["user_id"]
+    fake_redis._hash["org-1:conv-1"] = json.dumps(record)
+
+    await manager.get_or_create("conv-1", sender, "org-1", owner_id="owner")
+
+    assert len(runtime.created) == created
+    assert json.loads(fake_redis._hash["org-1:conv-1"])["user_id"] == sender
+
+
+@pytest.mark.asyncio
+async def test_no_second_runner_starts_while_the_previous_one_remains(fake_redis: FakeRedis) -> None:
+    runtime = FakeRunnerRuntime()
+    manager = SessionManager(runtime=runtime)
+    await manager.get_or_create("conv-1", "owner", "org-1")
+
+    async def stays(resource_id: str, uid: str | None = None) -> None:
+        return None
+
+    runtime.delete = stays  # type: ignore[method-assign]
+    with pytest.raises(RunnerRuntimeError):
+        await manager.get_or_create("conv-1", "friend", "org-1", owner_id="owner")
+
+    assert len(runtime.created) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_waiting_runner_is_refreshed_only_for_its_own_user(fake_redis: FakeRedis) -> None:
+    manager = SessionManager(runtime=FakeRunnerRuntime())
+    await manager.get_or_create("conv-1", "friend", "org-1", owner_id="owner")
+
+    assert not await manager.refresh_owned_waiting_runtime("conv-1", "owner", "org-1")
+    assert await manager.refresh_owned_waiting_runtime("conv-1", "friend", "org-1")

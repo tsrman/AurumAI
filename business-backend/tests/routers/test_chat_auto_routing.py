@@ -98,7 +98,7 @@ async def test_classifier_cancellation_refunds_only_unaccepted_calls(accepted, c
     ):
         task = asyncio.create_task(chat._maybe_classify_workflow(session, quota, user, ChatRequest(
             conversation_id=str(conv.id), model="test-model", messages=[{"role": "user", "content": "hi"}],
-        )))
+        ), chat.authorization_subject(user)))
         await asyncio.wait_for(entered.wait(), 2)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

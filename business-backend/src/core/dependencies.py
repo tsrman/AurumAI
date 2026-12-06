@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.authorization_types import AuthorizationSubject
 from src.core.auth import get_current_user, get_current_user_or_session, UserInfo
 from src.core.database import async_session
 from src.core.config import settings
@@ -43,6 +44,23 @@ async def load_session_identity(user: UserInfo, session: AsyncSession) -> None:
             detail="Invalid session identity",
         )
     user.role = current_user.role or "member"
+    # What a runner may use is limited by everyone who can read its conversation, as of now.
+    conversation = user.raw_claims.get("conversation_id")
+    if conversation is not None:
+        from src.services.authorization import authorization_service
+
+        try:
+            conversation_id = UUID(str(conversation))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session identity"
+            ) from exc
+        from src.services.conversation_access import conversation_access
+
+        own = AuthorizationSubject(user_id, org_id, user.role)
+        user.participant_in = await conversation_access.session_participation(session, own, conversation_id)
+        subject = await authorization_service.in_conversation(session, own, conversation_id)
+        user.shared_conversation = subject.shared_conversation
 
 
 async def fence_session_conversation(user: UserInfo, session: AsyncSession) -> None:

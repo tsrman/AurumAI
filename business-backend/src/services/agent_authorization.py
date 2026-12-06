@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from sqlalchemy import or_, select
@@ -148,17 +148,22 @@ class AgentAuthorizationService:
 
         if subject.is_org_admin:
             model_access = {model_id}
-            base_access = {str(item) for item in knowledge_base_ids}
-            local_skills = {
-                str(skill_id)
-                for skill_id, org_id in skill_orgs.items()
-                if org_id == subject.org_id
-            }
-            non_admin_subject = AuthorizationSubject(
-                user_id=subject.user_id,
-                org_id=subject.org_id,
-                role="member",
+            # All of them unless the conversation is shared with someone who lacks one.
+            base_access = await self._authorization.accessible_resource_ids(
+                session,
+                subject,
+                ResourceType.KNOWLEDGE_BASE,
+                AccessPermission.READ,
+                [str(item) for item in knowledge_base_ids],
             )
+            local_skills = await self._authorization.accessible_resource_ids(
+                session,
+                subject,
+                ResourceType.SKILL,
+                AccessPermission.READ,
+                [str(skill_id) for skill_id, org_id in skill_orgs.items() if org_id == subject.org_id],
+            )
+            non_admin_subject = replace(subject, role="member")
             global_skill_ids = [
                 str(skill_id)
                 for skill_id, org_id in skill_orgs.items()

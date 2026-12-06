@@ -89,6 +89,10 @@ shown, and revoking is not a way to read. **Revoke** ends that access on the nex
 copies the recipient has made are theirs and stay. Deleted conversations are not
 listed: nobody can read them.
 
+While a conversation is shared, its turns use only the agents, skills, knowledge bases and
+workflows that the owner and every recipient have access to; grant the resource to all of
+them, or to their group, to use it there.
+
 Sharing is limited to people and groups of one organization. Taking the **Share
 conversations** permission away stops new sharing but leaves existing shares: revoke them
 here. A recipient also needs **Send chat messages**.

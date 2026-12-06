@@ -6,7 +6,7 @@ from typing import Any, Protocol, cast
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.authorization_types import AuthorizationSubject
@@ -15,7 +15,7 @@ from src.core.temporal import get_temporal_client
 from src.models.agent_definition import AgentDefinition
 from src.models.conversation import Conversation
 from src.models.data_identity import ConversationIdentity
-from src.models.interaction import InteractionExecution, InteractionTurn, UserQuestion
+from src.models.interaction import InteractionExecution, InteractionTurn, UserQuestion, sent_by
 from src.models.workflow_run import WorkflowRun
 from src.repositories.interaction_repository import InteractionError, InteractionRepository
 from src.schemas.interaction import (
@@ -160,19 +160,6 @@ class TemporalExecutionVerifier:
             raise InteractionNotFound()
 
 
-def _acts_in(user_id: UUID) -> ColumnElement[bool]:
-    """The turns this person may run: those they sent. A turn that has ended without a
-    recorded sender counts as the conversation owner's; a running one is nobody's."""
-    return or_(
-        InteractionTurn.actor_id == user_id,
-        and_(
-            InteractionTurn.actor_id.is_(None),
-            InteractionTurn.owner_id == user_id,
-            InteractionTurn.status != "active",
-        ),
-    )
-
-
 class InteractionService:
     def __init__(
         self,
@@ -208,9 +195,9 @@ class InteractionService:
             InteractionTurn.conversation_id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
             InteractionTurn.id == turn_id,
             InteractionTurn.org_id == subject.org_id,
-            or_(_acts_in(subject.user_id), InteractionTurn.owner_id == subject.user_id)
+            or_(sent_by(subject.user_id), InteractionTurn.owner_id == subject.user_id)
             if or_owner
-            else _acts_in(subject.user_id),
+            else sent_by(subject.user_id),
             InteractionTurn.conversation_id == conversation_id,
         )
         if lock:
@@ -251,7 +238,7 @@ class InteractionService:
             )
             .where(
                 InteractionTurn.org_id == subject.org_id,
-                _acts_in(subject.user_id),
+                sent_by(subject.user_id),
                 InteractionTurn.conversation_id == conversation_id,
                 InteractionTurn.conversation_id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
             )
@@ -853,6 +840,23 @@ class InteractionService:
                 continue
             handle = client.get_workflow_handle(target.workflow_id, run_id=str(target.run_id))
             await handle.signal("cancel_turn", str(turn_id))
+
+    @staticmethod
+    async def may_write_turn(
+        session: AsyncSession, org_id: UUID, user_id: UUID, conversation_id: UUID, turn_id: UUID
+    ) -> bool | None:
+        """Whether this person may store what a turn produced; None when no such turn is
+        recorded, as for turns accepted before turns were."""
+        found = (
+            await session.execute(
+                select(sent_by(user_id)).where(
+                    InteractionTurn.org_id == org_id,
+                    InteractionTurn.conversation_id == conversation_id,
+                    InteractionTurn.id == turn_id,
+                )
+            )
+        ).first()
+        return None if found is None else bool(found[0])
 
     async def finish_turn(
         self,

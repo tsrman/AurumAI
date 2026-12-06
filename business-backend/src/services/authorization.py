@@ -1,7 +1,8 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -12,6 +13,7 @@ from src.core.authorization_types import (
     ResourceType,
 )
 from src.core.capability_catalog import Capability
+from src.models.conversation_share import ConversationShare
 from src.repositories.access_grant_repository import (
     AccessGrantRepository,
     access_grant_repository,
@@ -42,6 +44,24 @@ class AuthorizationService:
     ) -> None:
         self._capabilities = capabilities
         self._grants = grants
+
+    async def in_conversation(
+        self,
+        session: AsyncSession,
+        subject: AuthorizationSubject,
+        conversation_id: UUID,
+    ) -> AuthorizationSubject:
+        """The subject as it acts in this conversation: limited by the other members when
+        anyone else can read it, unchanged otherwise."""
+        shared = await session.scalar(
+            select(ConversationShare.id)
+            .where(
+                ConversationShare.org_id == subject.org_id,
+                ConversationShare.conversation_id == conversation_id,
+            )
+            .limit(1)
+        )
+        return subject if shared is None else replace(subject, shared_conversation=conversation_id)
 
     async def effective_capabilities(
         self,
@@ -80,7 +100,15 @@ class AuthorizationService:
     ) -> bool:
         if resource_org_id is not None and resource_org_id != subject.org_id:
             return False
-        if subject.is_org_admin and resource_org_id == subject.org_id:
+        administers = subject.is_org_admin and resource_org_id == subject.org_id
+        if self._grants.limited_by_members(subject, resource.resource_type, permission):
+            return bool(
+                await self._grants.permitted_ids(
+                    session, subject, resource.resource_type, permission, [resource.resource_id],
+                    allow_admin_bypass=administers,
+                )
+            )
+        if administers:
             return True
         return await self._grants.has_access(session, subject, resource, permission)
 
@@ -110,6 +138,11 @@ class AuthorizationService:
         permission: AccessPermission,
         resource_ids: Sequence[str],
     ) -> set[str]:
+        if self._grants.limited_by_members(subject, resource_type, permission):
+            return await self._grants.permitted_ids(
+                session, subject, resource_type, permission, resource_ids,
+                allow_admin_bypass=subject.is_org_admin,
+            )
         if subject.is_org_admin:
             return set(resource_ids)
         return await self._grants.accessible_resource_ids(

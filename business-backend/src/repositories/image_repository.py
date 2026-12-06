@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.conversation_image import ConversationImage
-from src.models.interaction import InteractionTurn
+from src.models.interaction import InteractionTurn, sent_by
 from src.repositories.tool_operation_leases import ToolOperationLeaseError, ToolOperationLeases
 
 # One provider call can take minutes for large edits; the lease and the
@@ -112,17 +112,17 @@ class ImageRepository(ToolOperationLeases):
         self,
         session: AsyncSession,
         conversation_id: UUID,
-        owner_id: UUID,
+        sender_id: UUID,
         turn_id: UUID,
         image_ids: tuple[str, ...],
     ) -> set[str]:
-        """Image ids from ``image_ids`` that this owner's turn produced."""
+        """Image ids from ``image_ids`` that this sender's turn produced."""
         owned_turn = await session.scalar(
             select(InteractionTurn.id).where(
                 InteractionTurn.org_id == self.org_id,
                 InteractionTurn.id == turn_id,
                 InteractionTurn.conversation_id == conversation_id,
-                InteractionTurn.owner_id == owner_id,
+                sent_by(sender_id),
             )
         )
         if owned_turn is None:
@@ -140,9 +140,9 @@ class ImageRepository(ToolOperationLeases):
         return {str(image_id) for image_id in rows}
 
     async def turn_image_ids(
-        self, session: AsyncSession, conversation_id: UUID, owner_id: UUID, turn_id: UUID
+        self, session: AsyncSession, conversation_id: UUID, sender_id: UUID, turn_id: UUID
     ) -> list[str]:
-        """Every image this owner's turn produced, oldest first: what an agent
+        """Every image this sender's turn produced, oldest first: what an agent
         whose tool results the runner never sees (Hermes) made."""
         rows = await session.scalars(
             select(ConversationImage.id)
@@ -158,7 +158,7 @@ class ImageRepository(ToolOperationLeases):
                 # The user's own uploads to the turn belong to their message.
                 ConversationImage.origin == "generated",
                 InteractionTurn.conversation_id == conversation_id,
-                InteractionTurn.owner_id == owner_id,
+                sent_by(sender_id),
             )
             .order_by(ConversationImage.created_at, ConversationImage.id)
         )

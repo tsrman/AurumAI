@@ -1,4 +1,5 @@
 from typing import Any, Optional
+from uuid import UUID
 import httpx
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -20,6 +21,11 @@ class UserInfo(BaseModel):
     org_name: Optional[str] = None
     role: str = "member"
     raw_claims: dict[str, Any] = Field(default_factory=dict, exclude=True, repr=False)
+    # Set by the server for a session token of a conversation others can read; never a claim.
+    shared_conversation: Optional[UUID] = Field(default=None, exclude=True)
+    # Set by the server for a session token acting in a conversation of someone else, in
+    # which this person takes part.
+    participant_in: Optional[UUID] = Field(default=None, exclude=True)
 
 
 async def get_current_user(

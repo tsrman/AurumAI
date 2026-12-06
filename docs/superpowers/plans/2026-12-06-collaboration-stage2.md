@@ -1,6 +1,6 @@
 # Collaboration, stage 2: shared live conversation — implementation plan
 
-Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–2
+Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–4
 are written.
 
 **Goal:** an owner lets people and groups take part in a conversation. Each turn runs as its
@@ -90,9 +90,16 @@ Each task is test-first.
 * The waiting-runner maintenance follows the actor: `protected_interaction_waits` returns
   `owner_id`, so the function is dropped and created again with its grants. (The idle start
   in `execution_closure` has no turn and stays the owner's.)
-* The session-token allowance described above, for reading the conversation, persisting
-  messages, executions and the internal turn routes. A score arrives after its turn has
-  ended: it is accepted from that turn's actor, for that turn only.
+* The session-token allowance described above. It is checked once, when a session identity
+  is admitted: a token acts in another person's conversation only while its user has a
+  participant share and the capability, and the newest turn is theirs. The newest rather
+  than the running one, because the evaluation of an answer (model call, execution record,
+  score) follows the end of its turn. The next sender's turn ends it.
+* Only the sender stores a turn's messages and score; the check comes before the write.
+* A queued judge call can reach the runner that replaced its own: it names the sender and
+  refuses to run on another user's runner, so nobody is billed for judging another's turn.
+  That turn then stays without a score.
+* The rule of task 3 reaches Hermes sandbox tokens too, which share the session admission.
 * Tests: a token of a participant without the active turn, of a viewer, and of a
   participant removed during the turn are refused.
 
@@ -115,6 +122,13 @@ Each task is test-first.
   (`restore_dependency_missing`), as it does for any missing reference: decide whether that
   stays.
 * Quota, usage and audit are recorded for the sender.
+* **Prerequisite for opening the role:** only the judge call is bound to its sender. A
+  queued activity of a cancelled or finished turn can still be retried on the runner that
+  replaced its own, and would run with the next sender's token (billed to them, checked
+  against their grants), while the turn waits behind it. Every activity of a turn that calls
+  the backend with the runner token must carry the turn's `actor_id` as `expected_user`,
+  multi-agent children included. Test: an ordinary turn's `llm_call` refuses on another
+  user's runner.
 
 ## Task 6: live updates
 
