@@ -26,6 +26,7 @@ def _subject(user: UserInfo) -> AuthorizationSubject:
             user_id=uuid.UUID(user.user_id),
             org_id=uuid.UUID(user.org_id or ""),
             role=user.role,
+            shared_conversation=user.shared_conversation,
         )
     except ValueError:
         raise HTTPException(

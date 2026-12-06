@@ -17,6 +17,7 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from src.core.config import settings
 from src.core.dependencies import get_org_db_session, get_service_db_session
 from src.core.auth import get_current_user, get_current_user_or_session, UserInfo
+from src.core.authorization_types import AuthorizationSubject
 from src.core.authorization_dependencies import authorization_subject, require_capability
 from src.core.capability_catalog import Capability
 from src.core.events import event_bus
@@ -464,6 +465,7 @@ async def _maybe_classify_workflow(
     quota: QuotaService,
     user: UserInfo,
     request: ChatRequest,
+    subject: AuthorizationSubject,
 ) -> uuid.UUID | None:
     """Auto-route a turn to a workflow the caller never explicitly picked.
 
@@ -475,7 +477,6 @@ async def _maybe_classify_workflow(
     never touched the workflow picker should never see a workflow-specific
     error surfaced from a routing attempt they didn't ask for.
     """
-    subject = authorization_subject(user)
     candidates = await workflow_definition_repository.list_accessible(
         session, subject, auto_routable_only=True
     )
@@ -638,12 +639,10 @@ async def chat_agents(
     return ApiResponse(data=agents, meta=_meta())
 
 
-async def _chat_agent(session: AsyncSession, user: UserInfo, agent_id: uuid.UUID) -> ChatAgentTurn:
+async def _chat_agent(session: AsyncSession, subject: AuthorizationSubject, agent_id: uuid.UUID) -> ChatAgentTurn:
     """The agent for this turn, or the refusal a user gets for one they may not use."""
     try:
-        return await agent_authorization_service.require_chat_agent(
-            session, authorization_subject(user), agent_id
-        )
+        return await agent_authorization_service.require_chat_agent(session, subject, agent_id)
     except AgentDefinitionNotFound:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found") from None
     except AgentDependencyAccessDenied:
@@ -760,11 +759,15 @@ async def chat_stream(
     workflow_run: WorkflowRun | None = None
 
     conv = await _get_owned_conversation(session, conversation_id, user, write=True)
+    # Read now: a rollback below expires the row.
+    conversation_owner = str(conv.user_id)
+    # What this turn may use: limited by everyone who can read the conversation.
+    subject = await authorization_service.in_conversation(session, authorization_subject(user), conv.id)
     upload_ids = user_message.image_ids
     turn_model = request.model
     chat_agent: ChatAgentTurn | None = None
     if request.agent_definition_id is not None:
-        chat_agent = await _chat_agent(session, user, request.agent_definition_id)
+        chat_agent = await _chat_agent(session, subject, request.agent_definition_id)
         turn_model = chat_agent.model_id
     # An administrator's Hermes agent runs the Hermes turn, on top of its own instructions.
     hermes = request.agent == "hermes" or (chat_agent is not None and chat_agent.kind == "hermes")
@@ -809,7 +812,7 @@ async def chat_stream(
     effective_workflow_id = request.workflow_id
     auto_routed = False
     if effective_workflow_id is None and not hermes and chat_agent is None:
-        effective_workflow_id = await _maybe_classify_workflow(session, quota, user, request)
+        effective_workflow_id = await _maybe_classify_workflow(session, quota, user, request, subject)
         auto_routed = effective_workflow_id is not None
 
     if effective_workflow_id is not None:
@@ -841,7 +844,7 @@ async def chat_stream(
                 message.extra = {"image_ids": claimed}
             workflow_run = await workflow_run_service.create_authorized_run(
                 session,
-                authorization_subject(user),
+                subject,
                 effective_workflow_id,
                 _parse_conversation_id(conversation_id),
                 turn_id,
@@ -994,7 +997,13 @@ async def chat_stream(
     signal_operation.workflow_id = f"conversation-{conversation_id}"
     await session.commit()
     try:
-        await session_manager.get_or_create(conversation_id, user.user_id, user.org_id, generation=signal_operation.generation)
+        await session_manager.get_or_create(
+            conversation_id,
+            user.user_id,
+            user.org_id,
+            generation=signal_operation.generation,
+            owner_id=conversation_owner,
+        )
     except RunnerRuntimeError as exc:
         if workflow_run is not None:
             await _mark_workflow_runner_unavailable(session, workflow_run)
@@ -1035,6 +1044,8 @@ async def chat_stream(
             "role": "user",
             "content": _with_files_note(user_message.content, claimed_files),
             "turn_id": str(turn_id),
+            # An evaluation of the answer runs only on a runner working for the same person.
+            "actor_id": user.user_id,
             # Hermes reaches web, images and questions through its own bridge.
             # Hermes asks through its clarify tool, as the turn's questions.
             "user_questions_enabled": settings.USER_QUESTIONS_ENABLED and (chat_agent is None or chat_agent.ask_user_enabled),
@@ -1154,6 +1165,35 @@ async def _answer_media(
     return extra
 
 
+async def _conversation_of_runner(session: AsyncSession, conversation_id: str, user: UserInfo) -> "Conversation":
+    """The conversation a session token may write to: its user's own, or the one they take
+    part in."""
+    conv = await conversation_repository.get(session, conversation_id)
+    if conv is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if str(conv.org_id) != user.org_id or (
+        str(conv.user_id) != user.user_id and user.participant_in != conv.id
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    return conv
+
+
+async def _require_turn_of(
+    session: AsyncSession, user: UserInfo, conv: "Conversation", turn_id: uuid.UUID | str
+) -> None:
+    """Only the sender of a turn stores what it produced. The owner may also write for a
+    turn that was never recorded."""
+    try:
+        turn = uuid.UUID(str(turn_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found") from exc
+    allowed = await interaction_service.may_write_turn(
+        session, conv.org_id, uuid.UUID(user.user_id), conv.id, turn
+    )
+    if allowed is False or (allowed is None and str(conv.user_id) != user.user_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+
 @router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
 async def persist_conversation_message(
     conversation_id: str,
@@ -1186,11 +1226,7 @@ async def persist_conversation_message(
             detail="Session is not bound to this conversation",
         )
 
-    conv = await conversation_repository.get(session, conversation_id)
-    if conv is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-    if str(conv.user_id) != user.user_id or str(conv.org_id) != user.org_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    conv = await _conversation_of_runner(session, conversation_id, user)
     if conv.status == "deleted":
         # The conversation was deleted while a turn was in flight — a 4xx
         # here is caught cleanly by persist_assistant_message's own
@@ -1198,6 +1234,9 @@ async def persist_conversation_message(
         # workflows/activities.py, via raise_non_retryable_on_4xx) rather
         # than retried forever.
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="Conversation was deleted")
+
+    # Before anything is stored: finishing the turn below would refuse only afterwards.
+    await _require_turn_of(session, user, conv, data.turn_id)
 
     clean_tool_results = dict(data.tool_results or {})
     raw_source_claims = clean_tool_results.pop("__web_sources__", None)
@@ -1318,11 +1357,8 @@ async def update_message_score(
             detail="Only runner session tokens can record evaluation scores",
         )
 
-    conv = await conversation_repository.get(session, conversation_id)
-    if conv is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
-    if str(conv.user_id) != user.user_id or str(conv.org_id) != user.org_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+    conv = await _conversation_of_runner(session, conversation_id, user)
+    await _require_turn_of(session, user, conv, turn_id)
 
     message = await message_repository.update_score_by_turn(
         session,

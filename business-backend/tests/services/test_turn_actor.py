@@ -162,3 +162,19 @@ async def test_a_finished_turn_without_a_sender_counts_as_the_owners(shared_turn
         await service.finish_turn(world.db, world.org, world.participant.user_id, *finish, status="completed")
     with pytest.raises(InteractionConflict):
         await service.finish_turn(world.db, world.org, world.owner.user_id, *finish, status="failed")
+
+
+async def test_a_waiting_turn_names_the_sender_whose_runner_waits(shared_turn) -> None:  # noqa: ANN001
+    world = shared_turn
+    service, *_ = _service()
+    execution = await _register(world, service, world.participant)
+    await _ask(world, service, execution.id, world.participant)
+
+    row = (
+        await world.db.execute(
+            text("SELECT owner_id, actor_id FROM public.protected_interaction_waits(:conv, 300)"),
+            {"conv": world.conversation.id},
+        )
+    ).one()
+
+    assert (row.owner_id, row.actor_id) == (world.owner.user_id, world.participant.user_id)

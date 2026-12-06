@@ -11,6 +11,13 @@ from src.repositories.image_repository import ImageRepositoryError
 from src.routers import chat
 
 
+@pytest.fixture(autouse=True)
+def _no_recorded_turn():  # noqa: ANN202
+    """These tests replace the database; the sender check has its own tests."""
+    with patch.object(chat.interaction_service, "may_write_turn", AsyncMock(return_value=None)):
+        yield
+
+
 def _fixture():  # noqa: ANN202
     org_id, user_id, conversation_id, turn_id = uuid4(), uuid4(), uuid4(), uuid4()
     conv = SimpleNamespace(

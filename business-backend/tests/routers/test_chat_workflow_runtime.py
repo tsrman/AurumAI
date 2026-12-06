@@ -177,6 +177,7 @@ async def test_workflow_chat_ignores_composer_model_and_signals_exact_run_payloa
     )
     payload = signal_workflow.call_args.args[2]
     assert payload == {
+        "actor_id": user.user_id,
         "role": "user",
         "lifecycle_operation_id": ANY,
         "lifecycle_generation": 1,
@@ -492,6 +493,7 @@ async def test_assistant_persistence_finishes_exact_interaction_turn_before_comm
             chat.message_repository, "upsert_assistant_by_turn", AsyncMock(return_value=message)
         ),
         patch.object(chat.interaction_service, "finish_turn", side_effect=finish) as finish_turn,
+        patch.object(chat.interaction_service, "may_write_turn", AsyncMock(return_value=True)),
         patch.object(chat, "_answer_media", AsyncMock(side_effect=lambda *args: args[-1])),
     ):
         response = await chat.persist_conversation_message(

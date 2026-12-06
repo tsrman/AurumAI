@@ -53,9 +53,17 @@ class SkillRepository(BaseRepository[Skill]):
             cast(Skill.id, String),
             allow_admin_bypass=False,
         )
+        # An administrator needs no grant for the organization's own skills; the other
+        # members of a shared conversation may still withhold one.
+        local = authorization_service.accessible_resource_predicate(
+            subject,
+            ResourceType.SKILL,
+            AccessPermission.READ,
+            cast(Skill.id, String),
+        )
         scope = (
             or_(
-                Skill.org_id == subject.org_id,
+                and_(Skill.org_id == subject.org_id, local),
                 and_(Skill.org_id.is_(None), access),
             )
             if subject.is_org_admin

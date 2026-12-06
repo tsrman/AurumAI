@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, FetchedValue, ForeignKeyConstraint, Index, Integer
+from sqlalchemy import CheckConstraint, ColumnElement, DateTime, FetchedValue, ForeignKeyConstraint, Index, Integer, and_, or_
 from sqlalchemy import String, Text, UniqueConstraint, text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -84,6 +84,20 @@ class InteractionTurn(OrgScopedLeadingIndexModel):
     read_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
     image_count: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
     terminal_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+
+def sent_by(user_id: uuid.UUID) -> ColumnElement[bool]:
+    """The turns this person may run: those they sent. A turn that has ended without a
+    recorded sender counts as the conversation owner's; a running one is nobody's."""
+    return or_(
+        InteractionTurn.actor_id == user_id,
+        and_(
+            InteractionTurn.actor_id.is_(None),
+            InteractionTurn.owner_id == user_id,
+            InteractionTurn.status != "active",
+        ),
+    )
 
 
 class InteractionExecution(OrgScopedModel):

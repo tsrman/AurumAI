@@ -39,6 +39,9 @@ class AuthorizationSubject:
     user_id: UUID
     org_id: UUID
     role: str = "member"
+    # Set while acting in a conversation others can read: a resource then needs the read
+    # access of every one of its members (see AccessGrantRepository).
+    shared_conversation: UUID | None = None
 
     @property
     def is_org_admin(self) -> bool:

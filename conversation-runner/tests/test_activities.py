@@ -5,6 +5,7 @@ import httpx
 import pytest
 from temporalio.exceptions import ApplicationError
 
+from src.config import settings
 from src.workflows.activities import (
     _LLMGatewayError,
     _raise_workflow_api_error,
@@ -660,3 +661,16 @@ async def test_record_langfuse_score_swallows_langfuse_failure():
         await record_langfuse_score("conv-1", "faithfulness", 0.0, "bad")  # must not raise
 
     mock_lf.flush.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_llm_call_refuses_to_run_for_another_user(monkeypatch):
+    monkeypatch.setattr(settings, "user_id", "next-sender")
+    stream = MagicMock()
+
+    with patch("src.workflows.activities.llm_client", stream):
+        with pytest.raises(ApplicationError) as refused:
+            await llm_call({"model": "m", "messages": []}, None, False, False, "previous-sender")
+
+    assert refused.value.non_retryable
+    stream.stream_chat.assert_not_called()

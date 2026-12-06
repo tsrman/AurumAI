@@ -21,6 +21,7 @@ class _FakeUser:
     user_id = USER_ID
     org_id = ORG_ID
     role = "member"
+    shared_conversation = None
 
 
 class _AllowQuota:

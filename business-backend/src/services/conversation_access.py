@@ -10,6 +10,7 @@ from enum import StrEnum
 from typing import TypeVar
 from uuid import UUID
 
+from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +21,7 @@ from src.core.capability_catalog import Capability
 from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
 from src.models.data_identity import ConversationIdentity
+from src.models.interaction import InteractionTurn
 from src.models.user_group import UserGroup
 from src.services.authorization import authorization_service
 
@@ -47,6 +49,47 @@ def shared_with(subject: AuthorizationSubject) -> ColumnElement[bool]:
 
 
 class ConversationAccessService:
+    async def session_participation(
+        self, session: AsyncSession, subject: AuthorizationSubject, conversation_id: UUID
+    ) -> UUID | None:
+        """For a session token: None in the person's own conversation, the conversation's id
+        where they take part in another's, and a refusal otherwise. Taking part lasts while
+        the share and the capability do and the newest turn is theirs: the running one, or
+        the one that just ended and may still be evaluated."""
+        owner = await session.scalar(
+            select(ConversationIdentity.user_id).where(
+                ConversationIdentity.org_id == subject.org_id, ConversationIdentity.id == conversation_id
+            )
+        )
+        # A conversation that does not exist is the fence's to refuse.
+        if owner is None or owner == subject.user_id:
+            return None
+        share = await session.scalar(
+            select(ConversationShare.id)
+            .where(
+                shared_with(subject),
+                ConversationShare.conversation_id == conversation_id,
+                ConversationShare.role == "participant",
+            )
+            .limit(1)
+        )
+        newest_sender = await session.scalar(
+            select(InteractionTurn.actor_id)
+            .where(
+                InteractionTurn.org_id == subject.org_id,
+                InteractionTurn.conversation_id == conversation_id,
+            )
+            .order_by((InteractionTurn.status == "active").desc(), InteractionTurn.created_at.desc())
+            .limit(1)
+        )
+        if (
+            share is None
+            or newest_sender != subject.user_id
+            or not await authorization_service.has_capability(session, subject, Capability.CHAT_SEND)
+        ):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+        return conversation_id
+
     async def resolve(
         self, session: AsyncSession, user: UserInfo, conversation_id: UUID
     ) -> ConversationAccess | None:
@@ -96,7 +139,8 @@ class ConversationAccessService:
         # A runner's or sandbox's token carries a person's identity. Following their shares
         # with it would let a tool read everything ever shared with them.
         if user.raw_claims.get("type") == "session":
-            return False
+            # Except the one conversation its runner takes part in (see session_participation).
+            return user.participant_in == conversation.id
         subject = authorization_subject(user)
         if conversation.org_id != subject.org_id or conversation.status == "deleted":
             return False

@@ -173,9 +173,15 @@ class SessionManager:
         user_id: str,
         org_id: str | None,
         generation: int = 1,
+        *,
+        owner_id: str | None = None,
     ) -> ContainerRef:
-        """Return a running container for the conversation, creating one if
-        needed — serialized per conversation_id. Without this, two
+        """Return a running container for the conversation working for this user,
+        creating one if needed. A runner of another user is replaced: its token acts
+        for that user alone. `owner_id` says whose a runner recorded without a user
+        is; without it, such a runner counts as the caller's.
+
+        Creation is — serialized per conversation_id. Without this, two
         concurrent first messages both pass the "no existing container"
         check: the cold-start path's second `create` hits a Docker 409 on
         the shared fixed name (after the first message was already saved to
@@ -209,12 +215,12 @@ class SessionManager:
         async with lock:
             if operation_timeout is None:
                 return await self._get_or_create_locked(
-                    conversation_id, user_id, org_id, generation
+                    conversation_id, user_id, org_id, generation, owner_id
                 )
             try:
                 async with asyncio.timeout(operation_timeout):
                     return await self._get_or_create_locked(
-                        conversation_id, user_id, org_id, generation
+                        conversation_id, user_id, org_id, generation, owner_id
                     )
             except TimeoutError:
                 raise RunnerRuntimeError(
@@ -227,6 +233,7 @@ class SessionManager:
         user_id: str,
         org_id: str | None,
         generation: int = 1,
+        owner_id: str | None = None,
     ) -> ContainerRef:
         field = session_field(org_id, conversation_id)
         existing = await _redis(redis_client.client.hget("session_containers", field))
@@ -239,8 +246,13 @@ class SessionManager:
                 and self._record_matches_runtime(data)
             ):
                 resource = await self.runtime.get(self._resource_id(data))
-                reused = await self._refresh_owned_record(
-                    field, data, resource, conversation_id, user_id, org_id, generation
+                same_user = str(data.get("user_id") or owner_id or user_id) == user_id
+                reused = (
+                    await self._refresh_owned_record(
+                        field, data, resource, conversation_id, user_id, org_id, generation
+                    )
+                    if same_user
+                    else None
                 )
                 if reused is not None:
                     return reused
@@ -251,6 +263,7 @@ class SessionManager:
                         self.runtime.kind == "kubernetes"
                         and resource.state == "running"
                         and data.get("generation", 1) == generation
+                        and same_user
                     )
                 ):
                     # Found but not running (exited/dead/created) — the
@@ -261,6 +274,10 @@ class SessionManager:
                     await self.runtime.delete(
                         resource.resource_id, self._record_uid(data)
                     )
+                    # Both would poll the conversation's queue, and the next sender's
+                    # turn must not run with this one's token.
+                    if not same_user and await self.runtime.get(self._resource_id(data)) is not None:
+                        raise RunnerRuntimeError("the previous sender's runner is still present")
 
             await _redis(redis_client.client.hdel("session_containers", field))
 
@@ -282,7 +299,7 @@ class SessionManager:
             "session_containers",
             session_field(org_id, conversation_id),
             self._encode_record(
-                self._record(resource, conversation_id, token_issued_at, generation)
+                self._record(resource, conversation_id, token_issued_at, user_id, generation)
             ),
         ))
         return ContainerRef(resource.resource_id, conversation_id, resource.ip_address)
@@ -309,6 +326,7 @@ class SessionManager:
             return None
 
         refreshed_at = time.time()
+        data["user_id"] = user_id
         data["last_active"] = refreshed_at
         token_age = refreshed_at - float(
             cast(float | int | str, data.get("token_issued_at", 0))
@@ -369,6 +387,7 @@ class SessionManager:
             if (
                 data is None
                 or data.get("conversation_id") != conversation_id
+                or data.get("user_id") not in (None, user_id)
                 or not self._record_matches_runtime(data)
             ):
                 return False
@@ -429,7 +448,12 @@ class SessionManager:
         )
 
     def _record(
-        self, resource: RunnerResource, conversation_id: str, token_issued_at: float, generation: int = 1
+        self,
+        resource: RunnerResource,
+        conversation_id: str,
+        token_issued_at: float,
+        user_id: str,
+        generation: int = 1,
     ) -> dict[str, object]:
         record: dict[str, object] = {
             "version": 2,
@@ -439,6 +463,7 @@ class SessionManager:
             "resource_name": resource.name,
             "resource_uid": resource.uid,
             "conversation_id": conversation_id,
+            "user_id": user_id,
             "ip_address": resource.ip_address,
             "last_active": time.time(),
             "token_issued_at": token_issued_at,
@@ -527,7 +552,7 @@ class SessionManager:
         await _redis(redis_client.client.hset(
             "session_containers",
             session_field(org_id, conversation_id),
-            self._encode_record(self._record(resource, conversation_id, token_issued_at, generation)),
+            self._encode_record(self._record(resource, conversation_id, token_issued_at, user_id, generation)),
         ))
         logger.info(
             "Claimed pool runner %s (renamed to %s) for new conversation %s",

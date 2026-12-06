@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models.interaction import InteractionTurn, ToolOperation
+from src.models.interaction import InteractionTurn, ToolOperation, sent_by
 from src.models.web_source import WebSource
 from src.repositories.tool_operation_leases import (
     MAX_PLATFORM_ATTEMPTS,
@@ -268,7 +268,7 @@ class WebSourceRepository(ToolOperationLeases):
         self,
         session: AsyncSession,
         conversation_id: UUID,
-        owner_id: UUID,
+        sender_id: UUID,
         turn_id: UUID,
         source_ids: tuple[str, ...],
     ) -> set[str]:
@@ -277,7 +277,7 @@ class WebSourceRepository(ToolOperationLeases):
                 InteractionTurn.org_id == self.org_id,
                 InteractionTurn.id == turn_id,
                 InteractionTurn.conversation_id == conversation_id,
-                InteractionTurn.owner_id == owner_id,
+                sent_by(sender_id),
             )
         )
         if owned_turn is None:

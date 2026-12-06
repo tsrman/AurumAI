@@ -77,6 +77,13 @@ async def test_owner_source_route_returns_server_provenance(monkeypatch) -> None
     assert "content" not in source
 
 
+@pytest.fixture(autouse=True)
+def _no_recorded_turn():  # noqa: ANN202
+    """These tests replace the database; the sender check has its own tests."""
+    with patch.object(chat.interaction_service, "may_write_turn", AsyncMock(return_value=None)):
+        yield
+
+
 async def test_runner_citations_are_rechecked_for_exact_turn_before_persistence() -> None:
     org_id = uuid4()
     user_id = uuid4()

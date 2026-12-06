@@ -11,7 +11,7 @@ Chosen by the product owner on 2026-12-05:
 |---|---|
 | What is collaboration | Viewing another user's conversation, continuing it in a private copy, a shared live conversation, team spaces |
 | Recipients | Users and groups of the same organization. No organization-wide switch, no public or cross-organization links |
-| What a recipient sees | Everything in the conversation, including output produced with the owner's permissions. No access to the underlying knowledge base, skill or model |
+| What a recipient sees | Everything in the conversation, including output produced with the owner's permissions before it was shared. No access to the underlying knowledge base, skill or model. Since stage 2, turns made while it is shared use only what every reader can read |
 | Snapshot or live | Live: later messages are visible too |
 | Whose permissions and quota run a turn in a shared conversation | The sender's |
 | Hermes Agent conversations | View (and copy) only; writing stays with the owner |

@@ -277,9 +277,15 @@ permission; ask your administrator if you do not see **Share**.
 
 - Choose **Share** in the conversation's menu and find people or groups of your
   organization by name or e-mail. A conversation can be shared with up to 50 of them.
-- They see **everything in the conversation**: later messages too, and results obtained
-  with your permissions, such as answers drawn from a knowledge base they cannot open.
-  Sharing gives them no access to that knowledge base, your skills or your models.
+- They see **everything in the conversation**: later messages too, and what was obtained
+  with your permissions before you shared it, such as answers drawn from a knowledge base
+  they cannot open. Sharing gives them no access to that knowledge base, your skills or
+  your models.
+- While a conversation is shared, new turns in it use only the agents, skills, knowledge
+  bases and workflows that **everyone who can read it** can use too, you included. An agent
+  that relies on something a reader cannot open is refused: ask your administrator to grant
+  it, or stop sharing, or continue in a conversation of your own. Files attached to the
+  conversation and your choice of model are not affected.
 - They can read and copy, not write, answer questions or open an app preview. Your system
   prompt, token counts, costs and folders are not shown to them.
 - A shared conversation is marked in your lists. To end access, open **Share** again and
