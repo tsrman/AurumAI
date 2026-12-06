@@ -16,8 +16,9 @@ with its sender's own access.
   Hermes Agent stay the owner's. Everyone who has the conversation open sees whose message
   is being answered and follows it live (the owner's chat checks a shared conversation for
   new turns every five seconds); a message sent while another is being answered, or one the
-  conversation cannot answer, is refused with the reason. The turn snapshot gains `actor`,
-  and the administrators' list of shared conversations a role column.
+  conversation cannot answer, is refused with the reason. A turn whose participant has lost
+  access cannot store its answer, so the next message closes it. The turn snapshot gains
+  `actor`, and the administrators' list of shared conversations a role column.
 
 ### Changed
 
