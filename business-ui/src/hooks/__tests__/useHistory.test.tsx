@@ -68,10 +68,7 @@ function createConversationResponse(
     status: "active",
     lastMessageAt: date,
     createdAt: date,
-    messageCount: 1,
-    tokenCount: 10,
-    costUsd: 0.001,
-  };
+    messageCount: 1 };
 }
 
 describe("useHistory", () => {

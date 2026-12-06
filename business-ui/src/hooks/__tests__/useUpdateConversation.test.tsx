@@ -27,8 +27,6 @@ describe("useUpdateConversation", () => {
       lastMessageAt: "2026-07-07T10:00:00Z",
       createdAt: "2026-07-07T09:00:00Z",
       messageCount: 5,
-      tokenCount: 100,
-      costUsd: 0.01,
     });
 
     const { result } = renderHook(() => useUpdateConversation(), { wrapper });
@@ -48,8 +46,6 @@ describe("useUpdateConversation", () => {
       lastMessageAt: "2026-07-07T10:00:00Z",
       createdAt: "2026-07-07T09:00:00Z",
       messageCount: 5,
-      tokenCount: 100,
-      costUsd: 0.01,
     });
 
     const { result } = renderHook(() => useUpdateConversation(), { wrapper });

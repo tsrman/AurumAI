@@ -29,8 +29,6 @@ describe("chat-api", () => {
             lastMessageAt: null,
             createdAt: "2026-06-19T10:00:00Z",
             messageCount: 0,
-            tokenCount: 0,
-            costUsd: 0,
           },
           meta: { requestId: "r1", timestamp: "2026-06-19T10:00:00Z" },
         }),
@@ -58,8 +56,6 @@ describe("chat-api", () => {
             lastMessageAt: "2026-06-19T10:05:00Z",
             createdAt: "2026-06-19T10:00:00Z",
             messageCount: 1,
-            tokenCount: 10,
-            costUsd: 0,
             messages: {
               data: [
                 {
@@ -101,7 +97,7 @@ describe("chat-api", () => {
       return new Response(JSON.stringify({ data: {
         id: "conv-1", title: "Long", model: "test", temperature: 0.7, status: "active",
         createdAt: "2026-01-01T00:00:00Z", lastMessageAt: null,
-        messageCount: 52, tokenCount: 0, costUsd: 0,
+        messageCount: 52,
         messages: { data: cursor ? all.slice(50) : all.slice(0, 50),
           pagination: { hasMore: !cursor, cursor: cursor ? null : "msg-49" } },
       }}), { status: 200, headers: { "Content-Type": "application/json" } });

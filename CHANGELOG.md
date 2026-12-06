@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Removed
+
+- `tokenCount` and `costUsd` are gone from conversation responses of the API: nothing recorded
+  them, so they were always zero (#276). Per-message `tokensIn`, `tokensOut` and `costUsd`
+  are unchanged.
+
 ### Fixed
 
 - The chat and settings pages no longer ask for the available agents before sign-in is ready,

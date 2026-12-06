@@ -44,8 +44,6 @@ class ConversationResponse(BaseModel):
     lastMessageAt: Optional[str]
     createdAt: str
     messageCount: int = 0
-    tokenCount: int = 0
-    costUsd: float = 0.0
     # Always the resolved value (conversation override, else organization
     # default, else the platform default) — never null, so the runner and UI
     # never need to know about the cascade.
