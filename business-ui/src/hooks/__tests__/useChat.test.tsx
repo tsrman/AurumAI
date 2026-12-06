@@ -145,7 +145,7 @@ describe("useChat cache invalidation", () => {
     const { rerender } = renderHook(() => useChat(), { wrapper: createWrapper(queryClient) });
     await waitFor(() => expect(conversations).toHaveLength(1));
     const persisted = { id: "final", role: "assistant", content: "Recovered final", model: "test",
-      tokensIn: 0, tokensOut: 0, costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null,
+      toolCalls: null, toolResults: null,
       createdAt: "2026-09-08T00:00:00Z", turnId: "resumed", sourceIds: ["source-1"], unsupportedSourceIds: [] };
     vi.mocked(chatApi.getConversation).mockResolvedValue({ conversation, messages: [persisted] });
     const source = { kind: "web" as const, index: 1, sourceId: "source-1", url: "https://example.org/page",
@@ -312,10 +312,6 @@ describe("useChat cache invalidation", () => {
       role: "assistant",
       content: "Verified answer",
       model: "gpt-4o-mini",
-      tokensIn: 1,
-      tokensOut: 1,
-      costUsd: 0,
-      latencyMs: null,
       toolCalls: null,
       toolResults: null,
       createdAt: new Date().toISOString(),
@@ -403,10 +399,6 @@ describe("useChat cache invalidation", () => {
       role: "assistant",
       content: "Old answer",
       model: "gpt-4o-mini",
-      tokensIn: 1,
-      tokensOut: 1,
-      costUsd: 0,
-      latencyMs: null,
       toolCalls: null,
       toolResults: null,
       createdAt: new Date().toISOString(),
@@ -647,10 +639,6 @@ describe("useChat history-reload effect", () => {
       role: "assistant",
       content: "Verified answer",
       model: "gpt-4o-mini",
-      tokensIn: 1,
-      tokensOut: 1,
-      costUsd: 0,
-      latencyMs: null,
       toolCalls: null,
       toolResults: null,
       createdAt: new Date().toISOString(),
@@ -766,11 +754,11 @@ describe("useChat workflow turns", () => {
     resumedTurn.active = true;
     rerender();
     const persisted = [
-      { id: "persisted-user", role: "user", content: "Build report", model: "gpt-4o-mini", tokensIn: 0,
-        tokensOut: 0, costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null,
+      { id: "persisted-user", role: "user", content: "Build report", model: "gpt-4o-mini",
+        toolCalls: null, toolResults: null,
         createdAt: "2026-10-11T00:00:01Z", turnId: "turn-1", sourceIds: [], unsupportedSourceIds: [] },
-      { id: "persisted-final", role: "assistant", content: "Report ready", model: "gpt-4o-mini", tokensIn: 0,
-        tokensOut: 0, costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null,
+      { id: "persisted-final", role: "assistant", content: "Report ready", model: "gpt-4o-mini",
+        toolCalls: null, toolResults: null,
         createdAt: "2026-10-11T00:00:02Z", turnId: "turn-1", sourceIds: [], unsupportedSourceIds: [] },
     ];
     vi.mocked(chatApi.getConversation).mockResolvedValue({ conversation, messages: persisted });

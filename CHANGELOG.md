@@ -4,9 +4,9 @@
 
 ### Removed
 
-- `tokenCount` and `costUsd` are gone from conversation responses of the API: nothing recorded
-  them, so they were always zero (#276). Per-message `tokensIn`, `tokensOut` and `costUsd`
-  are unchanged.
+- `tokenCount` and `costUsd` are gone from conversation responses of the API, and `tokensIn`,
+  `tokensOut`, `costUsd` and `latencyMs` from their messages: nothing recorded them, so they
+  were always zero or empty (#276, #285).
 
 ### Fixed
 

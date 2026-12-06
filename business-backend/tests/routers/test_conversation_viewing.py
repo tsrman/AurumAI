@@ -127,8 +127,7 @@ async def test_a_viewer_reads_the_conversation_with_authors_and_without_the_owne
     messages = got["messages"]["data"]
     assert [m["content"] for m in messages] == ["What does clause 4 say?", "Clause 4 limits liability."]
     assert [m["author"] for m in messages] == [{"id": team.owner.id, "name": "Owner"}, None]
-    assert {(m["tokensIn"], m["tokensOut"], m["costUsd"]) for m in messages} == {(0, 0, 0.0)}
-    assert {m["tokensIn"] for m in own["messages"]["data"]} == {100}
+    assert all(not {"tokensIn", "tokensOut", "costUsd"} & m.keys() for m in [*messages, *own["messages"]["data"]])
     assert "systemPrompt" not in json.dumps(got)
 
 

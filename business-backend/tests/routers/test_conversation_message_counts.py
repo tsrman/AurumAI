@@ -102,3 +102,21 @@ async def test_no_conversation_response_claims_totals_nobody_records(talked) -> 
 
     for row in (*listed, read, *shared):
         assert not {"tokenCount", "costUsd"} & row.keys()
+
+
+async def test_no_message_response_claims_usage_nobody_records(talked) -> None:  # noqa: ANN001
+    team, ids = talked
+    conv = ids["Long"]
+    assert (await share(team.owner, conv, users=[team.friend.id])).status_code == 200
+
+    own = (await team.owner.http.get(f"/v1/conversations/{conv}")).json()["data"]
+    viewed = (await team.friend.http.get(f"/v1/conversations/{conv}")).json()["data"]
+    copied = await team.friend.http.post(f"/v1/conversations/{conv}/copy")
+    assert copied.status_code == 201, copied.text
+    copy = (await team.friend.http.get(f"/v1/conversations/{copied.json()['data']['id']}")).json()["data"]
+
+    for data in (own, viewed, copy):
+        messages = data["messages"]["data"]
+        assert messages
+        for message in messages:
+            assert not {"tokensIn", "tokensOut", "costUsd", "latencyMs"} & message.keys()

@@ -928,8 +928,8 @@ test("hydrating a conversation keeps the images attached to user messages", asyn
     conversation,
     messages: [
       {
-        id: "m-user", role: "user", content: "", model: null, tokensIn: 0, tokensOut: 0,
-        costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null,
+        id: "m-user", role: "user", content: "", model: null,
+        toolCalls: null, toolResults: null,
         createdAt: "2026-06-19T10:00:00Z", imageIds: [imageId, "not-an-id"],
       },
     ],
@@ -995,12 +995,12 @@ test("a failed turn's reason comes back from the history, marked failed", async 
     conversation,
     messages: [
       {
-        id: "m-user", role: "user", content: "plan a trip", model: null, tokensIn: 0, tokensOut: 0,
-        costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null, createdAt: "2026-06-19T10:00:00Z",
+        id: "m-user", role: "user", content: "plan a trip", model: null,
+        toolCalls: null, toolResults: null, createdAt: "2026-06-19T10:00:00Z",
       },
       {
         id: "m-reason", role: "assistant", content: "Could not get a model response. Reason: x", model: null,
-        tokensIn: 0, tokensOut: 0, costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null,
+        toolCalls: null, toolResults: null,
         createdAt: "2026-06-19T10:00:01Z", failed: true,
       },
     ],
@@ -1039,12 +1039,12 @@ test("trying a failed turn again in a Hermes conversation asks Hermes again", as
     conversation,
     messages: [
       {
-        id: "m-user", role: "user", content: "plan a trip", model: null, tokensIn: 0, tokensOut: 0,
-        costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null, createdAt: "2026-06-19T10:00:00Z",
+        id: "m-user", role: "user", content: "plan a trip", model: null,
+        toolCalls: null, toolResults: null, createdAt: "2026-06-19T10:00:00Z",
       },
       {
         id: "m-reason", role: "assistant", content: "Could not get a model response.", model: null,
-        tokensIn: 0, tokensOut: 0, costUsd: 0, latencyMs: null, toolCalls: null, toolResults: null,
+        toolCalls: null, toolResults: null,
         createdAt: "2026-06-19T10:00:01Z", failed: true,
       },
     ],
