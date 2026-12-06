@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer
+from sqlalchemy import CheckConstraint, DateTime, FetchedValue, ForeignKeyConstraint, Index, Integer
 from sqlalchemy import String, Text, UniqueConstraint, text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -23,6 +23,7 @@ class InteractionTurn(OrgScopedLeadingIndexModel):
     __tablename__ = "interaction_turns"
     __table_args__ = (
         Index("ix_interaction_turns_conversation", "org_id", "conversation_id"),
+        Index("ix_interaction_turns_actor", "org_id", "actor_id", postgresql_where=sql_text("actor_id IS NOT NULL")),
         UniqueConstraint("org_id", "id", name="uq_interaction_turn_org_id"),
         ForeignKeyConstraint(
             ["org_id", "conversation_id", "owner_id"],
@@ -35,6 +36,13 @@ class InteractionTurn(OrgScopedLeadingIndexModel):
             ["users.org_id", "users.id"],
             name="fk_interaction_turn_owner",
             ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["org_id", "actor_id"],
+            ["users.org_id", "users.id"],
+            name="fk_interaction_turn_actor",
+            # Only the reference is cleared: org_id is part of the turn.
+            ondelete="SET NULL (actor_id)",
         ),
         ForeignKeyConstraint(
             ["org_id", "workflow_run_id"],
@@ -62,7 +70,11 @@ class InteractionTurn(OrgScopedLeadingIndexModel):
     )
 
     conversation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    # The conversation's owner. Who sent the turn is actor_id: none for turns that ended
+    # before senders were recorded, and for a sender who has been removed.
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    # A running turn inserted without one gets the owner from the database.
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), server_default=FetchedValue())
     workflow_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     status: Mapped[str] = mapped_column(String(16), server_default="active", nullable=False)
     version: Mapped[int] = mapped_column(Integer, server_default="1", nullable=False)

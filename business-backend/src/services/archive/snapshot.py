@@ -89,8 +89,8 @@ ORDER_V3 = [
     "conversation_files",
     *ORDER_V2[ORDER_V2.index("conversation_images") + 1 :],
 ]
-# v4 changes conversation_files' columns, not the order.
-ORDERS = {1: ORDER_V1, 2: ORDER_V2, 3: ORDER_V3, 4: ORDER_V3}
+# v4 and v5 change columns, not the order.
+ORDERS = {1: ORDER_V1, 2: ORDER_V2, 3: ORDER_V3, 4: ORDER_V3, 5: ORDER_V3}
 ORDER = ORDERS[CURRENT_VERSION]
 VERSION_KEY = "_archive_version"
 _UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"

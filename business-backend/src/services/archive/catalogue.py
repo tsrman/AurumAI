@@ -319,13 +319,33 @@ COLUMNS_V4: Catalogue = {
     ],
 }
 
-CATALOGUES: dict[int, Catalogue] = {1: COLUMNS_V1, 2: COLUMNS_V2, 3: COLUMNS_V3, 4: COLUMNS_V4}
-CURRENT_VERSION = 4
+# v5 adds who sent each turn.
+COLUMNS_V5: Catalogue = {
+    **COLUMNS_V4,
+    "interaction_turns": [
+        column
+        for original in COLUMNS_V4["interaction_turns"]
+        for column in (
+            [original, ("actor_id", "uuid", True)] if original[0] == "owner_id" else [original]
+        )
+    ],
+}
+
+CATALOGUES: dict[int, Catalogue] = {
+    1: COLUMNS_V1,
+    2: COLUMNS_V2,
+    3: COLUMNS_V3,
+    4: COLUMNS_V4,
+    5: COLUMNS_V5,
+}
+CURRENT_VERSION = 5
 # Columns added after an older version. Archives of that version leave them
 # out; they must still hold these defaults, which a restore reinstates.
-OMITTED_DEFAULTS: dict[int, dict[str, dict[str, int | str]]] = {
-    1: {"interaction_turns": {"image_count": 0}},
-    3: {"conversation_files": {"origin": "generated"}},
+OMITTED_DEFAULTS: dict[int, dict[str, dict[str, int | str | None]]] = {
+    1: {"interaction_turns": {"image_count": 0, "actor_id": None}},
+    2: {"interaction_turns": {"actor_id": None}},
+    3: {"interaction_turns": {"actor_id": None}, "conversation_files": {"origin": "generated"}},
+    4: {"interaction_turns": {"actor_id": None}},
 }
 
 

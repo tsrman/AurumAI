@@ -99,12 +99,12 @@ async def test_a_share_cannot_name_another_organizations_recipient(world, recipi
             await s.execute(text(SHARE), _share(home, **other))
 
 
-async def test_a_share_has_exactly_one_recipient_and_only_views(world) -> None:  # noqa: ANN001
+async def test_a_share_has_exactly_one_recipient_and_a_known_role(world) -> None:  # noqa: ANN001
     sessions, home, _ = world
     for wrong, constraint in (
         (_share(home), "ck_conversation_share_recipient"),
         (_share(home, user=home["colleague"], group=home["group"]), "ck_conversation_share_recipient"),
-        (_share(home, user=home["colleague"], role="participant"), "ck_conversation_share_role"),
+        (_share(home, user=home["colleague"], role="manager"), "ck_conversation_share_role"),
     ):
         async with sessions() as s:
             with pytest.raises(IntegrityError, match=constraint):

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- Preparation for shared live conversations: every turn records who sent it. Nobody but the
+  owner can send one yet.
+- Upgrade: a database migration, and archive format 5. Archives written by earlier releases
+  still restore; earlier releases cannot restore format 5 archives.
+
 ### Removed
 
 - `tokenCount` and `costUsd` are gone from conversation responses of the API, and `tokensIn`,

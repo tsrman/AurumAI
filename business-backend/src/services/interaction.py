@@ -6,7 +6,7 @@ from typing import Any, Protocol, cast
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.authorization_types import AuthorizationSubject
@@ -160,6 +160,19 @@ class TemporalExecutionVerifier:
             raise InteractionNotFound()
 
 
+def _acts_in(user_id: UUID) -> ColumnElement[bool]:
+    """The turns this person may run: those they sent. A turn that has ended without a
+    recorded sender counts as the conversation owner's; a running one is nobody's."""
+    return or_(
+        InteractionTurn.actor_id == user_id,
+        and_(
+            InteractionTurn.actor_id.is_(None),
+            InteractionTurn.owner_id == user_id,
+            InteractionTurn.status != "active",
+        ),
+    )
+
+
 class InteractionService:
     def __init__(
         self,
@@ -186,6 +199,7 @@ class InteractionService:
         turn_id: UUID,
         *,
         lock: bool = False,
+        or_owner: bool = False,
     ) -> InteractionTurn:
         if lock:
             from src.services.conversation_lifecycle import lock_active_conversation
@@ -194,7 +208,9 @@ class InteractionService:
             InteractionTurn.conversation_id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
             InteractionTurn.id == turn_id,
             InteractionTurn.org_id == subject.org_id,
-            InteractionTurn.owner_id == subject.user_id,
+            or_(_acts_in(subject.user_id), InteractionTurn.owner_id == subject.user_id)
+            if or_owner
+            else _acts_in(subject.user_id),
             InteractionTurn.conversation_id == conversation_id,
         )
         if lock:
@@ -235,7 +251,7 @@ class InteractionService:
             )
             .where(
                 InteractionTurn.org_id == subject.org_id,
-                InteractionTurn.owner_id == subject.user_id,
+                _acts_in(subject.user_id),
                 InteractionTurn.conversation_id == conversation_id,
                 InteractionTurn.conversation_id.in_(select(ConversationIdentity.id).where(ConversationIdentity.lifecycle == "active")),
             )
@@ -267,7 +283,7 @@ class InteractionService:
                     select(Conversation).where(
                         Conversation.id == turn.conversation_id,
                         Conversation.org_id == subject.org_id,
-                        Conversation.user_id == subject.user_id,
+                        Conversation.user_id == turn.owner_id,
                     )
                 )
                 if conversation is None:
@@ -369,7 +385,8 @@ class InteractionService:
             id=turn_id,
             org_id=subject.org_id,
             conversation_id=conversation_id,
-            owner_id=subject.user_id,
+            owner_id=conversation.user_id,
+            actor_id=subject.user_id,
             workflow_run_id=workflow_run_id,
             limits=TurnLimits().model_dump(),
         )
@@ -744,7 +761,8 @@ class InteractionService:
         conversation_id: UUID,
         turn_id: UUID,
     ) -> list[ExecutionTarget]:
-        turn = await self._turn(session, subject, conversation_id, turn_id)
+        # The owner may stop any turn of their conversation.
+        turn = await self._turn(session, subject, conversation_id, turn_id, or_owner=True)
         targets = [
             ExecutionTarget(row.workflow_id, row.run_id)
             for row in (
@@ -840,7 +858,7 @@ class InteractionService:
         self,
         session: AsyncSession,
         org_id: UUID,
-        owner_id: UUID,
+        actor_id: UUID,
         conversation_id: UUID,
         turn_id: UUID,
         *,
@@ -848,7 +866,7 @@ class InteractionService:
     ) -> None:
         await self._turn(
             session,
-            AuthorizationSubject(owner_id, org_id),
+            AuthorizationSubject(actor_id, org_id),
             conversation_id,
             turn_id,
         )

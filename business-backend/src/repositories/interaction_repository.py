@@ -336,7 +336,7 @@ class InteractionRepository:
     ) -> UserQuestion:
         answer = AnswerRequest.model_validate(answer.model_dump())
         turn, operation, question = await self._question_context(session, question_id)
-        if turn.owner_id != actor_id:
+        if turn.actor_id != actor_id:
             raise InteractionError("interaction_not_found")
         payload = answer.model_dump(by_alias=True, exclude_none=True)
         if question.status == "answered":

@@ -480,7 +480,7 @@ def test_version_one_parts_stay_readable_and_differ_from_version_two(tmp_path):
     with pytest.raises(ArchiveFormatError, match="schema_mismatch"):
         list(read_rows("interaction_turns", path))
     assert "image_count" not in [name for name, _, _ in COLUMNS_V1["interaction_turns"]]
-    assert "conversation_images" not in COLUMNS_V1 and CURRENT_VERSION == 4
+    assert "conversation_images" not in COLUMNS_V1 and CURRENT_VERSION == 5
 
 
 async def test_a_version_one_job_archives_and_restores(archive_fixture, tmp_path, monkeypatch):
@@ -515,6 +515,69 @@ async def test_a_version_one_inventory_refuses_a_non_default_new_column(archive_
         await db.execute(text("SELECT set_config('app.current_org_id',:o,true)"), {"o": str(org)})
         with pytest.raises(ArchiveFormatError, match="archive_version_incompatible"):
             await inventory(db, org, conversation, version=1)
+
+
+async def _sender(sessions, args: dict):  # noqa: ANN001, ANN202
+    async with sessions() as db:
+        return await db.scalar(text("SELECT actor_id FROM interaction_turns WHERE id=:t"), args)
+
+
+async def _sent_by_a_participant(sessions, args: dict):  # noqa: ANN001, ANN202
+    participant = uuid4()
+    async with sessions() as db:
+        await db.execute(
+            text("INSERT INTO users(id,org_id,keycloak_id,email) VALUES(:p,:o,:k,:e)"),
+            dict(p=participant, o=args["o"], k=uuid4(), e=f"{participant}@test.invalid"),
+        )
+        await db.execute(text("UPDATE interaction_turns SET actor_id=:p WHERE id=:t"), {**args, "p": participant})
+        await db.commit()
+    return participant
+
+
+async def test_the_sender_of_a_turn_survives_archive_and_restore(archive_fixture, tmp_path):
+    sessions, org, conversation = archive_fixture
+    args = await _history(sessions, org, conversation)
+    participant = await _sent_by_a_participant(sessions, args)
+    service = ArchiveService(sessions, LocalArchiveStorage(tmp_path / "objects"))
+    archive = (await service.run(org, conversation, apply=True))["archive_id"]
+
+    await service.restore(org, archive, apply=True)
+
+    assert await _sender(sessions, args) == participant
+
+
+async def test_a_version_four_job_still_restores_without_a_sender(archive_fixture, tmp_path, monkeypatch):
+    """Turns that ended before the upgrade name no sender, as such an archive expects."""
+    sessions, org, conversation = archive_fixture
+    args = await _history(sessions, org, conversation)
+    original = service_module.inventory
+
+    async def frozen_as_v4(session, org_id, conversation_id, audit_ids=None, version=None):  # noqa: ANN001, ANN202
+        return await original(session, org_id, conversation_id, audit_ids, version or 4)
+
+    service = ArchiveService(sessions, LocalArchiveStorage(tmp_path / "objects"))
+    monkeypatch.setattr(service_module, "inventory", frozen_as_v4)
+    archive = (await service.run(org, conversation, apply=True))["archive_id"]
+    monkeypatch.setattr(service_module, "inventory", original)
+
+    await service.restore(org, archive, apply=True)
+
+    assert await _sender(sessions, args) is None
+
+
+async def test_a_version_four_inventory_refuses_a_recorded_sender(archive_fixture):
+    sessions, org, conversation = archive_fixture
+    args = await _history(sessions, org, conversation)
+    async with sessions() as db:
+        await db.execute(text("SET LOCAL ROLE aurum_ai_lifecycle"))
+        await db.execute(text("SELECT set_config('app.current_org_id',:o,true)"), {"o": str(org)})
+        await inventory(db, org, conversation, version=4)
+    await _sent_by_a_participant(sessions, args)
+    async with sessions() as db:
+        await db.execute(text("SET LOCAL ROLE aurum_ai_lifecycle"))
+        await db.execute(text("SELECT set_config('app.current_org_id',:o,true)"), {"o": str(org)})
+        with pytest.raises(ArchiveFormatError, match="archive_version_incompatible"):
+            await inventory(db, org, conversation, version=4)
 
 
 def test_object_keys_are_bounded_to_their_kind():

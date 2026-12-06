@@ -82,7 +82,7 @@ async def prepare(db: asyncpg.Connection) -> None:
             conversation, org, user, MODEL,
         )
         await db.execute(
-            "INSERT INTO interaction_turns(id,org_id,conversation_id,owner_id,limits) VALUES($1,$2,$3,$4,'{}')",
+            "INSERT INTO interaction_turns(id,org_id,conversation_id,owner_id,actor_id,limits) VALUES($1,$2,$3,$4,$4,'{}')",
             turn, org, conversation, user,
         )
         await db.execute(
@@ -122,7 +122,7 @@ async def chat(db: asyncpg.Connection, state: dict) -> None:
             conversation, org, user, MODEL,
         )
         await db.execute(
-            "INSERT INTO interaction_turns(id,org_id,conversation_id,owner_id,limits) VALUES($1,$2,$3,$4,'{}')",
+            "INSERT INTO interaction_turns(id,org_id,conversation_id,owner_id,actor_id,limits) VALUES($1,$2,$3,$4,$4,'{}')",
             turn, org, conversation, user,
         )
         await db.execute(
@@ -171,7 +171,7 @@ async def chat_turn(db: asyncpg.Connection, state: dict, conversation: UUID, con
     org, user, turn = UUID(state["org"]), UUID(state["user"]), uuid4()
     async with db.transaction():
         await db.execute(
-            "INSERT INTO interaction_turns(id,org_id,conversation_id,owner_id,limits) VALUES($1,$2,$3,$4,'{}')",
+            "INSERT INTO interaction_turns(id,org_id,conversation_id,owner_id,actor_id,limits) VALUES($1,$2,$3,$4,$4,'{}')",
             turn, org, conversation, user,
         )
         await db.execute(

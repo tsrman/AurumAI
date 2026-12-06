@@ -1017,7 +1017,9 @@ class ArchiveService:
                         elements = list(constraint.elements)
                         if elements[0].column.table.name in present:
                             continue
-                        values = [row[element.parent.name] for element in elements]
+                        # A column an older version omits is restored as NULL or a plain
+                        # default: it refers to nothing.
+                        values = [row.get(element.parent.name) for element in elements]
                         if any(value is None for value in values):
                             continue
                         query = select(elements[0].column).where(
