@@ -6,7 +6,7 @@ description = ""
 requires-python = ">=3.12,<4.0.0"
 dependencies = [
     "fastapi>=0.141.0,<0.166.0",
-    "uvicorn>=0.30.0,<0.55.0",
+    "uvicorn>=0.30.0,<0.56.0",
     "gunicorn>=23.0.0,<28.0.0",
     "pydantic-settings>=2.0.0,<3.0.0",
     "httpx>=0.27.0,<0.30.0",
