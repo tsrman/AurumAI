@@ -322,7 +322,10 @@ async def inventory(
     conversation: UUID | None,
     audit_ids: list[UUID] | None = None,
     version: int = CURRENT_VERSION,
+    forgiven: dict[str, dict[UUID, dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
+    """`forgiven` puts back, for the digest only, the people a restore blanked because they
+    have since been removed, so that the restored rows are still checked against the archive."""
     result: dict[str, Any] = {}
     kb_id = (
         await session.scalar(
@@ -342,6 +345,8 @@ async def inventory(
             await _omitted_columns_hold_defaults(session, table, org, conversation, version)
         async for rows in pages(session, table, org, conversation, audit_ids, version):
             for row in rows:
+                if forgiven and row["id"] in forgiven.get(table, {}):
+                    row = {**row, **forgiven[table][row["id"]]}
                 if table == "conversation_images":
                     check_image_key(row, org, conversation)
                 if table == "conversation_files":

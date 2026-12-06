@@ -23,6 +23,7 @@ from src.services.archive.collisions import unique_collision
 from src.models.archive_manifest import ArchiveJob
 from src.models.data_identity import ConversationIdentity, AuditLogIdentity
 from src.models.knowledge_base import KnowledgeBase
+from src.models.user import User
 from src.services.conversation_lifecycle import (
     claim_conversation,
     eligibility_blocker,
@@ -71,6 +72,10 @@ MEDIA = {
     "conversation_images": ("images", check_image_key, 2),
     "conversation_files": ("files", check_file_key, 3),
 }
+
+
+# Columns naming a person who may be removed after the archive was made, by table.
+REMOVABLE_PEOPLE = {"messages": "user_id", "interaction_turns": "actor_id"}
 
 
 class ArchiveService:
@@ -940,9 +945,15 @@ class ArchiveService:
                     assert stored is not None
                     if stored.state != "restore_pending" or not stored.staged:
                         raise ArchiveBlocked("restore_stage_incomplete")
+                    forgiven = await self._forgiven(session, org, manifest, directory, self._version(job))
                     if (
                         await inventory(
-                            session, org, job.conversation_id, self._ids(job), self._version(job)
+                            session,
+                            org,
+                            job.conversation_id,
+                            self._ids(job),
+                            self._version(job),
+                            **({"forgiven": forgiven} if any(forgiven.values()) else {}),
                         )
                         != job.inventory
                     ):
@@ -1017,6 +1028,9 @@ class ArchiveService:
                         elements = list(constraint.elements)
                         if elements[0].column.table.name in present:
                             continue
+                        # A person removed since is blanked when the rows are restored.
+                        if REMOVABLE_PEOPLE.get(part["table"]) in {e.parent.name for e in elements}:
+                            continue
                         # A column an older version omits is restored as NULL or a plain
                         # default: it refers to nothing.
                         values = [row.get(element.parent.name) for element in elements]
@@ -1027,6 +1041,39 @@ class ArchiveService:
                         )
                         if await session.scalar(query.limit(1)) is None:
                             raise ArchiveBlocked("restore_dependency_missing")
+
+    @staticmethod
+    async def _removed_people(
+        session: AsyncSession, org: UUID, table: str, rows: builtins.list[dict[str, Any]]
+    ) -> dict[UUID, dict[str, Any]]:
+        """The rows whose sender or author has been removed since the archive was made, with
+        the person they named. Removing someone blanks them on live rows; a restore does the
+        same, and the inventory check puts them back for its digest only."""
+        column = REMOVABLE_PEOPLE[table]
+        named = {row[column] for row in rows if row.get(column) is not None}
+        if not named:
+            return {}
+        known = set(await session.scalars(select(User.id).where(User.org_id == org, User.id.in_(named))))
+        return {
+            row["id"]: {column: row[column]}
+            for row in rows
+            if row.get(column) is not None and row[column] not in known
+        }
+
+    async def _forgiven(
+        self,
+        session: AsyncSession,
+        org: UUID,
+        manifest: dict[str, Any],
+        directory: Path,
+        version: int,
+    ) -> dict[str, dict[UUID, dict[str, Any]]]:
+        forgiven: dict[str, dict[UUID, dict[str, Any]]] = {}
+        for number, part in enumerate(manifest["parts"]):
+            if part["table"] in REMOVABLE_PEOPLE:
+                rows = list(read_rows(part["table"], directory / f"{number:06d}.parquet", version))
+                forgiven[part["table"]] = await self._removed_people(session, org, part["table"], rows)
+        return forgiven
 
     async def _stage(
         self, org: UUID, job: ArchiveJob, manifest: dict[str, Any], directory: Path
@@ -1042,9 +1089,15 @@ class ArchiveService:
             # An edited image may reference a source in a later part, so the
             # self-reference is set once every image row exists.
             image_sources: builtins.list[dict[str, Any]] = []
+            forgiven: dict[str, dict[UUID, dict[str, Any]]] = {}
             for number, part in enumerate(manifest["parts"]):
                 table = part["table"]
                 rows = list(read_rows(table, directory / f"{number:06d}.parquet", version))
+                if table in REMOVABLE_PEOPLE:
+                    forgiven[table] = await self._removed_people(session, org, table, rows)
+                    for row in rows:
+                        if row["id"] in forgiven[table]:
+                            row[REMOVABLE_PEOPLE[table]] = None
                 if table == "conversation_images":
                     for row in rows:
                         if row["source_image_id"] is not None:
@@ -1098,7 +1151,14 @@ class ArchiveService:
                     image_sources,
                 )
             if (
-                await inventory(session, org, job.conversation_id, self._ids(job), version)
+                await inventory(
+                    session,
+                    org,
+                    job.conversation_id,
+                    self._ids(job),
+                    version,
+                    **({"forgiven": forgiven} if any(forgiven.values()) else {}),
+                )
                 != job.inventory
             ):
                 raise ArchiveBlocked("restore_inventory_mismatch")

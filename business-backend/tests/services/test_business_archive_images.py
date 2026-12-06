@@ -674,3 +674,54 @@ async def test_a_version_two_job_refuses_a_conversation_with_files(archive_fixtu
         await service.run(org, conversation, apply=True)
     assert len(await _file_rows(sessions, org)) == 2
     assert all(platform.exists(key) for key in files)
+
+
+async def _written_by(sessions, args: dict, person: UUID) -> UUID:  # noqa: ANN001
+    message = uuid4()
+    async with sessions() as db:
+        await db.execute(
+            text(
+                "INSERT INTO messages(id,org_id,conversation_id,user_id,role,content,turn_id) "
+                "VALUES(:m,:o,:c,:p,'user','hello',:t)"
+            ),
+            {**args, "m": message, "p": person},
+        )
+        await db.commit()
+    return message
+
+
+async def _author(sessions, message: UUID):  # noqa: ANN001, ANN202
+    async with sessions() as db:
+        return (
+            await db.execute(text("SELECT user_id, content FROM messages WHERE id=:m"), {"m": message})
+        ).one()
+
+
+async def test_a_participant_removed_while_archived_is_blanked_on_restore(archive_fixture, tmp_path):
+    sessions, org, conversation = archive_fixture
+    args = await _history(sessions, org, conversation)
+    participant = await _sent_by_a_participant(sessions, args)
+    message = await _written_by(sessions, args, participant)
+    service = ArchiveService(sessions, LocalArchiveStorage(tmp_path / "objects"))
+    archive = (await service.run(org, conversation, apply=True))["archive_id"]
+    async with sessions() as db:
+        await db.execute(text("DELETE FROM users WHERE id=:p"), {"p": participant})
+        await db.commit()
+
+    await service.restore(org, archive, apply=True)
+
+    assert await _sender(sessions, args) is None
+    assert tuple(await _author(sessions, message)) == (None, "hello")
+
+
+async def test_a_participant_still_there_keeps_their_words_on_restore(archive_fixture, tmp_path):
+    sessions, org, conversation = archive_fixture
+    args = await _history(sessions, org, conversation)
+    participant = await _sent_by_a_participant(sessions, args)
+    message = await _written_by(sessions, args, participant)
+    service = ArchiveService(sessions, LocalArchiveStorage(tmp_path / "objects"))
+    archive = (await service.run(org, conversation, apply=True))["archive_id"]
+
+    await service.restore(org, archive, apply=True)
+
+    assert tuple(await _author(sessions, message)) == (participant, "hello")
