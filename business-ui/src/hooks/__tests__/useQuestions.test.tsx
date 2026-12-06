@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { useQuestions } from "../useQuestions";
+import { LIVE_INTERVAL_MS, useQuestions } from "../useQuestions";
 import * as questionsApi from "@/lib/questions-api";
 import type { QuestionResponse, TurnStreamEvent } from "@/types/chat";
 
@@ -132,4 +132,49 @@ test("answers through the API and exposes the refreshed question", async () => {
   await waitFor(() =>
     expect(result.current.questions[0]).toMatchObject({ status: "answered", version: 2 })
   );
+});
+
+test("a conversation shared with others learns of a turn someone else started", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    vi.mocked(questionsApi.subscribeTurnEvents).mockReturnValue({ cancel: vi.fn() });
+    vi.mocked(questionsApi.getActiveTurn).mockResolvedValue(null);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const followed = renderHook(() => useQuestions("conversation-1", { follow: true }), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(followed.result.current.isLoading).toBe(false));
+    expect(followed.result.current.hasActiveTurn).toBe(false);
+
+    vi.mocked(questionsApi.getActiveTurn).mockResolvedValue({
+      turnId: "turn-9",
+      status: "active",
+      version: 1,
+      actor: { id: "u-mia", name: "Mia Member" },
+      questions: [],
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_INTERVAL_MS + 100);
+    });
+    await waitFor(() => expect(followed.result.current.hasActiveTurn).toBe(true));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a conversation that is not shared is not polled", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    vi.mocked(questionsApi.subscribeTurnEvents).mockReturnValue({ cancel: vi.fn() });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const alone = renderHook(() => useQuestions("conversation-1"), { wrapper: wrapper(client) });
+    await waitFor(() => expect(alone.result.current.isLoading).toBe(false));
+    const calls = vi.mocked(questionsApi.getActiveTurn).mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_INTERVAL_MS * 3);
+    });
+    expect(vi.mocked(questionsApi.getActiveTurn).mock.calls.length).toBe(calls);
+  } finally {
+    vi.useRealTimers();
+  }
 });

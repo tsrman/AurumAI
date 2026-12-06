@@ -12,6 +12,8 @@ export interface MessageListProps {
   messages: Message[];
   questions?: QuestionResponse[];
   onRegenerate?: (messageId: string) => void;
+  /** Who may answer a question, and who is asked when it is not the reader; nothing said leaves it to the conversation being the reader's own. */
+  answering?: (question: QuestionResponse) => { canAnswer?: boolean; askedOf?: string };
   onAnswer?: (
     questionId: string,
     answer: QuestionAnswer,
@@ -57,6 +59,7 @@ export function MessageList({
   messages,
   questions = [],
   onRegenerate,
+  answering,
   onAnswer,
 }: MessageListProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -79,6 +82,7 @@ export function MessageList({
               <QuestionCard
                 key={`question-${item.id}`}
                 question={item.value}
+                {...answering?.(item.value)}
                 onAnswer={(answer, idempotencyKey) => {
                   if (!onAnswer) return Promise.reject(new LocalizedError("answerUnavailable"));
                   return onAnswer(item.id, answer, idempotencyKey);

@@ -272,8 +272,8 @@ retention policy.
 
 ## Sharing a conversation
 
-You can let colleagues read a conversation. This needs the **Share conversations**
-permission; ask your administrator if you do not see **Share**.
+You can let colleagues read a conversation, or take part in it. This needs the **Share
+conversations** permission; ask your administrator if you do not see **Share**.
 
 - Choose **Share** in the conversation's menu and find people or groups of your
   organization by name or e-mail. A conversation can be shared with up to 50 of them.
@@ -286,8 +286,15 @@ permission; ask your administrator if you do not see **Share**.
   that relies on something a reader cannot open is refused: ask your administrator to grant
   it, or stop sharing, or continue in a conversation of your own. Files attached to the
   conversation and your choice of model are not affected.
-- They can read and copy, not write, answer questions or open an app preview. Your system
-  prompt, token counts, costs and folders are not shown to them.
+- Each person or group is a **viewer** or a **participant**, which you set beside their
+  name. A viewer can read and copy, not write, answer questions or open an app preview. A
+  **participant** can also send messages: each is answered on the model and agent you chose
+  for the conversation, using the participant's own access, and counts against their quota.
+  They answer the questions of their own messages only, and can stop their own answer; you
+  can stop any. They cannot change the conversation's settings, attach files, run workflows
+  or rename and delete it, and a Hermes Agent conversation can be shared for reading only.
+  One answer is written at a time; a message sent meanwhile is refused until it ends. Your
+  system prompt, token counts, costs and folders are not shown to anyone.
 - A shared conversation is marked in your lists. To end access, open **Share** again and
   remove the person or group. Copies they have already made stay theirs.
 - Your administrator can see who you share with and end it, without seeing the title or
@@ -295,9 +302,14 @@ permission; ask your administrator if you do not see **Share**.
 
 ### Conversations shared with you
 
-**History → Shared with me** lists them. Opening one shows it read-only, with the name of
-its owner and of whoever wrote each message. New messages appear within a few seconds
-while the page is open.
+**History → Shared with me** lists them. Opening one shows it with the name of its owner and
+of whoever wrote each message. New messages appear within a few seconds while the page is
+open, and while an answer is being written you see whose message it is.
+
+As a viewer the conversation is read-only. As a participant you also get a box to write in
+below it. If it cannot answer you, you are told why: another message is being answered, or
+the conversation uses a model, agent or skill that you or another reader may not use, or your
+access has ended. The owner sees the same, and a message you send appears in their chat.
 
 **Continue in my copy** makes a conversation of your own with the same messages, images
 and files, which you continue under your own permissions and quota. Nothing you do there

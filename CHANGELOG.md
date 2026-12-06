@@ -4,11 +4,17 @@
 
 ### Changed
 
-- **Participants in shared conversations (API).** A conversation can be shared with the role
-  `participant` (`participantUserIds` and `participantGroupIds` of the shares request), who
-  send turns in it, cancel and answer their own, and are billed for them. The conversation's
-  model, agent, files and sharing stay the owner's; Hermes Agent conversations take no
-  participants. The interface for the role follows.
+- **Participants in shared conversations.** A conversation can be shared with the role
+  `participant` (`participantUserIds` and `participantGroupIds` of the shares request, and a
+  role beside each recipient in the **Share** dialog). Participants write in it: each message
+  runs as its sender, on the model and agent the owner chose, with the sender's own access and
+  quota, and is billed to them. They answer the questions of and stop their own messages;
+  the owner may stop any. The conversation's settings, uploads, workflows, sharing and
+  Hermes Agent stay the owner's. Everyone who has the conversation open sees whose message
+  is being answered and follows it live (the owner's chat now checks a shared conversation
+  for new turns every five seconds); a message sent while another is being answered, or one
+  the conversation cannot answer, is refused with the reason. The turn snapshot gains
+  `actor`, and the administrators' list of shared conversations a role column.
 - Removing a user who only wrote messages in someone else's conversation no longer fails: the
   messages stay, without their author. A user with recorded model usage still cannot be
   removed. A migration adjusts two guards of the messages table. Restoring an archive whose

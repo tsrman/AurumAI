@@ -349,6 +349,7 @@ async def test_snapshot_routes_return_active_and_exact_state(monkeypatch) -> Non
     assert active.status_code == exact.status_code == 200
     assert active.json()["data"] == exact.json()["data"]
     assert active.json()["data"] == {
+        "actor": None,
         "turnId": str(turn_id),
         "status": "active",
         "version": 1,

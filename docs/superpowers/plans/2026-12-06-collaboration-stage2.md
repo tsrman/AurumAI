@@ -1,7 +1,9 @@
 # Collaboration, stage 2: shared live conversation — implementation plan
 
 Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: tasks 1–5
-are written; task 6 is interface work and moved to PR 4.
+are merged; tasks 6–8 (interface and documentation) are written in PR 4. What remains is the
+verification below: the upgrade check and the browser scenario with two users, whose
+participant part is in `business-ui/e2e/sharing.spec.ts` and has not been run yet.
 
 **Goal:** an owner lets people and groups take part in a conversation. Each turn runs as its
 sender, is billed to its sender, and may use only resources every member can read (decided
@@ -147,6 +149,10 @@ to task 7.
 * Share dialog: role per recipient. A participant gets the composer, sees who is being
   answered and why a turn is refused. Questions are read-only for others. Authors shown.
 * Admin list of shares shows the role.
+* Written as: the turn snapshot names its sender (`actor`); the owner's chat polls a shared
+  conversation's active turn every five seconds, shows whose message is answered and lets
+  the owner stop it; a participant's page has a composer that sends with the conversation's
+  own model and agent and explains a 409 (busy) or 403 (refused).
 
 ## Task 8: documentation and release notes
 

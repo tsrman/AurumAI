@@ -12,6 +12,8 @@ import { renderWithQueries } from "./harness";
 vi.mock("@/lib/chat-api", async (original) => ({
   ...(await original<typeof import("@/lib/chat-api")>()),
   getConversation: vi.fn(),
+  streamChat: vi.fn(),
+  cancelChat: vi.fn(),
 }));
 vi.mock("@/lib/sharing-api", async (original) => ({
   ...(await original<typeof import("@/lib/sharing-api")>()),
@@ -33,7 +35,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }
 
 const openConversation = vi.fn();
 
-function conversation(lastMessageAt: string, extra: string[] = []) {
+function conversation(lastMessageAt: string, extra: string[] = [], access: "viewer" | "participant" = "viewer") {
   return {
     conversation: {
       id: "c-1",
@@ -44,7 +46,8 @@ function conversation(lastMessageAt: string, extra: string[] = []) {
       lastMessageAt,
       createdAt: "2026-12-05T09:00:00Z",
       messageCount: 0,
-      access: "viewer" as const,
+      access,
+      agentDefinitionId: access === "participant" ? "agent-1" : null,
       owner: { id: "u-owner", name: "Olga Owner" },
     },
     messages: [
@@ -62,7 +65,10 @@ function conversation(lastMessageAt: string, extra: string[] = []) {
 }
 
 const signedIn = (isAuthenticated: boolean) =>
-  vi.mocked(useAuth).mockReturnValue({ isAuthenticated } as ReturnType<typeof useAuth>);
+  vi.mocked(useAuth).mockReturnValue({
+    isAuthenticated,
+    user: { userId: "u-me" },
+  } as unknown as ReturnType<typeof useAuth>);
 
 const open = () => renderWithQueries(<SharedConversationView conversationId="c-1" />);
 
@@ -155,5 +161,142 @@ describe("SharedConversationView", () => {
     await act(() => client.refetchQueries({ queryKey: ["shared-conversation", "c-1", "head"] }));
     expect(await screen.findByText("This conversation is no longer shared with you.")).toBeInTheDocument();
     expect(screen.queryByText("Ship it.")).not.toBeInTheDocument();
+  });
+
+  describe("as a participant", () => {
+    const turn = (actor: { id: string; name: string } | null) => ({
+      turnId: "t-1",
+      status: "active" as const,
+      version: 1,
+      actor,
+      questions: [],
+    });
+
+    beforeEach(() => {
+      vi.mocked(chat.getConversation).mockResolvedValue(conversation("2026-12-05T09:00:02Z", [], "participant"));
+      vi.mocked(questions.listQuestions).mockResolvedValue([]);
+    });
+
+    it("offers a composer, says that the owner's settings apply, and still keeps the copy", async () => {
+      open();
+      expect(await screen.findByText("Shared by Olga Owner · you can write")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
+      expect(screen.getByText(/uses the model and agent the owner chose/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Continue in my copy" })).toBeInTheDocument();
+      // Nothing that changes the conversation's settings, or takes uploads.
+      expect(screen.queryByRole("button", { name: "Attach file" })).not.toBeInTheDocument();
+    });
+
+    it("sends a message with the conversation's own model and agent", async () => {
+      vi.mocked(chat.streamChat).mockImplementation(({ onOpen }) => {
+        onOpen?.();
+        return { cancel: vi.fn() };
+      });
+      open();
+      fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), { target: { value: "And the budget?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(chat.streamChat).toHaveBeenCalledTimes(1));
+      const sent = vi.mocked(chat.streamChat).mock.calls[0][0];
+      expect(sent).toMatchObject({
+        conversation_id: "c-1",
+        model: "m",
+        agentDefinitionId: "agent-1",
+        messages: [{ role: "user", content: "And the budget?" }],
+      });
+      expect(sent.workflowId).toBeUndefined();
+      expect(sent.agent).toBeUndefined();
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
+    });
+
+    it("loads the answer when the turn ends", async () => {
+      open();
+      await screen.findByText("Ship it.");
+      vi.mocked(chat.getConversation).mockResolvedValue(conversation("2026-12-05T09:02:00Z", ["The budget is fixed."], "participant"));
+      fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "And the budget?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(chat.streamChat).toHaveBeenCalled());
+      await act(async () => vi.mocked(chat.streamChat).mock.calls[0][0].onEvent({ type: "done", data: {} } as never));
+      expect(await screen.findByText("The budget is fixed.")).toBeInTheDocument();
+    });
+
+    it("explains a refusal because another message is being answered", async () => {
+      vi.mocked(chat.streamChat).mockImplementation(({ onError }) => {
+        onError?.(new chat.StreamRefusedError(409, "Conversation already has an active turn"));
+        return { cancel: vi.fn() };
+      });
+      open();
+      fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), { target: { value: "Hello" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/another message is being answered/i);
+      // What was written is kept, to be sent again.
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Hello");
+    });
+
+    it("explains a refusal because of what the conversation uses", async () => {
+      vi.mocked(chat.streamChat).mockImplementation(({ onError }) => {
+        onError?.(new chat.StreamRefusedError(403, "Agent dependencies are not accessible"));
+        return { cancel: vi.fn() };
+      });
+      open();
+      fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), { target: { value: "Hello" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/cannot answer you/i);
+    });
+
+    it("waits while someone else is answered, and says who", async () => {
+      vi.mocked(questions.getActiveTurn).mockResolvedValue(turn({ id: "u-owner", name: "Olga Owner" }));
+      open();
+      expect(await screen.findByText("Olga Owner's message is being answered…")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Message" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    });
+
+    it("lets a participant answer the questions of their own turn only", async () => {
+      const question = {
+        questionId: "q-1",
+        turnId: "t-1",
+        text: "Which region?",
+        status: "pending",
+        options: [{ id: "eu", label: "Europe" }],
+        createdAt: "2026-12-05T09:00:03Z",
+        expiresAt: "2026-12-06T09:00:03Z",
+        version: 1,
+      } as unknown as Awaited<ReturnType<typeof questions.listQuestions>>[number];
+      vi.mocked(questions.listQuestions).mockResolvedValue([question]);
+      vi.mocked(questions.getActiveTurn).mockResolvedValue(turn({ id: "u-me", name: "Me" }));
+      const own = open();
+      expect(await screen.findByRole("button", { name: "Europe" })).toBeInTheDocument();
+      expect(screen.getByText("Your message is being answered…")).toBeInTheDocument();
+      own.unmount();
+
+      vi.mocked(questions.getActiveTurn).mockResolvedValue(turn({ id: "u-owner", name: "Olga Owner" }));
+      open();
+      expect(await screen.findByText("Which region?")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Europe" })).not.toBeInTheDocument();
+      expect(screen.getByText("Only Olga Owner can answer")).toBeInTheDocument();
+    });
+
+    it("lets a participant stop their own answer, and only that", async () => {
+      vi.mocked(chat.cancelChat).mockResolvedValue(undefined);
+      vi.mocked(questions.getActiveTurn).mockResolvedValue(turn({ id: "u-me", name: "Me" }));
+      const own = open();
+      fireEvent.click(await screen.findByRole("button", { name: "Stop generating" }));
+      await waitFor(() => expect(chat.cancelChat).toHaveBeenCalledWith("c-1"));
+      own.unmount();
+
+      vi.mocked(questions.getActiveTurn).mockResolvedValue(turn({ id: "u-owner", name: "Olga Owner" }));
+      open();
+      await screen.findByText("Olga Owner's message is being answered…");
+      expect(screen.queryByRole("button", { name: "Stop generating" })).not.toBeInTheDocument();
+    });
+
+    it("follows the conversation as a viewer does", async () => {
+      const { client } = open();
+      await screen.findByText("Ship it.");
+      vi.mocked(chat.getConversation).mockResolvedValue(conversation("2026-12-05T09:01:00Z", ["A later answer."], "participant"));
+      vi.mocked(sharing.getConversationHead).mockResolvedValue({ lastMessageAt: "2026-12-05T09:01:00Z" });
+      await act(() => client.refetchQueries({ queryKey: ["shared-conversation", "c-1", "head"] }));
+      expect(await screen.findByText("A later answer.")).toBeInTheDocument();
+    });
   });
 });

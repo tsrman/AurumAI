@@ -42,9 +42,9 @@ Paths below are relative to the plane's host. The business routes are mounted un
 |---|---|---|
 | `GET /v1/chat/agent-definitions` | The administrator's agents the user may chat with now: granted, active, on a model the user may use; Hermes-kind agents (`kind: "hermes"`) only where a Hermes turn would be accepted | `chat.send` |
 | `GET /v1/chat/agents` | Agents the user may chat with (Hermes only if a Hermes turn would be accepted) | `chat.send` |
-| `POST /v1/chat/stream` | Send a message and stream the answer (SSE); `agent: "hermes"` selects Hermes Agent; `agentDefinitionId` runs the turn on an administrator's agent (its model, instructions, skills and knowledge bases; only one of `agent`, `agentDefinitionId` and `workflowId` may be given). A missing, archived or ungranted agent is 404, one whose dependencies the user cannot use is 403. A Hermes-kind agent runs a Hermes turn (files allowed, images refused) on the organization's Hermes model with the agent's instructions; the conversation's workspace belongs to the first Hermes agent that ran in it, another one is 409 | `chat.send` |
+| `POST /v1/chat/stream` | Send a message and stream the answer (SSE); a [participant](#sharing) sends with the conversation's own model and agent only, so `workflowId`, `agent`, another `agentDefinitionId`, another model, images and files are 403; `agent: "hermes"` selects Hermes Agent; `agentDefinitionId` runs the turn on an administrator's agent (its model, instructions, skills and knowledge bases; only one of `agent`, `agentDefinitionId` and `workflowId` may be given). A missing, archived or ungranted agent is 404, one whose dependencies the user cannot use is 403. A Hermes-kind agent runs a Hermes turn (files allowed, images refused) on the organization's Hermes model with the agent's instructions; the conversation's workspace belongs to the first Hermes agent that ran in it, another one is 409 | `chat.send` |
 | `POST /v1/chat/completions` | Completion route that the conversation runner calls with its session token; also accepts a user token | `chat.send` |
-| `POST /v1/chat/{id}/cancel` | Cancel the answer in progress | owner |
+| `POST /v1/chat/{id}/cancel` | Cancel the answer in progress | owner (any turn), [participant](#sharing) (their own) |
 | `GET /v1/conversations`, `POST /v1/conversations` | List and create. `?folder=none` lists the conversations outside folders, `?folder={id}` those in one folder (not its subfolders); each conversation carries `folderId` | `chat.send` |
 | `PUT /v1/conversations/{id}/folder` | `{folderId}` files the conversation in one of your folders; `null` takes it out. Does not change its activity time | owner |
 | `GET /v1/conversation-folders`, `POST` | Your folders with `conversationCount`; create with `{name, parentId?}`. Two levels, 200 folders per user, names of 1-100 characters unique among siblings ignoring case. Refusals carry `error.code`: `folder_name_taken` and `folder_limit` (409), `folder_too_deep` (422), `folder_not_found` (404); a bad name is 400 | signed in; own folders only |
@@ -52,30 +52,34 @@ Paths below are relative to the plane's host. The business routes are mounted un
 | `GET /v1/conversations/{id}`, `PATCH`, `DELETE` | Read (also a [viewer](#sharing)), rename or update, delete. `PATCH` changes `title`, `system_prompt`, `temperature` and the caller's own `metadata`; other fields (`status` included) and the platform's metadata keys `agent_definition_id`, `hermes_agent_definition_id` and `copied_from` are 400 | owner (read: also viewer) |
 | `POST /v1/conversations/{id}/messages` | Append a message | owner |
 | `PATCH /v1/conversations/{id}/messages/{turn}/score` | Rate an answer | owner |
-| `GET /v1/conversations/{id}/turns/active`, `.../turns/{turn}`, `.../turns/{turn}/events` | Reload and resume a turn | owner or viewer |
-| `GET /v1/conversations/{id}/turns/{turn}/sources` | Web sources cited in a turn | owner or viewer |
+| `GET /v1/conversations/{id}/turns/active`, `.../turns/{turn}`, `.../turns/{turn}/events` | Reload and resume a turn; the snapshot names its sender as `actor` (`id`, `name`; the owner for a turn they sent) | anyone who can read the conversation |
+| `GET /v1/conversations/{id}/turns/{turn}/sources` | Web sources cited in a turn | anyone who can read the conversation |
 | `POST /v1/conversations/{id}/executions` | Run an agent or skill execution | owner |
 | `GET /v1/models` | Models the user may use | `chat.send` |
 
 ### Sharing
 
-A **viewer** is someone a conversation is shared with, directly or through a group, who has
-`chat.send`. Viewers read it with a browser token only: a runner or sandbox session token
-never reads through a share. They may read the conversation and its messages, image and
-file content, turns, sources and questions; every other route stays the owner's. A viewer
-gets no system prompt, token counts, costs, folder or agent binding.
+Someone a conversation is shared with, directly or through a group, who has `chat.send`, is
+a **viewer** or a **participant**. Both read it with a browser token: a runner or sandbox
+session token never reads through a share. They may read the conversation and its messages,
+image and file content, turns, sources and questions; they get no system prompt, token
+counts, costs, folder or agent binding. A **participant** may also send turns with
+`POST /v1/chat/stream`, and cancel and answer the questions of their own turns; the turn
+runs as them and is billed to them. Rename, delete, settings, uploads, workflows, previews,
+sharing and Hermes Agent conversations stay the owner's. A person or group has one role
+in a conversation, and one active turn runs at a time (a second is 409).
 
 | Method and path | Purpose | Needs |
 |---|---|---|
-| `GET /v1/conversations/{id}/shares`, `PUT`, `DELETE .../shares/{shareId}` | List; replace the whole set with `{userIds, groupIds}` (at most 50); remove one | owner; adding recipients needs `conversations.share` |
+| `GET /v1/conversations/{id}/shares`, `PUT`, `DELETE .../shares/{shareId}` | List (each share has `role`); replace the whole set with `{userIds, groupIds}` for viewers and `{participantUserIds, participantGroupIds}` for participants (at most 50 in all); remove one | owner; adding recipients or raising a role needs `conversations.share` |
 | `GET /v1/share-recipients?search=` | Up to 20 users and groups of the organization, two characters or more | `conversations.share` |
 | `GET /v1/shared-conversations` | Conversations shared with you, by latest activity, with `owner`; `limit`, `cursor` | `chat.send` |
 | `POST /v1/conversations/{id}/copy` | Make a private copy, optionally named with `{title}`. Returns the new conversation with `copiedFrom` and, if the source's model is not yours to use, `replacedModel` | owner or viewer, `chat.send` |
 
-`GET /v1/conversations/{id}` adds `access` (`owner` or `viewer`), `owner` and, per user
+`GET /v1/conversations/{id}` adds `access` (`owner`, `viewer` or `participant`), `owner` and, per user
 message, `author`; conversation responses carry `shared`, true only for the owner of a
 shared conversation. Sharing refusals carry `error.code`: `share_limit`,
-`share_with_owner` and `share_search_too_short` (422), `share_not_allowed` (403),
+`share_with_owner`, `share_role_conflict`, `share_participant_hermes` and `share_search_too_short` (422), `share_not_allowed` (403),
 `share_recipient_not_found` and `share_not_found` (404). Copy refusals:
 `copy_too_many_messages`, `copy_too_many_files` and `copy_too_large` (422; 2,000
 messages, 20 files, 200 MB), `copy_model_unavailable` (409), `copy_source_unavailable`
@@ -123,7 +127,7 @@ messages, 20 files, 200 MB), `copy_model_unavailable` (409), `copy_source_unavai
 |---|---|
 | `GET /v1/conversations/{id}/questions` | Open questions of a conversation |
 | `POST /v1/conversations/{id}/questions/{question}/answer` | Answer one |
-| `POST /v1/conversations/{id}/turns/{turn}/cancel` | Cancel a turn waiting on a question |
+| `POST /v1/conversations/{id}/turns/{turn}/cancel` | Cancel a turn waiting on a question (the turn's sender, or the owner) |
 
 ### User settings and usage
 

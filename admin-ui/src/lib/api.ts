@@ -1005,7 +1005,7 @@ export interface AdminConversationShare {
   owner: SharePerson;
   user: SharePerson | null;
   group: { id: string; name: string } | null;
-  role: "viewer";
+  role: "viewer" | "participant";
   createdAt: string;
 }
 

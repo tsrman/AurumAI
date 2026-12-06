@@ -949,17 +949,20 @@
   },
   "sharingAdmin": {
     "title": "Shared conversations",
-    "subtitle": "Who lets whom read a conversation. Titles and content are not shown here.",
+    "subtitle": "Who lets whom read or write in a conversation. Titles and content are not shown here.",
     "loading": "Loading...",
     "empty": "No conversation is shared.",
     "group": "Group",
     "columns": {
       "owner": "Owner",
       "recipient": "Shared with",
+      "role": "Role",
       "conversation": "Conversation",
       "since": "Since",
       "actions": "Actions"
     },
+    "viewer": "Viewer",
+    "participant": "Participant",
     "revoke": "Revoke",
     "revokeOf": "Revoke access of {name}",
     "confirmTitle": "Revoke access?",

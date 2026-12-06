@@ -10,11 +10,14 @@ import { Button } from "@/components/primitives/Button";
 import { useAppShell } from "@/hooks/useAppShell";
 import { useHistory } from "@/hooks/useHistory";
 import { useSharedConversation } from "@/hooks/useSharedConversation";
+import { useTurnAnswering } from "@/hooks/useTurnAnswering";
+import { useAuth } from "@/providers/AuthProvider";
 import { useErrorMessage } from "@/lib/errors";
 import { copyConversation, copyTitle } from "@/lib/sharing-api";
 import { ReadOnlyConversationProvider } from "../chat/ConversationViewContext";
 import { MessageList } from "../chat/MessageList";
 import { SourceDrawer } from "../chat/SourceDrawer";
+import { ParticipantComposer } from "./ParticipantComposer";
 
 function Notice({ text, alert = false }: { text: string; alert?: boolean }) {
   const t = useTranslations("sharing.view");
@@ -38,8 +41,10 @@ export function SharedConversationView({ conversationId }: { conversationId: str
   const queryClient = useQueryClient();
   const { openConversation } = useHistory();
   const { setDrawerSource } = useAppShell();
-  const { data, questions, hasActiveTurn, accessEnded, error } =
+  const { data, questions, hasActiveTurn, activeTurn, answer, refresh, accessEnded, error } =
     useSharedConversation(conversationId);
+  const answering = useTurnAnswering(activeTurn);
+  const me = useAuth().user?.userId;
   const [replaced, setReplaced] = useState<{ id: string; model: string; was: string } | null>(null);
   // A second click lands before the button has been disabled.
   const copying = useRef(false);
@@ -77,6 +82,16 @@ export function SharedConversationView({ conversationId }: { conversationId: str
 
   const { conversation, messages } = data;
   const title = conversation.title || tHistory("newConversation");
+  const participant = conversation.access === "participant";
+  const sender = activeTurn?.actor;
+  // A turn without a known sender is still a turn that someone is waiting for.
+  const waiting = !hasActiveTurn
+    ? null
+    : sender?.id === me
+      ? t("answeringYou")
+      : sender
+        ? t("answeringTo", { name: sender.name })
+        : t("answering");
 
   function continueInCopy() {
     if (copying.current) return;
@@ -92,20 +107,37 @@ export function SharedConversationView({ conversationId }: { conversationId: str
         </Link>
         <div className="min-w-0">
           <h1 className="truncate text-base font-semibold text-aurum-text">{title}</h1>
-          <p className="text-sm text-aurum-text-3">{t("by", { name: conversation.owner?.name ?? "" })}</p>
+          <p className="text-sm text-aurum-text-3">
+            {t(participant ? "byWriting" : "by", { name: conversation.owner?.name ?? "" })}
+          </p>
         </div>
       </header>
 
       <ReadOnlyConversationProvider conversationId={conversationId}>
         {messages.length > 0 || questions.length > 0 ? (
-          <MessageList messages={messages} questions={questions} />
+          <MessageList
+            messages={messages}
+            questions={questions}
+            answering={answering}
+            onAnswer={answer}
+          />
         ) : (
           <p className="flex-1 px-6 py-12 text-center text-aurum-text-3">{t("empty")}</p>
         )}
       </ReadOnlyConversationProvider>
 
+      {participant && (
+        <div className="border-t border-aurum-border-soft bg-aurum-surface px-6 pt-4">
+          <ParticipantComposer
+            conversation={conversation}
+            waiting={waiting}
+            ownTurn={hasActiveTurn && sender?.id === me}
+            onSent={() => void refresh()}
+          />
+        </div>
+      )}
       <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-aurum-border-soft bg-aurum-surface px-6 py-4">
-        {hasActiveTurn && <p className="mr-auto text-sm text-aurum-text-3">{t("answering")}</p>}
+        {!participant && waiting && <p className="mr-auto text-sm text-aurum-text-3">{waiting}</p>}
         {copy.error && (
           <p role="alert" className="text-sm text-aurum-err-fg">
             {errorMessage(copy.error)}

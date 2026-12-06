@@ -206,6 +206,17 @@ export async function cancelChat(conversation_id: string): Promise<void> {
 }
 
 
+/** A message the server refused to take, with the status it refused with. */
+export class StreamRefusedError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = "StreamRefusedError";
+  }
+}
+
 export function streamChat(options: StreamChatOptions): { cancel: () => void } {
   const abortController = new AbortController();
 
@@ -249,7 +260,7 @@ export function streamChat(options: StreamChatOptions): { cancel: () => void } {
 
       if (!response.ok) {
         const text = await response.text().catch(() => "Stream request failed");
-        throw new Error(text);
+        throw new StreamRefusedError(response.status, text);
       }
 
       options.onOpen?.();

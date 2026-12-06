@@ -34,7 +34,7 @@ export interface ConversationResponse {
   // Whether the owner shares it with anyone; always false for everybody else.
   shared?: boolean;
   // Present where one conversation is read.
-  access?: "owner" | "viewer";
+  access?: "owner" | "viewer" | "participant";
   owner?: PersonName | null;
 }
 
@@ -105,6 +105,8 @@ export interface TurnQuestionState {
 }
 
 export interface TurnSnapshotResponse {
+  // Who sent the turn.
+  actor?: PersonName | null;
   turnId: string;
   status: TurnStatus;
   version: number;

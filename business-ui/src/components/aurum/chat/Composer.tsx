@@ -58,6 +58,8 @@ export interface ComposerProps {
   // this — not derived here, Composer has no auth context of its own.
   disabled?: boolean;
   blockedByActiveTurn?: boolean;
+  // Whose message is being answered, when it is someone else's.
+  waitingFor?: string;
   // null until the first message is sent or a file is attached — the
   // attach button creates an empty conversation via ensureConversationId
   // before the user has typed anything, same as useChat's real send path
@@ -74,6 +76,7 @@ export function Composer({
   onStop,
   disabled,
   blockedByActiveTurn = false,
+  waitingFor,
   conversationId,
   ensureConversationId,
 }: ComposerProps) {
@@ -294,7 +297,9 @@ export function Composer({
     [agents, myAgents, activeAgentId]
   );
 
-  const placeholder = blockedByActiveTurn
+  const placeholder = waitingFor
+    ? t("waitingFor", { name: waitingFor })
+    : blockedByActiveTurn
     ? t("answerQuestionFirst")
     : activeAgent
       ? t("placeholderAgent", { agent: activeAgent.name })
