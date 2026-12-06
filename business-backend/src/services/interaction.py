@@ -375,7 +375,11 @@ class InteractionService:
         if existing is not None:
             if existing.id == turn_id and existing.workflow_run_id == workflow_run_id:
                 return existing
-            raise InteractionConflict()
+            if not await self._sender_left(session, existing, conversation):
+                raise InteractionConflict()
+            # The sender's runner can no longer store its answer, so nothing would ever end
+            # this turn: it is closed for the one that is starting.
+            await self._repo(subject).cancel_turn(session, existing.id)
         turn = InteractionTurn(
             id=turn_id,
             org_id=subject.org_id,
@@ -388,6 +392,16 @@ class InteractionService:
         session.add(turn)
         await session.flush()
         return turn
+
+    @staticmethod
+    async def _sender_left(session: AsyncSession, turn: InteractionTurn, conversation: Conversation) -> bool:
+        """Whether a turn was sent by a participant who no longer takes part."""
+        sender = turn.actor_id
+        if sender is None or sender == conversation.user_id:
+            return False
+        return not await conversation_access.participates(
+            session, AuthorizationSubject(sender, turn.org_id), conversation.id
+        )
 
     async def register_execution(
         self,

@@ -67,6 +67,12 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --no-build 
 cd business-ui && npx playwright test e2e/sharing.spec.ts
 ```
 
+`e2e/sharing-participants.spec.ts` needs the same stack, started with
+`TEST_GATEWAY_BARRIER_SECONDS=20` so that a message carrying `MULTI_AGENT_BARRIER:<key>` stays
+unanswered long enough; it covers a message refused while another is answered, access withdrawn
+during a participant's own turn, and an agent that a member may not use. It also creates and
+deletes a knowledge base and an agent through the Admin API.
+
 It uses the development realm's `user`, `user2` and `admin`. A newly created organization has
 `conversations.share`; on an installation that existed before the capability, grant it first
 (Admin app, or `provision_org` preview and apply). Remove the overlay's gateway afterwards.
