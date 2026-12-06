@@ -140,7 +140,7 @@ describe("useChat cache invalidation", () => {
     };
     mockUseAppShell.mockReturnValue(createMockAppShell({ activeConversationId: "reopened", setConversations }));
     const conversation = { id: "reopened", title: "Reopened", model: "test", temperature: 0.7, status: "active",
-      lastMessageAt: null, createdAt: "2026-09-08T00:00:00Z", messageCount: 0, tokenCount: 0, costUsd: 0 };
+      lastMessageAt: null, createdAt: "2026-09-08T00:00:00Z", messageCount: 0 };
     vi.mocked(chatApi.getConversation).mockResolvedValueOnce({ conversation, messages: [] });
     const { rerender } = renderHook(() => useChat(), { wrapper: createWrapper(queryClient) });
     await waitFor(() => expect(conversations).toHaveLength(1));
@@ -169,7 +169,7 @@ describe("useChat cache invalidation", () => {
     };
     mockUseAppShell.mockReturnValue(createMockAppShell({ activeConversationId: "reopened", setConversations }));
     const stale = { conversation: { id: "reopened", title: "Reopened", model: "test", temperature: 0.7, status: "active",
-      lastMessageAt: null, createdAt: "2026-09-08T00:00:00Z", messageCount: 0, tokenCount: 0, costUsd: 0 }, messages: [] };
+      lastMessageAt: null, createdAt: "2026-09-08T00:00:00Z", messageCount: 0 }, messages: [] };
     let releaseHistory!: (value: typeof stale) => void;
     const delayedHistory = new Promise<typeof stale>((resolve) => { releaseHistory = resolve; });
     vi.mocked(chatApi.getConversation).mockResolvedValueOnce(stale).mockReturnValue(delayedHistory);
@@ -206,7 +206,7 @@ describe("useChat cache invalidation", () => {
     else unmount();
     await act(async () => {
       releaseCreation({ id: "created", title: "Created", model: "test", temperature: 0.7, status: "active",
-        lastMessageAt: null, createdAt: "2026-09-08T00:00:00Z", messageCount: 0, tokenCount: 0, costUsd: 0 });
+        lastMessageAt: null, createdAt: "2026-09-08T00:00:00Z", messageCount: 0 });
       await pendingCreation;
     });
     expect(chatApi.streamChat).not.toHaveBeenCalled();
@@ -228,8 +228,6 @@ describe("useChat cache invalidation", () => {
       lastMessageAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     });
 
     vi.mocked(chatApi.streamChat).mockReturnValue({ cancel: vi.fn() });
@@ -263,8 +261,6 @@ describe("useChat cache invalidation", () => {
       lastMessageAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     });
 
     let onEventCallback: ((event: SSEEvent) => void) | undefined;
@@ -310,8 +306,6 @@ describe("useChat cache invalidation", () => {
       lastMessageAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     });
     const persisted = {
       id: "persisted-assistant",
@@ -338,8 +332,6 @@ describe("useChat cache invalidation", () => {
         lastMessageAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         messageCount: 2,
-        tokenCount: 2,
-        costUsd: 0,
       },
       messages: [persisted],
     });
@@ -405,8 +397,6 @@ describe("useChat cache invalidation", () => {
       lastMessageAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     });
     const persisted = {
       id: "persisted-old",
@@ -433,8 +423,6 @@ describe("useChat cache invalidation", () => {
         lastMessageAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         messageCount: 2,
-        tokenCount: 2,
-        costUsd: 0,
       },
       messages: [persisted],
     });
@@ -525,8 +513,6 @@ describe("useChat cache invalidation", () => {
       lastMessageAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     });
     let onEventCallback: ((event: SSEEvent) => void) | undefined;
     vi.mocked(chatApi.streamChat).mockImplementation((options) => {
@@ -563,8 +549,6 @@ describe("useChat cache invalidation", () => {
       lastMessageAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     });
     let onOpen: (() => void) | undefined;
     vi.mocked(chatApi.streamChat).mockImplementation((options) => {
@@ -618,8 +602,6 @@ describe("useChat history-reload effect", () => {
         lastMessageAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         messageCount: 1,
-        tokenCount: 0,
-        costUsd: 0,
       },
       messages: [],
     });
@@ -685,8 +667,6 @@ describe("useChat history-reload effect", () => {
         lastMessageAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         messageCount: 1,
-        tokenCount: 0,
-        costUsd: 0,
       },
       messages: [message],
     });
@@ -752,8 +732,6 @@ describe("useChat workflow turns", () => {
       lastMessageAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     });
     vi.mocked(chatApi.streamChat).mockImplementation((options) => {
       onEvent = options.onEvent;
@@ -777,8 +755,7 @@ describe("useChat workflow turns", () => {
       createMockAppShell({ activeConversationId: "conv-workflow", setConversations })
     );
     const conversation = { id: "conv-workflow", title: "Report", model: "gpt-4o-mini", temperature: 0.7,
-      status: "active", lastMessageAt: null, createdAt: "2026-10-11T00:00:00Z", messageCount: 0,
-      tokenCount: 0, costUsd: 0 };
+      status: "active", lastMessageAt: null, createdAt: "2026-10-11T00:00:00Z", messageCount: 0 };
     vi.mocked(chatApi.getConversation).mockResolvedValueOnce({ conversation, messages: [] });
     vi.spyOn(webSourcesApi, "loadSourcesForMessage").mockResolvedValue([]);
     const { result, rerender } = renderHook(() => useChat(), { wrapper: createWrapper(queryClient) });
@@ -947,8 +924,6 @@ describe("useChat workflow turns", () => {
         lastMessageAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         messageCount: 0,
-        tokenCount: 0,
-        costUsd: 0,
       },
       messages: [],
     });
@@ -1029,8 +1004,6 @@ describe("useChat workflow turns", () => {
         lastMessageAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         messageCount: 0,
-        tokenCount: 0,
-        costUsd: 0,
       },
       messages: [],
     });

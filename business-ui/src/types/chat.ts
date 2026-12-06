@@ -25,8 +25,6 @@ export interface ConversationResponse {
   lastMessageAt: string | null;
   createdAt: string;
   messageCount: number;
-  tokenCount: number;
-  costUsd: number;
   // "hermes" once a Hermes Agent session was opened for the conversation.
   agent?: "hermes" | null;
   // The administrator's agent the conversation last ran on.

@@ -58,8 +58,7 @@ async function mockConversation() {
   const { createConversation, getConversation, streamChat } = await import("@/lib/chat-api");
   const conversation = {
     id: "conv-1", title: "New", model: "pro", temperature: 0.7, status: "active",
-    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 0, tokenCount: 0, costUsd: 0,
-  };
+    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 0 };
   vi.mocked(createConversation).mockResolvedValue(conversation);
   vi.mocked(getConversation).mockResolvedValue({ conversation, messages: [] });
   vi.mocked(streamChat).mockReturnValue({ cancel: vi.fn() });

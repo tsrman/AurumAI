@@ -237,8 +237,6 @@ test("real mode: creates conversation and streams assistant content", async () =
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   vi.mocked(getConversation).mockResolvedValueOnce({
     conversation: {
@@ -249,8 +247,6 @@ test("real mode: creates conversation and streams assistant content", async () =
       lastMessageAt: null,
       createdAt: "2026-06-19T10:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     },
     messages: [],
   });
@@ -317,8 +313,6 @@ test("real mode: streamChat's onError finalizes the stuck assistant message", as
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   vi.mocked(getConversation).mockResolvedValueOnce({
     conversation: {
@@ -329,8 +323,6 @@ test("real mode: streamChat's onError finalizes the stuck assistant message", as
       lastMessageAt: null,
       createdAt: "2026-06-19T10:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     },
     messages: [],
   });
@@ -382,8 +374,6 @@ test("real mode: sending while a previous turn is still streaming cancels it on 
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   vi.mocked(getConversation).mockResolvedValue({
     conversation: {
@@ -394,8 +384,6 @@ test("real mode: sending while a previous turn is still streaming cancels it on 
       lastMessageAt: null,
       createdAt: "2026-06-19T10:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     },
     messages: [],
   });
@@ -456,10 +444,7 @@ test("real mode: a second tool-calls event keeps the earlier card and its result
     status: "active" as const,
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
-    messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
-  };
+    messageCount: 0 };
   const { createConversation, getConversation, streamChat } = await import("@/lib/chat-api");
   vi.mocked(createConversation).mockResolvedValueOnce(conversation);
   vi.mocked(getConversation).mockResolvedValueOnce({ conversation, messages: [] });
@@ -531,8 +516,6 @@ test("real mode: correlates tool-result by call_id", async () => {
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   vi.mocked(getConversation).mockResolvedValueOnce({
     conversation: {
@@ -543,8 +526,6 @@ test("real mode: correlates tool-result by call_id", async () => {
       lastMessageAt: null,
       createdAt: "2026-06-19T10:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     },
     messages: [],
   });
@@ -612,8 +593,6 @@ test("real mode: image tool results attach their ids to the answer", async () =>
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   vi.mocked(getConversation).mockResolvedValueOnce({
     conversation: {
@@ -624,8 +603,6 @@ test("real mode: image tool results attach their ids to the answer", async () =>
       lastMessageAt: null,
       createdAt: "2026-06-19T10:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     },
     messages: [],
   });
@@ -696,10 +673,7 @@ test("real mode: attached image ids go with the user message and show on it", as
     status: "active",
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
-    messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
-  };
+    messageCount: 0 };
   vi.mocked(createConversation).mockResolvedValueOnce(conversation);
   vi.mocked(getConversation).mockResolvedValueOnce({ conversation, messages: [] });
   vi.mocked(streamChat).mockImplementationOnce(() => ({ cancel: vi.fn() }));
@@ -741,8 +715,6 @@ test("real mode: run-command/run-result progress lands in the matching tool row"
     lastMessageAt: null,
     createdAt: "2026-06-19T10:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   vi.mocked(getConversation).mockResolvedValueOnce({
     conversation: {
@@ -753,8 +725,6 @@ test("real mode: run-command/run-result progress lands in the matching tool row"
       lastMessageAt: null,
       createdAt: "2026-06-19T10:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     },
     messages: [],
   });
@@ -839,8 +809,6 @@ test("real mode: web progress uses only the server-safe label", async () => {
     lastMessageAt: null,
     createdAt: "2026-09-07T00:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   vi.mocked(getConversation).mockResolvedValueOnce({
     conversation: {
@@ -851,8 +819,6 @@ test("real mode: web progress uses only the server-safe label", async () => {
       lastMessageAt: null,
       createdAt: "2026-09-07T00:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
     },
     messages: [],
   });
@@ -919,8 +885,7 @@ test("re-rendering with new translator instances does not re-hydrate the convers
   const { getConversation } = await import("@/lib/chat-api");
   const conversation = {
     id: "conv-stable", title: "Stable", model: "pro", temperature: 0.7, status: "active" as const,
-    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 0, tokenCount: 0, costUsd: 0,
-  };
+    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 0 };
   vi.mocked(getConversation).mockReset();
   vi.mocked(getConversation).mockResolvedValue({ conversation, messages: [] });
   const { default: messages } = await import("../../messages/en.json");
@@ -957,8 +922,7 @@ test("hydrating a conversation keeps the images attached to user messages", asyn
   const imageId = "77777777-7777-4777-8777-777777777777";
   const conversation = {
     id: "conv-attached", title: "Attached", model: "pro", temperature: 0.7, status: "active" as const,
-    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 1, tokenCount: 0, costUsd: 0,
-  };
+    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 1 };
   vi.mocked(getConversation).mockReset();
   vi.mocked(getConversation).mockResolvedValue({
     conversation,
@@ -996,7 +960,7 @@ test("hydrating a conversation keeps the agent it runs on", async () => {
   const { getConversation } = await import("@/lib/chat-api");
   const conversation = {
     id: "conv-hermes", title: "Hermes", model: "pro", temperature: 0.7, status: "active" as const,
-    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 0, tokenCount: 0, costUsd: 0,
+    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 0,
     agent: "hermes" as const,
   };
   vi.mocked(getConversation).mockReset();
@@ -1025,8 +989,7 @@ test("a failed turn's reason comes back from the history, marked failed", async 
   const { getConversation } = await import("@/lib/chat-api");
   const conversation = {
     id: "conv-failed", title: "Failed", model: "pro", temperature: 0.7, status: "active" as const,
-    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 2, tokenCount: 0, costUsd: 0,
-  };
+    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 2 };
   vi.mocked(getConversation).mockReset();
   vi.mocked(getConversation).mockResolvedValue({
     conversation,
@@ -1068,7 +1031,7 @@ test("trying a failed turn again in a Hermes conversation asks Hermes again", as
   const { getConversation, streamChat } = await import("@/lib/chat-api");
   const conversation = {
     id: "conv-retry", title: "Retry", model: "pro", temperature: 0.7, status: "active" as const,
-    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 2, tokenCount: 0, costUsd: 0,
+    lastMessageAt: null, createdAt: "2026-06-19T10:00:00Z", messageCount: 2,
     agent: "hermes" as const,
   };
   vi.mocked(getConversation).mockReset();

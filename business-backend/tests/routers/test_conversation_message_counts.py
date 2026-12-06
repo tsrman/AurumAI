@@ -90,3 +90,15 @@ async def test_a_reader_and_their_copy_are_told_the_count(talked) -> None:  # no
     assert copied.status_code == 201, copied.text
     assert copied.json()["data"]["messageCount"] == 6
     assert await _counts(team.friend) == {"Mine": 6}
+
+
+async def test_no_conversation_response_claims_totals_nobody_records(talked) -> None:  # noqa: ANN001
+    team, ids = talked
+    assert (await share(team.owner, ids["Long"], users=[team.friend.id])).status_code == 200
+
+    listed = (await team.owner.http.get("/v1/conversations")).json()["data"]
+    read = (await team.owner.http.get(f"/v1/conversations/{ids['Long']}")).json()["data"]
+    shared = (await team.friend.http.get("/v1/shared-conversations")).json()["data"]
+
+    for row in (*listed, read, *shared):
+        assert not {"tokenCount", "costUsd"} & row.keys()

@@ -50,8 +50,6 @@ test("shows the current temperature and saves an override", async () => {
     lastMessageAt: null,
     createdAt: "2026-09-12T00:00:00Z",
     messageCount: 0,
-    tokenCount: 0,
-    costUsd: 0,
   });
   const onClose = vi.fn();
 

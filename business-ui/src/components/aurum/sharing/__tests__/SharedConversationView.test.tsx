@@ -44,8 +44,6 @@ function conversation(lastMessageAt: string, extra: string[] = []) {
       lastMessageAt,
       createdAt: "2026-12-05T09:00:00Z",
       messageCount: 0,
-      tokenCount: 0,
-      costUsd: 0,
       access: "viewer" as const,
       owner: { id: "u-owner", name: "Olga Owner" },
     },
