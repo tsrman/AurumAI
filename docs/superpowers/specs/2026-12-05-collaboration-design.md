@@ -1,7 +1,7 @@
 # Collaboration between users — design
 
-Status: stage 1 was released in v0.0.13; stage 2 is [planned](../plans/2026-12-06-collaboration-stage2.md);
-stage 3 is not implemented.
+Status: stages 1 and 2 were released in v0.0.13 and v0.0.14; stage 3 is
+[planned](../plans/2026-12-08-collaboration-stage3.md).
 
 ## Scope
 
@@ -11,7 +11,7 @@ Chosen by the product owner on 2026-12-05:
 |---|---|
 | What is collaboration | Viewing another user's conversation, continuing it in a private copy, a shared live conversation, team spaces |
 | Recipients | Users and groups of the same organization. No organization-wide switch, no public or cross-organization links |
-| What a recipient sees | Everything in the conversation, including output produced with the owner's permissions before it was shared. No access to the underlying knowledge base, skill or model. Since stage 2, turns made while it is shared use only what every reader can read |
+| What a recipient sees | Everything in the conversation, including output produced with the owner's permissions before it was shared. No access to the underlying knowledge base, skill or model. Since v0.0.14, turns made while it is shared use only what every reader can read |
 | Snapshot or live | Live: later messages are visible too |
 | Whose permissions and quota run a turn in a shared conversation | The sender's |
 | Hermes Agent conversations | View (and copy) only; writing stays with the owner |
@@ -188,7 +188,7 @@ space_conversations(org_id, space_id, conversation_id -> conversation_identities
 * Putting a conversation into a space is the owner's action and discloses it to every
   member; taking it out ends that.
 * Managers manage members and may remove conversations from the space, not delete them.
-* Who may create a space: a new capability, to be decided with this stage.
+* Who may create a space: a new capability, `spaces.create` (decided on 2026-12-08).
 * Spaces are separate from personal folders; a space's own sub-folders are out of scope.
 * A member's role on a conversation in a space follows the same resolver, so stages 1 and
   2 need no second permission path.
@@ -202,7 +202,9 @@ revoking a share leaves existing copies.
 Stage 1 is planned in [the stage 1 plan](../plans/2026-12-05-collaboration-stage1.md),
 which records what was checked in the code and the smaller open items.
 
-## To verify before stage 2
+## Verified before stage 2
+
+Answered in [the stage 2 plan](../plans/2026-12-06-collaboration-stage2.md):
 
 * Per-user inputs to a turn (settings, custom instructions, memory) and whose apply.
 * Runner and workflow state carried from one turn to the next.
