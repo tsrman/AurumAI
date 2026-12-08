@@ -73,6 +73,17 @@ unanswered long enough; it covers a message refused while another is answered, a
 during a participant's own turn, and an agent that a member may not use. It also creates and
 deletes a knowledge base and an agent through the Admin API.
 
+`e2e/spaces.spec.ts` needs the same stack, with `E2E_POSTGRES_CONTAINER` naming the database
+container (and `E2E_POSTGRES_USER` and `E2E_POSTGRES_DB` if they are not `postgres` and
+`aurum_ai`). `user` manages a space, `user2` is in it through a group as a participant and
+`admin` is a viewer. It covers creating a space and naming its members, putting a conversation
+in with the disclosure, a participant writing, a viewer refused, a member who leaves the group
+losing the space between two requests, a conversation taken out, an agent refused by the
+permission rule, an administrator naming a manager for a space whose manager is gone (that
+step deletes the manager's row in the database; without `E2E_POSTGRES_CONTAINER` it is
+skipped) and deleting the space. It grants `spaces.create` and `conversations.share` to the
+organization if it lacks them.
+
 It uses the development realm's `user`, `user2` and `admin`. A newly created organization has
 `conversations.share`; on an installation that existed before the capability, grant it first
 (Admin app, or `provision_org` preview and apply). Remove the overlay's gateway afterwards.
