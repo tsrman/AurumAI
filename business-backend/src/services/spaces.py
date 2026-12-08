@@ -17,6 +17,7 @@ from src.models.space import Space, SpaceConversation, SpaceMember
 from src.models.user import User
 from src.models.user_group import UserGroup
 from src.services.authorization import authorization_service
+from src.services.conversation_access import named_in_space
 
 MAX_MEMBERS = 200
 
@@ -332,6 +333,38 @@ class SpaceService:
         self._audit(session, actor, space_id, "space.members", _state([member]), [])
         await session.delete(member)
         await session.commit()
+
+    async def of_conversations(
+        self, session: AsyncSession, subject: AuthorizationSubject, conversation_ids: Sequence[UUID]
+    ) -> dict[UUID, tuple[UUID, str]]:
+        """The space of each of these conversations, for those it is not a secret from: the
+        owner, and the members of that space."""
+        if not conversation_ids:
+            return {}
+        rows = (
+            await session.execute(
+                select(SpaceConversation.conversation_id, Space.id, Space.name, Conversation.user_id)
+                .join(Space, (Space.org_id == SpaceConversation.org_id) & (Space.id == SpaceConversation.space_id))
+                .join(
+                    Conversation,
+                    (Conversation.org_id == SpaceConversation.org_id)
+                    & (Conversation.id == SpaceConversation.conversation_id),
+                )
+                .where(SpaceConversation.org_id == subject.org_id, SpaceConversation.conversation_id.in_(conversation_ids))
+            )
+        ).all()
+        mine = set(
+            await session.scalars(
+                select(SpaceMember.space_id).where(
+                    named_in_space(subject), SpaceMember.space_id.in_({row[1] for row in rows})
+                )
+            )
+        )
+        return {
+            conversation: (space, name)
+            for conversation, space, name, owner in rows
+            if owner == subject.user_id or space in mine
+        }
 
     async def put_conversation(
         self, session: AsyncSession, actor: AuthorizationSubject, conversation: Conversation, space_id: UUID

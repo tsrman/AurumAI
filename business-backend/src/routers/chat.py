@@ -36,6 +36,7 @@ from src.schemas.chat import (
 from src.schemas.conversation import (
     AttachedFile,
     ConversationCreate,
+    ConversationSpace,
     ConversationUpdate,
     ConversationResponse,
     MessageResponse,
@@ -154,9 +155,11 @@ def _conv_response(
     folder: uuid.UUID | None = None,
     shared: bool = False,
     messages: int = 0,
+    space: tuple[uuid.UUID, str] | None = None,
 ) -> ConversationResponse:
     return ConversationResponse(
         shared=shared,
+        space=ConversationSpace(id=str(space[0]), name=space[1]) if space else None,
         messageCount=messages,
         id=str(conv.id),
         folderId=str(folder) if folder else None,
@@ -178,6 +181,14 @@ async def _folders_of(
     return await conversation_folder_service.folders_of(session, uuid.UUID(user.org_id or ""), ids)
 
 
+async def _spaces_of(
+    session: AsyncSession, user: UserInfo, ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[uuid.UUID, str]]:
+    from src.services.spaces import space_service
+
+    return await space_service.of_conversations(session, authorization_subject(user), ids)
+
+
 async def _shared_among(session: AsyncSession, user: UserInfo, ids: list[uuid.UUID]) -> set[uuid.UUID]:
     return await conversation_share_service.shared_among(session, uuid.UUID(user.org_id or ""), ids)
 
@@ -193,6 +204,7 @@ async def _one_conversation_response(
     folders = await _folders_of(session, user, [conv.id])
     shared = await _shared_among(session, user, [conv.id])
     counts = await _message_counts(session, user, [conv.id])
+    spaces = await _spaces_of(session, user, [conv.id])
     return _conv_response(
         conv,
         org_default_temperature,
@@ -200,6 +212,7 @@ async def _one_conversation_response(
         folder=folders.get(conv.id),
         shared=conv.id in shared,
         messages=counts.get(conv.id, 0),
+        space=spaces.get(conv.id),
     )
 
 
@@ -1578,6 +1591,7 @@ async def list_conversations(
     folders = await _folders_of(session, user, [c.id for c in conversations])
     shared = await _shared_among(session, user, [c.id for c in conversations])
     counts = await _message_counts(session, user, [c.id for c in conversations])
+    spaces = await _spaces_of(session, user, [c.id for c in conversations])
     return ApiResponse(
         data=[
             _conv_response(
@@ -1587,6 +1601,7 @@ async def list_conversations(
                 folder=folders.get(c.id),
                 shared=c.id in shared,
                 messages=counts.get(c.id, 0),
+                space=spaces.get(c.id),
             )
             for c in conversations
         ],
@@ -1639,6 +1654,7 @@ async def get_conversation(
     )
     shared = set() if viewing else await _shared_among(session, user, [conv.id])
     counts = await _message_counts(session, user, [conv.id])
+    spaces = await _spaces_of(session, user, [conv.id])
     described = _conv_response(
         conv,
         org_default_temperature,
@@ -1646,6 +1662,7 @@ async def get_conversation(
         folder=folders.get(conv.id),
         shared=conv.id in shared,
         messages=counts.get(conv.id, 0),
+        space=spaces.get(conv.id),
     ).model_dump()
     shown = [_msg_response(m, authors.get(m.user_id) if m.role == "user" and m.user_id else None) for m in messages]
     if viewing:

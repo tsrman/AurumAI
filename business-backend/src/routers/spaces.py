@@ -15,7 +15,13 @@ from src.core.capability_catalog import Capability
 from src.core.dependencies import get_org_db_session
 from src.core.exceptions import PlatformException
 from src.repositories.conversation_repository import conversation_repository
-from src.routers.chat import _conv_response, _get_owned_conversation, _hermes_conversations, _message_counts
+from src.routers.chat import (
+    _conv_response,
+    _get_owned_conversation,
+    _hermes_conversations,
+    _message_counts,
+    _spaces_of,
+)
 from src.schemas.common import ApiResponse, Meta, Pagination
 from src.schemas.conversation_share import SharedGroup, SharedUser
 from src.schemas.space import (
@@ -200,9 +206,12 @@ async def list_space_conversations(
     owners = await names_of(session, subject.org_id, [c.user_id for c in conversations])
     counts = await _message_counts(session, user, ids)
     roles = await conversation_access.roles_of(session, subject, ids)
+    spaces = await _spaces_of(session, user, ids)
     data = []
     for conv in conversations:
-        described = _conv_response(conv, temperature, hermes=conv.id in hermes, messages=counts.get(conv.id, 0)).model_dump()
+        described = _conv_response(
+            conv, temperature, hermes=conv.id in hermes, messages=counts.get(conv.id, 0), space=spaces.get(conv.id)
+        ).model_dump()
         if conv.user_id != subject.user_id:
             described["agentDefinitionId"] = None
         role = roles.get(conv.id)

@@ -123,6 +123,7 @@ export function SidebarConversationItem({
             onDelete={() => onDelete(conversation.id)}
             move={{ conversationId: conversation.id, folderId }}
             share={{ conversationId: conversation.id, shared: conversation.shared ?? false }}
+            space={{ conversationId: conversation.id, space: conversation.space ?? null }}
           />
         </div>
       )}

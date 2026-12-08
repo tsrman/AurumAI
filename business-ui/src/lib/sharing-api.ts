@@ -114,11 +114,19 @@ export async function listSharedConversations(
 /** One small request that tells whether a conversation has moved on. */
 export async function getConversationHead(
   conversationId: string
-): Promise<{ lastMessageAt: string | null; shared?: boolean }> {
+): Promise<{
+  lastMessageAt: string | null;
+  shared?: boolean;
+  space?: { id: string; name: string } | null;
+}> {
   const response = await api
     .get(`conversations/${conversationId}`, { searchParams: { limit: 1 } })
     .json<ApiResponse<ConversationResponse>>();
-  return { lastMessageAt: response.data.lastMessageAt, shared: response.data.shared };
+  return {
+    lastMessageAt: response.data.lastMessageAt,
+    shared: response.data.shared,
+    space: response.data.space ?? null,
+  };
 }
 
 /** The title of a copy in the reader's language, within the length a title may have. */

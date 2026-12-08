@@ -1,5 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { vi } from "vitest";
+import * as sharing from "@/lib/sharing-api";
 import { AppShellProvider } from "@/providers/AppShellProvider";
 import { useAppShell } from "@/hooks/useAppShell";
 import { ChatHeader } from "@/components/aurum/chat/ChatHeader";
@@ -9,9 +11,15 @@ vi.mock("@/providers/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/useModels", () => ({ useModels: () => ({ data: undefined }) }));
 vi.mock("@/hooks/useSettings", () => ({ useSettings: () => ({ data: undefined }) }));
+vi.mock("@/lib/sharing-api", () => ({ getConversationHead: vi.fn() }));
 
 function Wrapper({ children }: { children: React.ReactNode }) {
-  return <AppShellProvider>{children}</AppShellProvider>;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <QueryClientProvider client={client}>
+      <AppShellProvider>{children}</AppShellProvider>
+    </QueryClientProvider>
+  );
 }
 
 function ActiveConversationSpy() {
@@ -53,4 +61,25 @@ test("New chat resets active conversation", () => {
 
   fireEvent.click(screen.getByRole("button", { name: /New chat/i }));
   expect(screen.getByTestId("active-conversation")).toHaveTextContent("null");
+});
+
+test("names the space the open conversation is in and links to it", async () => {
+  vi.mocked(sharing.getConversationHead).mockResolvedValue({
+    lastMessageAt: null,
+    shared: true,
+    space: { id: "s-1", name: "Analytics" },
+  });
+  render(
+    <>
+      <ChatHeader />
+      <ActiveConversationSpy />
+    </>,
+    { wrapper: Wrapper }
+  );
+  expect(screen.queryByRole("link", { name: /Analytics/ })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Set conversation" }));
+
+  const chip = await screen.findByRole("link", { name: "In the space Analytics" });
+  expect(chip).toHaveAttribute("href", "/spaces/s-1");
 });

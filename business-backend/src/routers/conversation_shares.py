@@ -24,6 +24,7 @@ from src.routers.chat import (
     _hermes_conversations,
     _message_counts,
     _readable_conversation,
+    _spaces_of,
 )
 from src.schemas.common import ApiResponse, Meta, Pagination
 from src.schemas.conversation_share import (
@@ -114,10 +115,11 @@ async def list_shared_conversations(
     owners = await names_of(session, subject.org_id, [c.user_id for c in conversations])
     counts = await _message_counts(session, user, [c.id for c in conversations])
     roles = await conversation_access.roles_of(session, subject, [c.id for c in conversations])
+    spaces = await _spaces_of(session, user, [c.id for c in conversations])
     data = []
     for conv in conversations:
         described = _conv_response(
-            conv, temperature, hermes=conv.id in hermes, messages=counts.get(conv.id, 0)
+            conv, temperature, hermes=conv.id in hermes, messages=counts.get(conv.id, 0), space=spaces.get(conv.id)
         ).model_dump()
         described["agentDefinitionId"] = None
         data.append(SharedConversationResponse(**described, owner=owners[conv.user_id], access="participant" if roles[conv.id].value == "participant" else "viewer"))

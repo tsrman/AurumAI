@@ -36,6 +36,13 @@ class ConversationUpdate(BaseModel):
     temperature: Optional[float] = Field(default=None, ge=0, le=2)
 
 
+class ConversationSpace(BaseModel):
+    """The team space a conversation is in, for its owner and the members of that space."""
+
+    id: str
+    name: str
+
+
 class ConversationResponse(BaseModel):
     id: str
     title: Optional[str]
@@ -57,6 +64,7 @@ class ConversationResponse(BaseModel):
     folderId: Optional[str] = None
     # Whether the owner shares it with anyone; always false for everybody else.
     shared: bool = False
+    space: Optional[ConversationSpace] = None
 
 
 class AttachedFile(BaseModel):

@@ -33,6 +33,8 @@ export interface ConversationResponse {
   folderId?: string | null;
   // Whether the owner shares it with anyone; always false for everybody else.
   shared?: boolean;
+  // The team space it is in: told to its owner and to the members of that space.
+  space?: { id: string; name: string } | null;
   // Present where one conversation is read.
   access?: "owner" | "viewer" | "participant";
   owner?: PersonName | null;

@@ -265,3 +265,23 @@ async def test_a_member_may_start_a_turn_only_as_a_participant(spaces: Team) -> 
     assert [await access.may_send(spaces.db, subject(p), row) for p in (spaces.owner, spaces.friend, spaces.member, spaces.stranger)] == [
         True, True, False, False,
     ]
+
+
+async def test_a_conversation_says_which_space_it_is_in_to_its_owner_and_the_members_only(spaces: Team) -> None:
+    conv, space = await _placed(spaces, viewers=[spaces.friend.id])
+    await share(spaces.owner, conv, users=[spaces.stranger.id])
+    other = await conversation(spaces.owner, "Elsewhere")
+
+    owner = (await spaces.owner.http.get("/v1/conversations")).json()["data"]
+    mine = {row["id"]: row["space"] for row in owner}
+    one = (await spaces.owner.http.get(f"/v1/conversations/{conv}")).json()["data"]
+    member = (await spaces.friend.http.get(f"/v1/conversations/{conv}")).json()["data"]
+    reader = (await spaces.stranger.http.get(f"/v1/conversations/{conv}")).json()["data"]
+    listed = (await spaces.friend.http.get(f"/v1/spaces/{space}/conversations")).json()["data"]
+
+    assert mine[conv] == {"id": space, "name": "Analytics"}
+    assert mine[other] is None
+    assert one["space"] == member["space"] == {"id": space, "name": "Analytics"}
+    # Someone who reads it through a share alone does not learn of a space they are not in.
+    assert reader["space"] is None
+    assert [row["space"] for row in listed] == [{"id": space, "name": "Analytics"}]
