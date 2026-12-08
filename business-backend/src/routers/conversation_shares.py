@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.auth import UserInfo, get_current_user
-from src.core.authorization_dependencies import authorization_subject, require_capability
+from src.core.authorization_dependencies import authorization_subject, require_any_capability, require_capability
 from src.core.capability_catalog import Capability
 from src.core.dependencies import get_org_db_session
 from src.core.exceptions import PlatformException
@@ -77,7 +77,8 @@ async def _listing(session: AsyncSession, org: UUID, conversation_id: UUID) -> A
 @router.get("/share-recipients")
 async def search_share_recipients(
     search: str = Query(max_length=200),
-    user: UserInfo = Depends(require_capability(Capability.CONVERSATIONS_SHARE)),
+    # People are looked up to share a conversation and to fill a space.
+    user: UserInfo = Depends(require_any_capability(Capability.CONVERSATIONS_SHARE, Capability.SPACES_CREATE)),
     session: AsyncSession = Depends(get_org_db_session),
 ) -> ApiResponse[ShareRecipientMatches]:
     needle = search.strip()
