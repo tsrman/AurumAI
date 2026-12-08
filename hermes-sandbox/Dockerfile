@@ -73,9 +73,9 @@ RUN ln -s /opt/hermes/hermes /usr/local/bin/hermes
 # version and both hashes (see README.md).
 FROM base AS hsr-agent
 ARG TARGETARCH
-ARG HSR_VERSION=0.7.31
-ARG HSR_SHA256_AMD64=2d715985faab29eb4cf5b9e098c81813c08ab651c2bed51bcc050ce8c540a46c
-ARG HSR_SHA256_ARM64=0fefc64f19ea74090343c6cd607fd42070dbafa067606b81dea17e33fddc6e7d
+ARG HSR_VERSION=0.7.35
+ARG HSR_SHA256_AMD64=e38b621806782ce924517671e6224b35b9680d806388f22eeb2fe39e2135a8ba
+ARG HSR_SHA256_ARM64=b6dd0f93836cc7a429646588ff6df247f64e14f1afc10b14fd31f14e80698475
 RUN case "${TARGETARCH:-amd64}" in \
         amd64) arch=x86_64 sha256="${HSR_SHA256_AMD64}" ;; \
         arm64) arch=aarch64 sha256="${HSR_SHA256_ARM64}" ;; \

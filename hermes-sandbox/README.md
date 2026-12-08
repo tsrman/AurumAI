@@ -48,7 +48,12 @@ the same name. The variant differs as follows.
   workspaces). If the migration fails, the database is left as it was and runs in
   that sandbox fail with `hsr`'s read-only schema error.
 
-Checked with `hsr` 0.7.31: the sandbox acceptance passes, and in 40-turn conversations sent straight
+Checked with `hsr` 0.7.35: the sandbox acceptance (`HERMES_SANDBOX_RUNTIME=hsr ./smoke-test-hermes-sandbox.sh`)
+passes, with the deterministic test gateway. The checks below were made with 0.7.31 and not repeated.
+Since 0.7.31 `hsr` also gained a per-read HTTP timeout with a configurable `model.timeout`, live
+tool-call progress while streaming, and gateways and servers the platform does not use.
+
+Checked with `hsr` 0.7.31: in 40-turn conversations sent straight
 to the Runs API with one real model (`deepseek-flash-1017`), compression forced by a low
 `compression.threshold_tokens` kept the planted facts. `hsr` reuses an earlier summary there: two runs
 at 30,000 tokens made 16 summary calls each (28 with 0.7.30) and two at 50,000 made one each (12).
