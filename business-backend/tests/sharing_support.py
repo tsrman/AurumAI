@@ -27,6 +27,7 @@ from src.routers import (
     conversation_shares,
     hermes_previews,
     questions,
+    spaces,
     turns,
     web_sources,
 )
@@ -39,6 +40,7 @@ ROUTERS = (
     conversation_images,
     hermes_previews,
     questions,
+    spaces,
     turns,
     web_sources,
 )

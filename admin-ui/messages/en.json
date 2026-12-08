@@ -495,6 +495,10 @@
         "label": "Manage sharing",
         "description": "Grant others access to resources. Requires the administrator role as well."
       },
+      "spaces_create": {
+        "label": "Create spaces",
+        "description": "Create team spaces: shared folders whose members read and write the conversations put there."
+      },
       "web_access": {
         "label": "Access the web",
         "description": "Search and read public web pages through the platform's isolated web service. Where the organization allows it, Hermes Agent sandboxes can also reach the public internet."

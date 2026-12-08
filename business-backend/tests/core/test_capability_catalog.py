@@ -18,6 +18,7 @@ def test_default_catalog_exposes_the_approved_capabilities_in_stable_order() -> 
         "conversations.share",
         "images.generate",
         "sharing.manage",
+        "spaces.create",
         "web.access",
         "workspace.agents.create",
         "workspace.knowledge.create",

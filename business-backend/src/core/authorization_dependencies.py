@@ -57,3 +57,24 @@ def require_capability(
         return user
 
     return checker
+
+
+def require_any_capability(
+    *capabilities: Capability,
+) -> Callable[..., Awaitable[UserInfo]]:
+    """For a route that either of several capabilities opens. The refusal names the first."""
+
+    async def checker(
+        user: UserInfo = Depends(get_current_user),
+        session: AsyncSession = Depends(get_org_db_session),
+    ) -> UserInfo:
+        subject = authorization_subject(user)
+        held = await authorization_service.effective_capabilities(session, subject)
+        if not any(capability in held for capability in capabilities):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Missing capability: {capabilities[0].value}",
+            )
+        return user
+
+    return checker
