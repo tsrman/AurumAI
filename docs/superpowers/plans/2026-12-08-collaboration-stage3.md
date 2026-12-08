@@ -32,7 +32,7 @@ Decided on 2026-12-08, on the recommendations of the product owner's question li
 ## Model
 
 ```text
-spaces(id, org_id, name, created_by -> users SET NULL, created_at)
+spaces(id, org_id, name, created_by (plain column), created_at)
 space_members(id, org_id, space_id -> spaces CASCADE,
               user_id -> users CASCADE | group_id -> groups CASCADE,
               role 'manager' | 'participant' | 'viewer', created_by, created_at)
@@ -103,7 +103,8 @@ Each task is test-first. Release after the fourth.
 * Refusals carry codes: `space_not_member`, `conversation_in_space`, `space_not_found`.
 * `GET /v1/spaces/{id}/conversations` for members: the conversations of the space by latest
   activity, with `owner`, `access` and `shared`, as `GET /v1/shared-conversations` does.
-* Audit: put and removed. Deleting the conversation removes the row.
+* Audit: `space.add` and `space.remove` on the conversation. A deleted conversation keeps its row,
+  as its shares do, and is neither read through the space nor counted in it.
 * Tests: owner only, manager removal, a conversation in one space only, the archive purge and
   restore leave the membership.
 
@@ -123,8 +124,8 @@ Each task is test-first. Release after the fourth.
 * `AccessGrantRepository._is_member` adds the members of the conversation's space, people
   and groups, as of this request.
 * Adding a person to a space changes what the turns of every conversation in it may use,
-  from that request on; the response of the member update lists the number of conversations
-  concerned so that the interface can say so.
+  from that request on. The interface says so before saving, from the space's
+  `conversationCount`; the member update's response is unchanged.
 * Tests: a member without access to an agent's knowledge base makes the agent refuse in the
   space's conversation, an administrator among the members restricts nothing, a member
   removed lifts the limit, and a participant's turn in a space runs as the sender.

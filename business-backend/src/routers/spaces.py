@@ -3,10 +3,10 @@ where conversations are read, not here."""
 
 import uuid
 from datetime import datetime, timezone
-from typing import NoReturn
+from typing import Literal, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.auth import UserInfo
@@ -14,10 +14,22 @@ from src.core.authorization_dependencies import authorization_subject, require_c
 from src.core.capability_catalog import Capability
 from src.core.dependencies import get_org_db_session
 from src.core.exceptions import PlatformException
-from src.schemas.common import ApiResponse, Meta
+from src.repositories.conversation_repository import conversation_repository
+from src.routers.chat import _conv_response, _get_owned_conversation, _hermes_conversations, _message_counts
+from src.schemas.common import ApiResponse, Meta, Pagination
 from src.schemas.conversation_share import SharedGroup, SharedUser
-from src.schemas.space import SpaceMemberResponse, SpaceMembers, SpaceName, SpaceResponse
-from src.services.spaces import MemberRow, SpaceError, SpaceRoleConflict, SpaceView, space_service
+from src.schemas.space import (
+    SpaceConversationResponse,
+    SpaceMemberResponse,
+    SpaceMembers,
+    SpaceName,
+    SpaceRef,
+    SpaceResponse,
+)
+from src.services.conversation_access import conversation_access
+from src.services.organization_model_settings import organization_model_settings_service
+from src.services.people import names_of
+from src.services.spaces import MemberRow, SpaceError, SpaceNotFound, SpaceRoleConflict, SpaceView, space_service
 
 router = APIRouter()
 
@@ -162,6 +174,75 @@ async def remove_space_member(
 ) -> Response:
     try:
         await space_service.remove_member(session, authorization_subject(user), space_id, member_id)
+    except SpaceError as error:
+        refuse(error)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/spaces/{space_id}/conversations")
+async def list_space_conversations(
+    space_id: UUID,
+    limit: int = Query(default=20, ge=1, le=100),
+    cursor: UUID | None = None,
+    user: UserInfo = Depends(require_capability(Capability.CHAT_SEND)),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[list[SpaceConversationResponse]]:
+    """The conversations in a space, by latest activity, each with the caller's access to it."""
+    subject = authorization_subject(user)
+    if await space_service.role_of(session, subject, space_id) is None:
+        refuse(SpaceNotFound())
+    conversations, has_more = await conversation_repository.list_in_space(
+        session, subject.org_id, space_id, limit, str(cursor) if cursor else None
+    )
+    ids = [c.id for c in conversations]
+    temperature = await organization_model_settings_service.default_temperature(session, subject.org_id)
+    hermes = await _hermes_conversations(session, user.org_id or "", ids)
+    owners = await names_of(session, subject.org_id, [c.user_id for c in conversations])
+    counts = await _message_counts(session, user, ids)
+    roles = await conversation_access.roles_of(session, subject, ids)
+    data = []
+    for conv in conversations:
+        described = _conv_response(conv, temperature, hermes=conv.id in hermes, messages=counts.get(conv.id, 0)).model_dump()
+        if conv.user_id != subject.user_id:
+            described["agentDefinitionId"] = None
+        role = roles.get(conv.id)
+        access: Literal["owner", "participant", "viewer"] = (
+            "owner" if conv.user_id == subject.user_id else "participant" if role and role.value == "participant" else "viewer"
+        )
+        data.append(SpaceConversationResponse(**described, owner=owners[conv.user_id], access=access))
+    return ApiResponse(
+        data=data,
+        meta=_meta(),
+        pagination=Pagination(cursor=str(conversations[-1].id) if conversations and has_more else None, hasMore=has_more),
+    )
+
+
+@router.put("/conversations/{conversation_id}/space")
+async def put_conversation_in_space(
+    conversation_id: str,
+    data: SpaceRef,
+    user: UserInfo = Depends(require_capability(Capability.CHAT_SEND)),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[SpaceResponse]:
+    """The owner puts a conversation in a space, which every member of it then reads."""
+    conv = await _get_owned_conversation(session, conversation_id, user, write=True)
+    subject = authorization_subject(user)
+    try:
+        await space_service.put_conversation(session, subject, conv, data.spaceId)
+        view = await space_service.get(session, subject, data.spaceId)
+    except SpaceError as error:
+        refuse(error)
+    return ApiResponse(data=space_response(view), meta=_meta())
+
+
+@router.delete("/conversations/{conversation_id}/space", status_code=status.HTTP_204_NO_CONTENT)
+async def take_conversation_out_of_space(
+    conversation_id: UUID,
+    user: UserInfo = Depends(require_capability(Capability.CHAT_SEND)),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> Response:
+    try:
+        await space_service.take_out(session, authorization_subject(user), conversation_id)
     except SpaceError as error:
         refuse(error)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

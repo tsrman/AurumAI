@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from src.schemas.conversation import ConversationResponse, PersonName
 from src.schemas.conversation_share import SharedGroup, SharedUser
 
 SpaceRole = Literal["manager", "participant", "viewer"]
@@ -50,3 +51,16 @@ class SpaceMemberResponse(BaseModel):
     user: Optional[SharedUser] = None
     group: Optional[SharedGroup] = None
     createdAt: str
+
+
+class SpaceRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    spaceId: UUID
+
+
+class SpaceConversationResponse(ConversationResponse):
+    """A conversation of a space as a member sees it."""
+
+    access: Literal["owner", "participant", "viewer"]
+    owner: PersonName

@@ -14,6 +14,7 @@ from src.core.authorization_types import (
 )
 from src.core.capability_catalog import Capability
 from src.models.conversation_share import ConversationShare
+from src.models.space import SpaceConversation
 from src.repositories.access_grant_repository import (
     AccessGrantRepository,
     access_grant_repository,
@@ -61,6 +62,16 @@ class AuthorizationService:
             )
             .limit(1)
         )
+        if shared is None:
+            # A conversation in a space is read by the space's members.
+            shared = await session.scalar(
+                select(SpaceConversation.conversation_id)
+                .where(
+                    SpaceConversation.org_id == subject.org_id,
+                    SpaceConversation.conversation_id == conversation_id,
+                )
+                .limit(1)
+            )
         return subject if shared is None else replace(subject, shared_conversation=conversation_id)
 
     async def effective_capabilities(

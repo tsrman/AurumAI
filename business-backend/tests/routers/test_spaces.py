@@ -1,50 +1,20 @@
 """Team spaces: who creates one, who sees it, and who belongs to it with which role."""
 
-import httpx
 import pytest
 from sqlalchemy import select
 
 from src.core.capability_catalog import Capability
 from src.models.authorization_audit_event import AuthorizationAuditEvent
 from tests.sharing_support import Person, Team, code, grant
+from tests.sharing_support import create_space as _create
+from tests.sharing_support import make_space as _space
+from tests.sharing_support import space_members as _members
 
 
 @pytest.fixture
 async def spaces(team: Team) -> Team:
     await grant(team.db, team.org, Capability.SPACES_CREATE)
     return team
-
-
-async def _create(person: Person, name: str = "Analytics") -> httpx.Response:
-    return await person.http.post("/v1/spaces", json={"name": name})
-
-
-async def _space(person: Person, name: str = "Analytics") -> str:
-    made = await _create(person, name)
-    assert made.status_code == 201, made.text
-    return str(made.json()["data"]["id"])
-
-
-async def _members(
-    person: Person,
-    space: str,
-    *,
-    managers=(),
-    participants=(),
-    participant_groups=(),
-    viewers=(),
-    viewer_groups=(),
-) -> httpx.Response:  # noqa: ANN001
-    return await person.http.put(
-        f"/v1/spaces/{space}/members",
-        json={
-            "managerUserIds": list(managers),
-            "participantUserIds": list(participants),
-            "participantGroupIds": list(participant_groups),
-            "viewerUserIds": list(viewers),
-            "viewerGroupIds": list(viewer_groups),
-        },
-    )
 
 
 async def _listed(person: Person) -> list[dict]:

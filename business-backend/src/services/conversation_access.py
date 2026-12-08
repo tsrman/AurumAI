@@ -23,6 +23,7 @@ from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
 from src.models.data_identity import ConversationIdentity
 from src.models.interaction import InteractionTurn
+from src.models.space import SpaceConversation, SpaceMember
 from src.models.user_group import UserGroup
 from src.services.authorization import authorization_service
 
@@ -48,6 +49,25 @@ def shared_with(subject: AuthorizationSubject) -> ColumnElement[bool]:
     return (ConversationShare.org_id == subject.org_id) & or_(
         ConversationShare.user_id == subject.user_id, ConversationShare.group_id.in_(groups)
     )
+
+
+def named_in_space(subject: AuthorizationSubject) -> ColumnElement[bool]:
+    """The space memberships that name this person, directly or through a group."""
+    groups = select(UserGroup.group_id).where(UserGroup.user_id == subject.user_id)
+    return (SpaceMember.org_id == subject.org_id) & or_(
+        SpaceMember.user_id == subject.user_id, SpaceMember.group_id.in_(groups)
+    )
+
+
+def in_my_spaces(subject: AuthorizationSubject) -> ColumnElement[bool]:
+    """The conversations that are in a space this person belongs to."""
+    return SpaceConversation.space_id.in_(select(SpaceMember.space_id).where(named_in_space(subject))) & (
+        SpaceConversation.org_id == subject.org_id
+    )
+
+
+# A manager of a space writes in its conversations as a participant does, no more.
+SPACE_ROLE = {"manager": "participant", "participant": "participant", "viewer": "viewer"}
 
 
 class ConversationAccessService:
@@ -177,8 +197,13 @@ class ConversationAccessService:
                 shared_with(subject), ConversationShare.conversation_id.in_(conversation_ids)
             )
         )
+        placed = await session.execute(
+            select(SpaceConversation.conversation_id, SpaceMember.role)
+            .join(SpaceMember, (SpaceMember.org_id == SpaceConversation.org_id) & (SpaceMember.space_id == SpaceConversation.space_id))
+            .where(named_in_space(subject), SpaceConversation.conversation_id.in_(conversation_ids))
+        )
         found: dict[UUID, ConversationRole] = {}
-        for conversation_id, role in rows:
+        for conversation_id, role in [*rows, *((c, SPACE_ROLE[r]) for c, r in placed)]:
             if role == "participant" or conversation_id not in found:
                 found[conversation_id] = ConversationRole(role)
         return found
@@ -186,6 +211,11 @@ class ConversationAccessService:
     async def _share_role(
         self, session: AsyncSession, subject: AuthorizationSubject, conversation_id: UUID
     ) -> ConversationRole | None:
+        active = (
+            (ConversationIdentity.org_id == subject.org_id)
+            & (ConversationIdentity.id == conversation_id)
+            & (ConversationIdentity.lifecycle == "active")
+        )
         roles = set(
             await session.scalars(
                 select(ConversationShare.role)
@@ -194,13 +224,23 @@ class ConversationAccessService:
                     (ConversationIdentity.org_id == ConversationShare.org_id)
                     & (ConversationIdentity.id == ConversationShare.conversation_id),
                 )
-                .where(
-                    shared_with(subject),
-                    ConversationShare.conversation_id == conversation_id,
-                    ConversationIdentity.lifecycle == "active",
-                )
+                .where(shared_with(subject), ConversationShare.conversation_id == conversation_id, active)
             )
         )
+        in_spaces = await session.scalars(
+            select(SpaceMember.role)
+            .join(
+                SpaceConversation,
+                (SpaceConversation.org_id == SpaceMember.org_id) & (SpaceConversation.space_id == SpaceMember.space_id),
+            )
+            .join(
+                ConversationIdentity,
+                (ConversationIdentity.org_id == SpaceConversation.org_id)
+                & (ConversationIdentity.id == SpaceConversation.conversation_id),
+            )
+            .where(named_in_space(subject), SpaceConversation.conversation_id == conversation_id, active)
+        )
+        roles |= {SPACE_ROLE[role] for role in in_spaces}
         if "participant" in roles:
             return ConversationRole.PARTICIPANT
         return ConversationRole.VIEWER if roles else None
