@@ -9,12 +9,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.authorization_types import AuthorizationSubject
+from src.core.capability_catalog import Capability
 from src.models.authorization_audit_event import AuthorizationAuditEvent
 from src.models.conversation import Conversation
 from src.models.group import Group
 from src.models.space import Space, SpaceConversation, SpaceMember
 from src.models.user import User
 from src.models.user_group import UserGroup
+from src.services.authorization import authorization_service
 
 MAX_MEMBERS = 200
 
@@ -58,6 +60,24 @@ class SpaceMemberLimit(SpaceError):
 class SpaceRoleConflict(SpaceError):
     code = "space_role_conflict"
     message = "A user or group has one role in a space"
+
+
+class SpaceNotAMember(SpaceError):
+    status = 403
+    code = "space_not_member"
+    message = "Only a manager or participant of the space may put a conversation in it"
+
+
+class SpaceConversationNotAllowed(SpaceError):
+    status = 403
+    code = "space_conversation_not_allowed"
+    message = "Missing capability: conversations.share"
+
+
+class ConversationInSpace(SpaceError):
+    status = 409
+    code = "conversation_in_space"
+    message = "The conversation is in another space; take it out first"
 
 
 class SpaceLastManager(SpaceError):
@@ -312,6 +332,87 @@ class SpaceService:
         self._audit(session, actor, space_id, "space.members", _state([member]), [])
         await session.delete(member)
         await session.commit()
+
+    async def put_conversation(
+        self, session: AsyncSession, actor: AuthorizationSubject, conversation: Conversation, space_id: UUID
+    ) -> None:
+        """The owner's act, which discloses the conversation to every member. The caller holds
+        the conversation's write fence."""
+        role = await self.role_of(session, actor, space_id)
+        if role is None:
+            raise SpaceNotFound
+        if role == "viewer":
+            raise SpaceNotAMember
+        if not await authorization_service.has_capability(session, actor, Capability.CONVERSATIONS_SHARE):
+            raise SpaceConversationNotAllowed
+        space = await session.scalar(
+            select(Space).where(Space.org_id == actor.org_id, Space.id == space_id).with_for_update()
+        )
+        if space is None:
+            raise SpaceNotFound
+        placed = await session.scalar(
+            select(SpaceConversation).where(
+                SpaceConversation.org_id == actor.org_id, SpaceConversation.conversation_id == conversation.id
+            )
+        )
+        if placed is not None:
+            if placed.space_id == space_id:
+                return
+            raise ConversationInSpace
+        session.add(
+            SpaceConversation(
+                org_id=actor.org_id, conversation_id=conversation.id, space_id=space_id, added_by=actor.user_id
+            )
+        )
+        self._conversation_audit(session, actor, conversation.id, "space.add", [], [{"space_id": str(space_id)}])
+        await session.commit()
+
+    async def take_out(self, session: AsyncSession, actor: AuthorizationSubject, conversation_id: UUID) -> None:
+        """The owner takes their conversation out; a manager takes out any in their space.
+        Anyone else does not learn that it is in one."""
+        placed = await session.scalar(
+            select(SpaceConversation)
+            .where(SpaceConversation.org_id == actor.org_id, SpaceConversation.conversation_id == conversation_id)
+            .with_for_update()
+        )
+        if placed is None:
+            raise SpaceNotFound
+        owner = await session.scalar(
+            select(Conversation.user_id).where(Conversation.org_id == actor.org_id, Conversation.id == conversation_id)
+        )
+        role = await self.role_of(session, actor, placed.space_id)
+        if owner != actor.user_id:
+            if role is None:
+                raise SpaceNotFound
+            if role != "manager":
+                raise SpaceManagerOnly
+        self._conversation_audit(
+            session, actor, conversation_id, "space.remove", [{"space_id": str(placed.space_id)}], []
+        )
+        await session.delete(placed)
+        await session.commit()
+
+    def _conversation_audit(
+        self,
+        session: AsyncSession,
+        actor: AuthorizationSubject,
+        conversation_id: UUID,
+        action: str,
+        before: list[dict[str, str]],
+        after: list[dict[str, str]],
+    ) -> None:
+        session.add(
+            AuthorizationAuditEvent(
+                org_id=actor.org_id,
+                actor_id=actor.user_id,
+                action=action,
+                resource_type="conversation",
+                resource_id=str(conversation_id),
+                before_state=before,
+                after_state=after,
+                correlation_id=uuid.uuid4().hex,
+            )
+        )
 
 
 space_service = SpaceService()

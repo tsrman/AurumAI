@@ -138,3 +138,35 @@ async def share(person: Person, conv: str, *, users=(), groups=(), participants=
 
 def code(response: httpx.Response) -> str:
     return str(response.json()["error"]["code"])
+
+
+async def create_space(person: Person, name: str = "Analytics") -> httpx.Response:
+    return await person.http.post("/v1/spaces", json={"name": name})
+
+
+async def make_space(person: Person, name: str = "Analytics") -> str:
+    made = await create_space(person, name)
+    assert made.status_code == 201, made.text
+    return str(made.json()["data"]["id"])
+
+
+async def space_members(
+    person: Person,
+    space: str,
+    *,
+    managers=(),  # noqa: ANN001
+    participants=(),  # noqa: ANN001
+    participant_groups=(),  # noqa: ANN001
+    viewers=(),  # noqa: ANN001
+    viewer_groups=(),  # noqa: ANN001
+) -> httpx.Response:
+    return await person.http.put(
+        f"/v1/spaces/{space}/members",
+        json={
+            "managerUserIds": list(managers),
+            "participantUserIds": list(participants),
+            "participantGroupIds": list(participant_groups),
+            "viewerUserIds": list(viewers),
+            "viewerGroupIds": list(viewer_groups),
+        },
+    )

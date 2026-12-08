@@ -7,8 +7,9 @@ from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
 from src.models.conversation_folder import ConversationFolderItem
 from src.models.data_identity import ConversationIdentity
+from src.models.space import SpaceConversation
 from src.repositories.base import BaseRepository
-from src.services.conversation_access import shared_with
+from src.services.conversation_access import in_my_spaces, shared_with
 
 
 class ConversationRepository(BaseRepository[Conversation]):
@@ -65,7 +66,31 @@ class ConversationRepository(BaseRepository[Conversation]):
             Conversation.org_id == subject.org_id,
             Conversation.user_id != subject.user_id,
             Conversation.status != "deleted",
-            Conversation.id.in_(select(ConversationShare.conversation_id).where(shared_with(subject))),
+            or_(
+                Conversation.id.in_(select(ConversationShare.conversation_id).where(shared_with(subject))),
+                Conversation.id.in_(select(SpaceConversation.conversation_id).where(in_my_spaces(subject))),
+            ),
+        )
+        return await self._by_activity(session, stmt, limit, cursor)
+
+    async def list_in_space(
+        self,
+        session: AsyncSession,
+        org_id: UUID,
+        space_id: UUID,
+        limit: int = 20,
+        cursor: Optional[str] = None,
+    ) -> Tuple[List[Conversation], bool]:
+        """The conversations in a space, by latest activity. Who may see them is the caller's to check."""
+        stmt = select(Conversation).join(ConversationIdentity, ConversationIdentity.id == Conversation.id).where(
+            ConversationIdentity.lifecycle == "active",
+            Conversation.org_id == org_id,
+            Conversation.status != "deleted",
+            Conversation.id.in_(
+                select(SpaceConversation.conversation_id).where(
+                    SpaceConversation.org_id == org_id, SpaceConversation.space_id == space_id
+                )
+            ),
         )
         return await self._by_activity(session, stmt, limit, cursor)
 

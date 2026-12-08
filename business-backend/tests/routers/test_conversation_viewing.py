@@ -266,6 +266,9 @@ OWNER_ONLY = {
     ("PATCH", "/conversations/{conversation_id}"): {"json": {"title": "Mine now"}},
     ("DELETE", "/conversations/{conversation_id}"): {},
     ("PUT", "/conversations/{conversation_id}/folder"): {"json": {"folderId": None}},
+    # Whoever else may take a conversation out of a space is a manager of that space, not a reader.
+    ("PUT", "/conversations/{conversation_id}/space"): {"json": {"spaceId": str(uuid.uuid4())}},
+    ("DELETE", "/conversations/{conversation_id}/space"): {},
     ("POST", "/conversations/{conversation_id}/attachments"): UPLOAD,
     ("POST", "/conversations/{conversation_id}/images"): UPLOAD,
     ("DELETE", "/conversations/{conversation_id}/images/{image_id}"): {},

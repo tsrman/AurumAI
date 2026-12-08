@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.authorization_types import AuthorizationSubject
@@ -13,6 +13,7 @@ from src.models.authorization_audit_event import AuthorizationAuditEvent
 from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
 from src.models.group import Group
+from src.models.space import SpaceConversation, SpaceMember
 from src.models.user import User
 from src.services.authorization import authorization_service
 
@@ -178,7 +179,21 @@ class ConversationShareService:
             .where(ConversationShare.org_id == org, ConversationShare.conversation_id.in_(conversation_ids))
             .distinct()
         )
-        return set(found)
+        # In a space that has anyone besides the owner: those people read it.
+        placed = await session.scalars(
+            select(SpaceConversation.conversation_id)
+            .join(Conversation, (Conversation.org_id == SpaceConversation.org_id) & (Conversation.id == SpaceConversation.conversation_id))
+            .where(
+                SpaceConversation.org_id == org,
+                SpaceConversation.conversation_id.in_(conversation_ids),
+                exists().where(
+                    SpaceMember.org_id == SpaceConversation.org_id,
+                    SpaceMember.space_id == SpaceConversation.space_id,
+                    or_(SpaceMember.group_id.is_not(None), SpaceMember.user_id != Conversation.user_id),
+                ),
+            )
+        )
+        return set(found) | set(placed)
 
     async def list(self, session: AsyncSession, org: UUID, conversation_id: UUID) -> list[ShareRow]:
         rows = await session.execute(

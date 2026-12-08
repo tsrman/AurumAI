@@ -16,6 +16,7 @@ from src.core.authorization_types import (
 from src.models.access_grant import AccessGrant
 from src.models.conversation import Conversation
 from src.models.conversation_share import ConversationShare
+from src.models.space import SpaceConversation, SpaceMember
 from src.models.knowledge_base import KnowledgeBase
 from src.models.skill import Skill
 from src.models.user import User
@@ -150,7 +151,24 @@ class AccessGrantRepository:
                 ConversationShare.conversation_id == conversation,
             )
         )
-        return or_(user_id.in_(owner), user_id.in_(named), user_id.in_(grouped))
+        space = select(SpaceConversation.space_id).where(
+            SpaceConversation.org_id == subject.org_id, SpaceConversation.conversation_id == conversation
+        )
+        space_named = select(SpaceMember.user_id).where(
+            SpaceMember.org_id == subject.org_id, SpaceMember.space_id.in_(space), SpaceMember.user_id.is_not(None)
+        )
+        space_grouped = (
+            select(UserGroup.user_id)
+            .join(SpaceMember, SpaceMember.group_id == UserGroup.group_id)
+            .where(SpaceMember.org_id == subject.org_id, SpaceMember.space_id.in_(space))
+        )
+        return or_(
+            user_id.in_(owner),
+            user_id.in_(named),
+            user_id.in_(grouped),
+            user_id.in_(space_named),
+            user_id.in_(space_grouped),
+        )
 
     def _every_member_reads(
         self,
