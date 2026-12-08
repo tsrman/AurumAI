@@ -1,7 +1,7 @@
 # Collaboration between users — design
 
 Status: stages 1 and 2 were released in v0.0.13 and v0.0.14; stage 3 is
-[planned](../plans/2026-12-08-collaboration-stage3.md).
+[implemented](../plans/2026-12-08-collaboration-stage3.md) for the next release.
 
 ## Scope
 
@@ -180,9 +180,13 @@ to outside systems, are in the stage 2 plan.
 
 ```text
 spaces(org_id, id, name, created_by)
-space_members(org_id, space_id, principal_type, principal_id, role: manager|participant|viewer)
-space_conversations(org_id, space_id, conversation_id -> conversation_identities)
+space_members(org_id, id, space_id, user_id | group_id, role: manager|participant|viewer)
+space_conversations(org_id, conversation_id -> conversation_identities, space_id)
 ```
+
+As built: a member is one person or one group per row (a CHECK says exactly one, and a group
+is never a manager); a conversation is in a space through its identity, so an archive purge
+and restore leave it there.
 
 * A conversation belongs to at most one space and keeps its owner.
 * Putting a conversation into a space is the owner's action and discloses it to every
@@ -191,7 +195,13 @@ space_conversations(org_id, space_id, conversation_id -> conversation_identities
 * Who may create a space: a new capability, `spaces.create` (decided on 2026-12-08).
 * Spaces are separate from personal folders; a space's own sub-folders are out of scope.
 * A member's role on a conversation in a space follows the same resolver, so stages 1 and
-  2 need no second permission path.
+  2 need no second permission path. Manager and participant of a space are participants of
+  its conversations, a viewer is a viewer; with shares the strongest role wins.
+* The stage 2 rule is unchanged: a turn uses only what the owner and every reader may use,
+  and the readers include every member of the space, groups as they are at that request. A
+  new member reads the whole history.
+* Administrators see spaces with sizes and members, can remove a member, name a manager and
+  delete a space, never titles or content.
 
 ## Smaller decisions
 

@@ -47,6 +47,7 @@ from src.services.skill_grant_provisioning import (
 DEFAULT_ORGANIZATION_CAPABILITIES: tuple[Capability, ...] = (
     Capability.CHAT_SEND,
     Capability.CONVERSATIONS_SHARE,
+    Capability.SPACES_CREATE,
 )
 
 

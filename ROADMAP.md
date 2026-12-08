@@ -12,7 +12,8 @@ Detailed fresh verification belongs in the release report and CI.
   paginated persistent history.
 - Personal conversation folders, and sharing a conversation with users and groups for
   reading, for writing in together as participants whose turns run with their own access,
-  or for continuing in a private copy.
+  or for continuing in a private copy; team spaces, where people and groups with a role
+  each (manager, participant, viewer) read and write the conversations put there.
 - MCP skills, uploaded multi-round code skills and sandbox isolation.
 - Knowledge bases, attachments, document parsing/indexing and hybrid retrieval.
 - Durable multi-agent DAG workflows, versioned templates, routing, conditional

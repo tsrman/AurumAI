@@ -406,6 +406,11 @@ rule: membership references the registry rather than being a column of `conversa
 it survives archive purge and the archive format does not change. Both tables are under
 forced RLS, and their composite foreign keys include the owner.
 
+Team spaces (`spaces`, `space_members`, `space_conversations`) follow it too: a conversation's
+space is keyed to the registry, so an archive purge and restore leave it in its space, and the
+three tables are under forced RLS with composite organization keys. A member is one user or
+one group per row, and a group is never a manager.
+
 Two rules follow for anyone writing queries against these tables:
 
 * A `messages` query must bound `created_at`; the history read uses the conversation's

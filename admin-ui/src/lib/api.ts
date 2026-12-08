@@ -1018,3 +1018,67 @@ export async function getConversationShares(cursor?: string) {
 export async function revokeConversationShare(shareId: string): Promise<void> {
   await api.delete(`admin/conversation-shares/${shareId}`);
 }
+
+export interface AdminSpace {
+  id: string;
+  name: string;
+  creator: SharePerson | null;
+  memberCount: number;
+  managerCount: number;
+  conversationCount: number;
+  createdAt: string;
+}
+
+export interface AdminSpaceMember {
+  id: string;
+  role: "manager" | "participant" | "viewer";
+  user: SharePerson | null;
+  group: { id: string; name: string } | null;
+  createdAt: string;
+}
+
+const SPACE_REFUSALS: Record<string, string> = {
+  space_last_manager: "spaces.lastManager",
+  space_not_found: "spaces.notFound",
+  space_member_not_found: "spaces.memberNotFound",
+};
+
+async function explainSpaceRefusal<T>(promise: Promise<T>): Promise<T> {
+  try {
+    return await promise;
+  } catch (err) {
+    if (err instanceof HTTPError) {
+      const code = await err.response
+        .clone()
+        .json()
+        .then((body: { error?: { code?: unknown } }) => body.error?.code)
+        .catch(() => undefined);
+      if (typeof code === "string" && code in SPACE_REFUSALS) throw new LocalizedError(SPACE_REFUSALS[code]);
+    }
+    throw err;
+  }
+}
+
+export async function getAdminSpaces(cursor?: string) {
+  return (
+    await api.get("admin/spaces", { searchParams: cursor ? { cursor } : {} })
+  ).json<ApiResponse<AdminSpace[]> & { pagination: { hasMore: boolean; cursor?: string | null } }>();
+}
+
+export async function getAdminSpaceMembers(spaceId: string): Promise<AdminSpaceMember[]> {
+  return (
+    await explainSpaceRefusal(api.get(`admin/spaces/${spaceId}/members`).json<ApiResponse<AdminSpaceMember[]>>())
+  ).data;
+}
+
+export async function nameSpaceManager(spaceId: string, userId: string): Promise<void> {
+  await explainSpaceRefusal(api.post(`admin/spaces/${spaceId}/managers`, { json: { userId } }));
+}
+
+export async function removeSpaceMember(spaceId: string, memberId: string): Promise<void> {
+  await explainSpaceRefusal(api.delete(`admin/spaces/${spaceId}/members/${memberId}`));
+}
+
+export async function deleteAdminSpace(spaceId: string): Promise<void> {
+  await explainSpaceRefusal(api.delete(`admin/spaces/${spaceId}`));
+}

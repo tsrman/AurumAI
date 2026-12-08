@@ -1,6 +1,6 @@
 # Collaboration, stage 3: team spaces — implementation plan
 
-Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: planned.
+Design: [collaboration design](../specs/2026-12-05-collaboration-design.md). Status: implemented in four pull requests; released after the browser verification below.
 
 **Goal:** a team keeps its conversations in a shared space. People and groups are members of a
 space with a role; every conversation the owner puts there is read, and written in, by the

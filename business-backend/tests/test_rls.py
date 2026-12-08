@@ -942,7 +942,7 @@ async def test_organization_provisioning_runs_under_the_rls_constrained_app_role
                     {"org": org_id},
                 )
             ).all()
-        assert set(capabilities) == {"chat.send", "conversations.share"}
+        assert set(capabilities) == {"chat.send", "conversations.share", "spaces.create"}
         assert set(grants) == {("model", "gpt-4o-mini"), ("skill", str(skill_id))}
 
         # The operator fan-out writes rows for an organization other than the
@@ -1046,7 +1046,7 @@ async def test_provision_org_cli_writes_under_the_rls_constrained_app_role(
                     {"org": org_id},
                 )
             ).scalars().all()
-        assert set(capabilities) == {"chat.send", "conversations.share"}
+        assert set(capabilities) == {"chat.send", "conversations.share", "spaces.create"}
         assert set(models) == {"gpt-4o-mini"}
     finally:
         # The engine is disposed by _run; recreate nothing, just clean up.

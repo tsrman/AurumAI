@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- **Team spaces.** A space holds conversations that its members, people and groups with a
+  role each (manager, participant, viewer), read and write as if the owner had shared them
+  with each. A conversation is put into a space with **Add to space** in its menu, which
+  warns that every member reads the whole history, and taken out again by its owner or a
+  manager. A space manager manages members only and is not the owner of the conversations.
+  The permission rule of shared conversations holds for a space's members too, and roles from
+  shares and spaces add up (the strongest wins). The new section **Spaces** of the chat app
+  lists them with their conversations and members; the conversation header shows its space.
+  Creating a space needs the new capability `spaces.create`, which new organizations and
+  `provision_org --apply` grant and existing ones do not otherwise get. In the Admin app,
+  **People → Team spaces** lists spaces with creator and sizes (never titles or content),
+  removes members, names a manager for a space that has none and deletes a space. API:
+  `/v1/spaces...`, `PUT/DELETE /v1/conversations/{id}/space`, `/v1/admin/spaces...`;
+  conversations carry `space`.
+
 ### Changed
 
 - The experimental `hsr` sandbox image pins `hsr` 0.7.35 (was 0.7.31): a per-read HTTP timeout with a configurable `model.timeout`, and live tool-call progress while streaming. The sandbox acceptance passes with it; the real-model checks of 0.7.31 were not repeated.

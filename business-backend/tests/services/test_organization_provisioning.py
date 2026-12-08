@@ -53,8 +53,16 @@ async def test_a_new_organization_can_send_and_share_chats_and_nothing_else(db) 
             OrganizationCapability.org_id == org.id
         )
     )
-    assert set(rows.scalars()) == {Capability.CHAT_SEND.value, Capability.CONVERSATIONS_SHARE.value}
-    assert DEFAULT_ORGANIZATION_CAPABILITIES == (Capability.CHAT_SEND, Capability.CONVERSATIONS_SHARE)
+    assert set(rows.scalars()) == {
+        Capability.CHAT_SEND.value,
+        Capability.CONVERSATIONS_SHARE.value,
+        Capability.SPACES_CREATE.value,
+    }
+    assert DEFAULT_ORGANIZATION_CAPABILITIES == (
+        Capability.CHAT_SEND,
+        Capability.CONVERSATIONS_SHARE,
+        Capability.SPACES_CREATE,
+    )
 
 
 async def test_every_chat_model_the_gateway_reports_becomes_organization_readable(
@@ -153,5 +161,6 @@ async def test_provisioning_never_revokes_what_an_admin_changed(db) -> None:
     assert set(rows.scalars()) == {
         Capability.CHAT_SEND.value,
         Capability.CONVERSATIONS_SHARE.value,
+        Capability.SPACES_CREATE.value,
         Capability.WORKSPACE_SKILLS_CREATE.value,
     }

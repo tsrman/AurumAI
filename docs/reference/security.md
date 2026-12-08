@@ -35,9 +35,19 @@ operator. The deployment-specific procedures are in
   one person's turn is refused on another person's runner. It is resolved
   on every request, creation and revocation are audited, and an administrator can list and
   revoke shares without reading titles or content.
+- A **team space** is one more way of being named in a conversation: its members, people
+  and groups, read and write the conversations the owner puts in it, with the role the space
+  gives (manager and participant: participant; viewer: viewer), the strongest of the shares
+  and the spaces counting. A space manager manages members and may take a conversation out,
+  but is not the owner and cannot change, rename or delete it. Spaces, their members and
+  placements are tenant-isolated with forced row-level security and composite organization
+  keys, a space is invisible to non-members, and creating one needs `spaces.create`. Putting
+  a conversation in a space discloses its whole history to every member, present and future.
+  Space changes are audited; the administrators' view shows sizes and members, never titles
+  or content.
 - While anyone but its owner can read a conversation, an agent, skill, knowledge base or
-  workflow is usable there only if the owner and every recipient may read it, groups taken
-  as they are at that request; administrators pass for resources of their organization.
+  workflow is usable there only if the owner and every recipient, and every member of the
+  conversation's space, may read it, groups taken as they are at that request; administrators pass for resources of their organization.
   Models and capabilities follow the sender alone. The limit covers browser turns, runner
   and sandbox tokens and workflow steps.
 - A runner token acts for one user. A runner is replaced when another user's turn needs it.
