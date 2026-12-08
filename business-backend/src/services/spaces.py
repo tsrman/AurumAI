@@ -388,7 +388,7 @@ class SpaceService:
             if after is not None:
                 query = query.where(tuple_(Space.created_at, Space.id) < tuple_(*after))
         rows = await session.execute(query.order_by(Space.created_at.desc(), Space.id.desc()).limit(limit + 1))
-        return [tuple(row) for row in rows]  # type: ignore[misc]
+        return [tuple(row) for row in rows]
 
     async def members_as_admin(self, session: AsyncSession, org: UUID, space_id: UUID) -> list[MemberRow]:
         if await session.scalar(select(Space.id).where(Space.org_id == org, Space.id == space_id)) is None:

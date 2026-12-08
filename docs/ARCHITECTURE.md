@@ -101,6 +101,14 @@ table-driven test classifies it. A private copy is a new conversation of the cop
 its own message rows and objects. The interfaces keep a conversation read through a share
 apart from the reader's own chat state.
 
+A team space (`spaces`, `space_members`, `space_conversations`) is a third way to be named in
+a conversation, not a second permission path: the same resolver adds the space's members,
+people and groups, with the role the space gives, and the strongest of the shares and the
+spaces counts. The placement is keyed to the conversation's identity, like a share. A space's
+members also join the readers whom the permission rule for agents, skills, knowledge bases
+and workflows takes into account, and the administrators see spaces without titles or content
+(`routers/admin_spaces.py`).
+
 Service calls use `get_current_user_or_session` and `get_service_db_session`.
 Browser-only `get_current_user`/`get_org_db_session` dependencies must not replace
 those on routers consumed by runner/tool-worker. Service session tokens contain
