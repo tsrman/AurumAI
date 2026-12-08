@@ -117,7 +117,7 @@ jobs:
       # Compose's base image; the shared installer below adds the same pinned
       # pg_partman package before backend migrations.
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg16-bookworm
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
