@@ -75,7 +75,8 @@ retain their own licenses.
   cookie. Agent prompts and model output are not translated.
 - Streaming AI chat with complete paginated history and reload recovery.
 - Conversation folders, and sharing a conversation with users and groups of the
-  organization to read, to write in together, or to continue in a private copy.
+  organization to read, to write in together, or to continue in a private copy; team
+  spaces whose members share the conversations put there.
 - Organization-scoped authorization through capabilities and resource grants,
   live revocation, separate browser audiences and identity-only runner sessions.
 - MCP tools and uploaded code-skill bundles in bounded isolated sandboxes.

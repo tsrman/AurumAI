@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.authorization_types import AuthorizationSubject
@@ -213,9 +213,10 @@ class SpaceService:
             raise SpaceNotFound
         if role != "manager":
             raise SpaceManagerOnly
-        space = await session.scalar(
-            select(Space).where(Space.org_id == actor.org_id, Space.id == space_id).with_for_update()
-        )
+        return await self._locked(session, actor.org_id, space_id)
+
+    async def _locked(self, session: AsyncSession, org: UUID, space_id: UUID) -> Space:
+        space = await session.scalar(select(Space).where(Space.org_id == org, Space.id == space_id).with_for_update())
         if space is None:
             raise SpaceNotFound
         return space
@@ -310,18 +311,25 @@ class SpaceService:
         role = await self.role_of(session, actor, space_id)
         if role is None:
             raise SpaceNotFound
-        space = await session.scalar(
-            select(Space).where(Space.org_id == actor.org_id, Space.id == space_id).with_for_update()
-        )
-        member = await session.scalar(
-            select(SpaceMember).where(
-                SpaceMember.org_id == actor.org_id, SpaceMember.space_id == space_id, SpaceMember.id == member_id
-            )
-        )
-        if space is None or member is None:
-            raise SpaceMemberNotFound
+        member = await self._member_row(session, actor.org_id, space_id, member_id)
         if role != "manager" and member.user_id != actor.user_id:
             raise SpaceManagerOnly
+        await self._drop(session, actor, space_id, member)
+
+    async def _member_row(self, session: AsyncSession, org: UUID, space_id: UUID, member_id: UUID) -> SpaceMember:
+        await self._locked(session, org, space_id)
+        member = await session.scalar(
+            select(SpaceMember).where(
+                SpaceMember.org_id == org, SpaceMember.space_id == space_id, SpaceMember.id == member_id
+            )
+        )
+        if member is None:
+            raise SpaceMemberNotFound
+        return member
+
+    async def _drop(
+        self, session: AsyncSession, actor: AuthorizationSubject, space_id: UUID, member: SpaceMember
+    ) -> None:
         if member.role == "manager":
             managers = await session.scalar(
                 select(func.count()).select_from(SpaceMember).where(
@@ -332,6 +340,96 @@ class SpaceService:
                 raise SpaceLastManager
         self._audit(session, actor, space_id, "space.members", _state([member]), [])
         await session.delete(member)
+        await session.commit()
+
+    async def directory(
+        self, session: AsyncSession, org: UUID, limit: int, cursor: UUID | None
+    ) -> list[tuple[Space, User | None, int, int, int]]:
+        """Every space of the organization, newest first, with its creator and its sizes. One
+        more than the limit comes back so that the caller can tell whether there is a next page."""
+        members = (
+            select(
+                SpaceMember.space_id,
+                func.count().label("members"),
+                func.count().filter(SpaceMember.role == "manager").label("managers"),
+            )
+            .where(SpaceMember.org_id == org)
+            .group_by(SpaceMember.space_id)
+            .subquery()
+        )
+        conversations = (
+            select(SpaceConversation.space_id, func.count().label("conversations"))
+            .join(
+                Conversation,
+                (Conversation.org_id == SpaceConversation.org_id) & (Conversation.id == SpaceConversation.conversation_id),
+            )
+            .where(SpaceConversation.org_id == org, Conversation.status != "deleted")
+            .group_by(SpaceConversation.space_id)
+            .subquery()
+        )
+        query = (
+            select(
+                Space,
+                User,
+                func.coalesce(members.c.members, 0),
+                func.coalesce(members.c.managers, 0),
+                func.coalesce(conversations.c.conversations, 0),
+            )
+            .outerjoin(User, (User.org_id == Space.org_id) & (User.id == Space.created_by))
+            .outerjoin(members, members.c.space_id == Space.id)
+            .outerjoin(conversations, conversations.c.space_id == Space.id)
+            .where(Space.org_id == org)
+        )
+        if cursor is not None:
+            after = (
+                await session.execute(select(Space.created_at, Space.id).where(Space.org_id == org, Space.id == cursor))
+            ).one_or_none()
+            # A cursor whose space has just been deleted starts the list again.
+            if after is not None:
+                query = query.where(tuple_(Space.created_at, Space.id) < tuple_(*after))
+        rows = await session.execute(query.order_by(Space.created_at.desc(), Space.id.desc()).limit(limit + 1))
+        return [tuple(row) for row in rows]  # type: ignore[misc]
+
+    async def members_as_admin(self, session: AsyncSession, org: UUID, space_id: UUID) -> list[MemberRow]:
+        if await session.scalar(select(Space.id).where(Space.org_id == org, Space.id == space_id)) is None:
+            raise SpaceNotFound
+        return await self._rows(session, org, space_id)
+
+    async def name_manager(
+        self, session: AsyncSession, admin: AuthorizationSubject, space_id: UUID, user_id: UUID
+    ) -> None:
+        """An administrator repairs a space left without a manager: the person becomes one, or
+        is added as one. Nothing else about the space changes."""
+        await self._locked(session, admin.org_id, space_id)
+        existing = await session.scalar(
+            select(SpaceMember).where(
+                SpaceMember.org_id == admin.org_id, SpaceMember.space_id == space_id, SpaceMember.user_id == user_id
+            )
+        )
+        if existing is None:
+            await self._check_members(session, admin.org_id, {("user", user_id)})
+            existing = SpaceMember(
+                org_id=admin.org_id, space_id=space_id, user_id=user_id, role="manager", created_by=admin.user_id
+            )
+            session.add(existing)
+            before: list[dict[str, str]] = []
+        elif existing.role == "manager":
+            return
+        else:
+            before = _state([existing])
+            existing.role = "manager"
+        self._audit(session, admin, space_id, "space.members", before, _state([existing]))
+        await session.commit()
+
+    async def remove_member_as_admin(
+        self, session: AsyncSession, admin: AuthorizationSubject, space_id: UUID, member_id: UUID
+    ) -> None:
+        await self._drop(session, admin, space_id, await self._member_row(session, admin.org_id, space_id, member_id))
+
+    async def delete_as_admin(self, session: AsyncSession, admin: AuthorizationSubject, space_id: UUID) -> None:
+        space = await self._locked(session, admin.org_id, space_id)
+        self._audit(session, admin, space.id, "space.delete", [{"name": space.name}], [])
+        await session.delete(space)
         await session.commit()
 
     async def of_conversations(

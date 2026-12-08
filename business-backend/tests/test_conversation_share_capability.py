@@ -10,5 +10,9 @@ def test_sharing_conversations_is_a_catalogued_capability() -> None:
     assert "'conversations.share'" in CAPABILITY_VALUES_SQL
 
 
-def test_new_organizations_get_it() -> None:
-    assert DEFAULT_ORGANIZATION_CAPABILITIES == (Capability.CHAT_SEND, Capability.CONVERSATIONS_SHARE)
+def test_new_organizations_get_it_and_the_right_to_create_spaces() -> None:
+    assert DEFAULT_ORGANIZATION_CAPABILITIES == (
+        Capability.CHAT_SEND,
+        Capability.CONVERSATIONS_SHARE,
+        Capability.SPACES_CREATE,
+    )

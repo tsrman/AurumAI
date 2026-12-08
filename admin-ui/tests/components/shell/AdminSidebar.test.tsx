@@ -28,6 +28,7 @@ test("links every admin section and the cross-origin chat", () => {
   expect(hrefs).toEqual({
     "Users": "/admin/users",
     "Shared conversations": "/admin/sharing",
+    "Team spaces": "/admin/spaces",
     Agents: "/admin/agents",
     "Skills and tools": "/admin/skills",
     Workflows: "/admin/workflows",

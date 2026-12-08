@@ -85,6 +85,34 @@ shared conversation. Sharing refusals carry `error.code`: `share_limit`,
 messages, 20 files, 200 MB), `copy_model_unavailable` (409), `copy_source_unavailable`
 (404), `copy_storage_failed` (502).
 
+### Team spaces
+
+A space adds one more way to be named in a conversation: a member, directly or through a
+group, is a **participant** of the space's conversations if they are a manager or
+participant of the space, a **viewer** if they are a viewer; the strongest of the owner, the
+shares and the spaces counts. Everyone needs `chat.send` to read. A manager looks after the
+space only; they are not the owner of its conversations. A space is invisible to people who
+are not in it (404).
+
+| Method and path | Purpose | Needs |
+|---|---|---|
+| `POST /v1/spaces` | Create `{name}` (1-100 characters); the creator is its manager | `spaces.create` |
+| `GET /v1/spaces`, `GET /v1/spaces/{id}` | Your spaces with `role`, `memberCount` and `conversationCount` | `chat.send`, member |
+| `PATCH /v1/spaces/{id}`, `DELETE` | Rename; delete (the conversations stay) | manager |
+| `GET /v1/spaces/{id}/members` | Members, each person or group with a `role` | member |
+| `PUT /v1/spaces/{id}/members` | Replace the whole set with `{managerUserIds, participantUserIds, participantGroupIds, viewerUserIds, viewerGroupIds}` (at most 200) | manager |
+| `DELETE /v1/spaces/{id}/members/{memberId}` | Remove one; a member may remove themselves | manager, or the member |
+| `GET /v1/spaces/{id}/conversations` | The space's conversations by latest activity, with `owner`, `access`, `shared`; `limit`, `cursor` | member |
+| `PUT /v1/conversations/{id}/space` with `{spaceId}`, `DELETE` | Put the conversation in a space, or take it out | owner, who is a manager or participant of the space and has `conversations.share`; taking out: also a manager |
+
+`GET /v1/share-recipients` is open to `conversations.share` or `spaces.create`. Conversation
+responses carry `space` (`{id, name}`), shown to the owner and to members of that space only.
+Refusals carry `error.code`: `space_not_found` and `space_member_not_found` (404),
+`space_manager_only`, `space_not_member` and `space_conversation_not_allowed` (403),
+`conversation_in_space` (409), `space_last_manager`, `space_member_limit` and
+`space_role_conflict` (422). Changes are audited as `space.create`, `space.rename`,
+`space.delete`, `space.members` and, on a conversation, `space.add` and `space.remove`.
+
 ### Attachments, images and files
 
 | Method and path | Purpose |
@@ -155,6 +183,8 @@ Every route needs the `org_admin` role unless noted.
 | `GET/POST /v1/admin/authorization/grants`, `PUT .../grants/reconcile`, `DELETE .../grants/{id}` | Resource grants |
 | `GET /v1/admin/analytics/usage` | Usage report |
 | `GET /v1/admin/conversation-shares`, `DELETE .../{shareId}` | Who shares with whom, without titles or content; revoke |
+| `GET /v1/admin/spaces`, `DELETE .../{id}` | Spaces with creator, member, manager and conversation counts, never titles or content; delete one |
+| `GET /v1/admin/spaces/{id}/members`, `DELETE .../members/{memberId}`, `POST .../managers` with `{userId}` | Members; remove one (not the last manager); name a manager, adding the person if needed |
 | `GET /v1/admin/models`, `PUT /v1/admin/settings/models` | Model catalog and defaults |
 | `GET/PUT /v1/admin/settings/images` | Image models and vision models |
 | `GET/PUT /v1/admin/settings/hermes` | Hermes model and egress mode |

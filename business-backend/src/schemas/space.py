@@ -64,3 +64,21 @@ class SpaceConversationResponse(ConversationResponse):
 
     access: Literal["owner", "participant", "viewer"]
     owner: PersonName
+
+
+class AdminSpaceResponse(BaseModel):
+    """What an administrator sees of a space: sizes and creator, never a conversation."""
+
+    id: str
+    name: str
+    creator: Optional[SharedUser]
+    memberCount: int
+    managerCount: int
+    conversationCount: int
+    createdAt: str
+
+
+class NewManager(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    userId: UUID

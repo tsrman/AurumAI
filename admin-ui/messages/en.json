@@ -32,6 +32,11 @@
       "agent_in_active_run": "The agent is in a running workflow. Wait for the run to finish or cancel it",
       "agent_name_archived": "An archived agent already has this name. Restore it or choose another name",
       "unknown": "The agent could not be changed ({code})"
+    },
+    "spaces": {
+      "lastManager": "A space keeps at least one manager.",
+      "notFound": "The space no longer exists.",
+      "memberNotFound": "This person is not in the organization or not in the space."
     }
   },
   "common": {
@@ -765,7 +770,8 @@
       "knowledge": "Knowledge bases",
       "models": "Models",
       "analytics": "Analytics",
-      "sharing": "Shared conversations"
+      "sharing": "Shared conversations",
+      "spaces": "Team spaces"
     },
     "about": "License and source",
     "expand": "Expand panel",
@@ -972,5 +978,46 @@
     "confirmTitle": "Revoke access?",
     "confirm": "{recipient} will no longer read this conversation of {owner}. Copies already made stay.",
     "more": "Show more"
+  },
+  "spacesAdmin": {
+    "title": "Team spaces",
+    "subtitle": "Spaces of the organization with their creators and sizes. Titles and content of conversations are not shown here.",
+    "loading": "Loading...",
+    "empty": "No team space exists.",
+    "more": "Show more",
+    "noManager": "No manager: name one",
+    "creatorGone": "Removed user",
+    "columns": {
+      "name": "Space",
+      "creator": "Created by",
+      "members": "Members",
+      "conversations": "Conversations",
+      "since": "Since",
+      "actions": "Actions"
+    },
+    "members": "Members",
+    "membersOf": "Members of {name}",
+    "delete": "Delete",
+    "deleteOf": "Delete {name}",
+    "confirmTitle": "Delete this space?",
+    "confirm": "{name} and its member list will be deleted. {count, plural, one {# conversation stays} other {# conversations stay}} with the owners, but nobody reads them through this space any more.",
+    "dialog": {
+      "title": "Members of {name}",
+      "loading": "Loading...",
+      "members": "Members",
+      "name": "Name",
+      "role": "Role",
+      "actions": "Actions",
+      "group": "Group",
+      "manager": "Manager",
+      "participant": "Participant",
+      "viewer": "Viewer",
+      "remove": "Remove",
+      "removeAria": "Remove {name} from the space",
+      "nameManager": "Name a manager",
+      "searchPlaceholder": "Find a person by name or address",
+      "makeManager": "Make manager",
+      "makeManagerAria": "Make {name} a manager"
+    }
   }
 }

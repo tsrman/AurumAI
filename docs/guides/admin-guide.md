@@ -11,7 +11,7 @@ Open the admin address (`http://localhost:3100` locally) and sign in with an acc
 that has the `org_admin` role in Keycloak. People without it cannot enter. The sidebar
 has three groups:
 
-- **People**: Users, Groups, Shared conversations
+- **People**: Users, Groups, Shared conversations, Team spaces
 - **Workspace**: Agents, Skills and tools, Workflows, Knowledge bases, Models
 - **Monitoring**: Analytics
 
@@ -36,6 +36,7 @@ Access is **default-deny** and has two layers.
    | `workspace.skills.create` | Add skills |
    | `sharing.manage` | Grant others access to resources (also needs the administrator role) |
    | `conversations.share` | Let other users and groups read one's own conversations (given to new organizations; grant it to existing ones) |
+   | `spaces.create` | Create [team spaces](#team-spaces) (given to new organizations; grant it to existing ones, or run `provision_org --apply`) |
    | `web.access` | Use web search and read |
    | `images.generate` | Create and edit images |
    | `agents.hermes` | Use Hermes Agent |
@@ -101,6 +102,30 @@ those messages without their author.
 Sharing is limited to people and groups of one organization. Taking the **Share
 conversations** permission away stops new sharing but leaves existing shares: revoke them
 here. A recipient also needs **Send chat messages**.
+
+## Team spaces
+
+**People → Team spaces** lists every space of the organization: its name, who created it,
+the number of members and of conversations, and the date. Titles and content of
+conversations are never shown, and the administrator role is not a way to read them.
+
+- **Members** shows the people and groups of a space. **Remove** takes one out; the last
+  manager cannot be removed. **Make manager** names a person as manager, adding them if
+  they are not a member: use it when a space has lost its manager (the person who ran it
+  left, or was removed). A space without a manager is marked.
+- **Delete** removes the space and its member list. Its conversations stay with their
+  owners, who simply stop sharing them through it.
+- Every change is audited as `space.members` or `space.delete`, with the space's id and the
+  members' ids but no conversation data.
+- Anyone who may use the chat can be a member; creating a space needs **Create team spaces**
+  (`spaces.create`), which new organizations receive, existing ones do not until you grant it.
+  Taking the permission away stops new spaces, not existing ones.
+- Members read every conversation put in the space, and a turn there uses only what the
+  owner **and every member** may use, groups taken as they are at that request. Adding a
+  member to a space can therefore make an agent unusable there until the resource is granted
+  to them too. An administrator passes for resources of the organization.
+- A space's membership comes from people and groups of the organization; removing a user
+  or deleting a group removes them from its spaces.
 
 ## Models
 

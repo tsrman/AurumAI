@@ -12,6 +12,7 @@ import {
   LogOut,
   MessageSquare,
   PanelLeft,
+  FolderKanban,
   Share2,
   ShieldCheck,
   Users,
@@ -29,7 +30,7 @@ import { UserCard } from "./UserCard";
 
 const COLLAPSED_KEY = "aurum-admin-sidebar-collapsed";
 
-type NavKey = "users" | "sharing" | "agents" | "skills" | "workflows" | "knowledge" | "models" | "analytics";
+type NavKey = "users" | "sharing" | "spaces" | "agents" | "skills" | "workflows" | "knowledge" | "models" | "analytics";
 
 interface NavEntry {
   key: NavKey;
@@ -45,6 +46,7 @@ const SECTIONS: { key: "people" | "workspace" | "monitoring"; items: NavEntry[] 
     items: [
       { key: "users", href: "/admin/users", icon: <Users className="h-5 w-5" aria-hidden="true" />, matches: ["/admin/groups"] },
       { key: "sharing", href: "/admin/sharing", icon: <Share2 className="h-5 w-5" aria-hidden="true" /> },
+      { key: "spaces", href: "/admin/spaces", icon: <FolderKanban className="h-5 w-5" aria-hidden="true" /> },
     ],
   },
   {

@@ -266,7 +266,8 @@ to continue it.
 A conversation in a folder shows the folder, and once you have folders, **Show** narrows
 the list to one folder or to the conversations outside folders. A folder's filter shows
 that folder only, not its subfolders.
-Conversations are private to you unless you [share](#sharing-a-conversation) one. Your
+Conversations are private to you unless you [share](#sharing-a-conversation) one or put it
+in a [team space](#team-spaces). Your
 administrator may archive old conversations under the organization's
 retention policy.
 
@@ -299,6 +300,38 @@ conversations** permission; ask your administrator if you do not see **Share**.
   remove the person or group. Copies they have already made stay theirs.
 - Your administrator can see who you share with and end it, without seeing the title or
   the content.
+
+## Team spaces
+
+A space is a place where a team keeps conversations together. People and groups are its
+**members**, each with a role, and every conversation put into the space is read, and
+written in, by them as if its owner had shared it with each of them.
+
+- **Spaces** in the sidebar lists the spaces you are in, directly or through a group, with
+  your role. **New space** appears only if your administrator gave you the **Create team
+  spaces** permission; being a member needs none, only the right to send chat messages.
+- Roles: a **manager** looks after the space (members, taking conversations out, renaming,
+  deleting it); a **participant** reads and writes; a **viewer** only reads. A group is never
+  a manager, a space keeps at least one manager, and it has at most 200 members. If you are
+  in a space through a group and also named yourself, the stronger role counts. A manager is
+  not the owner of the others' conversations: they cannot rename, delete or change them.
+- Put your own conversation in a space with **Add to space** in its menu (this needs the
+  **Share conversations** permission, and you must be a manager or participant of the space).
+  A conversation is in at most one space, and its space is shown in the chat header. Every
+  member reads **the whole history**, including what happened before they joined, and it is
+  not hidden from a person who joins later. Take it out with the same menu or from the
+  space's page; the owner or a manager can do it.
+- A conversation of yours in a space still shows as shared in your lists. Members open it in
+  the shared view, with the same rules as for a [shared conversation](#conversations-shared-with-you):
+  a participant writes, a viewer reads, a Hermes Agent conversation is read-only.
+- The rule for what a turn may use is unchanged: only agents, skills, knowledge bases and
+  workflows that you **and every member of the space** can use. Adding a person to a space
+  therefore changes what the space's conversations may use, from the next message on; the
+  space's page tells you how many conversations an added member affects before you save.
+  If a conversation also has its own shares, the strongest role of each person counts.
+- Deleting a space does not delete its conversations; they stay with their owners.
+- Your administrator can see the spaces, their sizes and members, and delete a space or name
+  a manager when it has none, without seeing any title or content.
 
 ### Conversations shared with you
 
