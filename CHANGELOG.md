@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 (2026-12-09)
+
+Team spaces: people and groups keep conversations together, each with a role, and
+administrators look after the spaces without reading them. This completes the collaboration
+work of v0.0.13 and v0.0.14.
 
 ### Added
 
@@ -22,6 +26,15 @@
 ### Changed
 
 - The experimental `hsr` sandbox image pins `hsr` 0.7.35 (was 0.7.31): a per-read HTTP timeout with a configurable `model.timeout`, and live tool-call progress while streaming. The sandbox acceptance passes with it; the real-model checks of 0.7.31 were not repeated.
+
+### Documentation
+
+- The user and admin guides, the API and security references, the architecture notes and the
+  design describe team spaces. The screenshots of the chat, Users, Groups and Knowledge bases
+  pages show the new **Spaces** and **Team spaces** entries, and the guides gain screenshots of
+  the Spaces page, a space, **Add to space** and the Admin app's Team spaces. The analytics
+  and Models screenshots, and the ones taken with Hermes Agent and real answers, are unchanged
+  and do not show the new entries.
 
 ### Fixed
 

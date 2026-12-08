@@ -105,6 +105,8 @@ here. A recipient also needs **Send chat messages**.
 
 ## Team spaces
 
+![The Team spaces page](../assets/screenshots/admin-spaces.png)
+
 **People → Team spaces** lists every space of the organization: its name, who created it,
 the number of members and of conversations, and the date. Titles and content of
 conversations are never shown, and the administrator role is not a way to read them.

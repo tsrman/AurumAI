@@ -307,6 +307,8 @@ A space is a place where a team keeps conversations together. People and groups 
 **members**, each with a role, and every conversation put into the space is read, and
 written in, by them as if its owner had shared it with each of them.
 
+![The Spaces page with two spaces and the role in each](../assets/screenshots/spaces-list.png)
+
 - **Spaces** in the sidebar lists the spaces you are in, directly or through a group, with
   your role. **New space** appears only if your administrator gave you the **Create team
   spaces** permission; being a member needs none, only the right to send chat messages.
@@ -317,7 +319,12 @@ written in, by them as if its owner had shared it with each of them.
   not the owner of the others' conversations: they cannot rename, delete or change them.
 - Put your own conversation in a space with **Add to space** in its menu (this needs the
   **Share conversations** permission, and you must be a manager or participant of the space).
-  A conversation is in at most one space, and its space is shown in the chat header. Every
+  A conversation is in at most one space, and its space is shown in the chat header.
+
+  ![The dialog of Add to space, with what the members will read](../assets/screenshots/add-to-space.png)
+
+  ![A conversation in a space, with the space in its header](../assets/screenshots/space-chat.png)
+ Every
   member reads **the whole history**, including what happened before they joined, and it is
   not hidden from a person who joins later. Take it out with the same menu or from the
   space's page; the owner or a manager can do it.
@@ -329,6 +336,11 @@ written in, by them as if its owner had shared it with each of them.
   therefore changes what the space's conversations may use, from the next message on; the
   space's page tells you how many conversations an added member affects before you save.
   If a conversation also has its own shares, the strongest role of each person counts.
+- A space's page shows its conversations and its members, each with a role, and, for a
+  manager, the buttons to rename or delete it and to take a conversation out.
+
+  ![A space's page: its conversation and its members with their roles](../assets/screenshots/space-view.png)
+
 - Deleting a space does not delete its conversations; they stay with their owners.
 - Your administrator can see the spaces, their sizes and members, and delete a space or name
   a manager when it has none, without seeing any title or content.
