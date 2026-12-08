@@ -11,6 +11,7 @@ class Capability(StrEnum):
     CONVERSATIONS_SHARE = "conversations.share"
     IMAGES_GENERATE = "images.generate"
     SHARING_MANAGE = "sharing.manage"
+    SPACES_CREATE = "spaces.create"
     WEB_ACCESS = "web.access"
     WORKSPACE_AGENTS_CREATE = "workspace.agents.create"
     WORKSPACE_KNOWLEDGE_CREATE = "workspace.knowledge.create"
@@ -19,7 +20,7 @@ class Capability(StrEnum):
 
 CAPABILITY_VALUES_SQL = (
     "'admin.users.read', 'admin.users.write', 'agents.hermes', 'chat.send', 'conversations.share', 'images.generate', "
-    "'sharing.manage', 'web.access', 'workspace.agents.create', "
+    "'sharing.manage', 'spaces.create', 'web.access', 'workspace.agents.create', "
     "'workspace.knowledge.create', 'workspace.skills.create'"
 )
 
@@ -96,6 +97,11 @@ CAPABILITY_CATALOG = CapabilityCatalog(
             Capability.SHARING_MANAGE,
             "Manage sharing",
             "Manage resource grants; v1 additionally requires the org_admin role.",
+        ),
+        CapabilityDefinition(
+            Capability.SPACES_CREATE,
+            "Create spaces",
+            "Create team spaces: shared folders whose members read and write the conversations put there.",
         ),
         CapabilityDefinition(
             Capability.WEB_ACCESS,

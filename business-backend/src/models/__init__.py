@@ -6,6 +6,7 @@ from src.models.hermes_memory import HermesMemory
 from src.models.hermes_preview import HermesPreview, HermesPreviewTicket
 from src.models.hermes_session import HermesSession
 from src.models.hermes_skill_draft import HermesSkillDraft
+from src.models.space import Space, SpaceConversation, SpaceMember
 from src.models.web_source import WebSource
 
 __all__ = [
@@ -19,5 +20,8 @@ __all__ = [
     "HermesPreviewTicket",
     "HermesSession",
     "HermesSkillDraft",
+    "Space",
+    "SpaceConversation",
+    "SpaceMember",
     "WebSource",
 ]
