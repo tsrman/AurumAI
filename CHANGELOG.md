@@ -6,6 +6,10 @@
 
 - The experimental `hsr` sandbox image pins `hsr` 0.7.35 (was 0.7.31): a per-read HTTP timeout with a configurable `model.timeout`, and live tool-call progress while streaming. The sandbox acceptance passes with it; the real-model checks of 0.7.31 were not repeated.
 
+### Fixed
+
+- The PostgreSQL image and CI's database service use `pgvector/pgvector:pg16-bookworm`. The floating `pg16` tag moved to Debian 13, where the pinned `pg_partman` build does not exist, so the image no longer built; staying on Debian 12 also keeps the collation of existing data volumes.
+
 ## v0.0.14 (2026-12-06)
 
 Participants: people and groups can write in a shared conversation, each message answered
