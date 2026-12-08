@@ -184,6 +184,7 @@ export function HistoryItem({
           onDelete={() => deleteConversation(conversation.id)}
           move={{ conversationId: conversation.id, folderId: conversation.folderId ?? null }}
           share={{ conversationId: conversation.id, shared: conversation.shared ?? false }}
+          space={{ conversationId: conversation.id, space: conversation.space ?? null }}
         />
       </div>
     </div>

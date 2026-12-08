@@ -15,6 +15,7 @@ import {
   Loader2,
   LogOut,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppShell } from "@/hooks/useAppShell";
@@ -42,7 +43,7 @@ const ADMIN_URL = getRuntimeConfig().adminUrl;
 
 const STUDIO_LINKS: {
   icon: React.ReactNode;
-  labelKey: "links.knowledge" | "links.history" | "links.admin";
+  labelKey: "links.knowledge" | "links.history" | "links.spaces" | "links.admin";
   href: string;
   adminOnly: boolean;
 }[] = [
@@ -56,6 +57,12 @@ const STUDIO_LINKS: {
     icon: <History className="h-5 w-5" aria-hidden="true" />,
     labelKey: "links.history",
     href: "/history",
+    adminOnly: false,
+  },
+  {
+    icon: <Users className="h-5 w-5" aria-hidden="true" />,
+    labelKey: "links.spaces",
+    href: "/spaces",
     adminOnly: false,
   },
   {
@@ -110,7 +117,7 @@ export function Sidebar() {
     () =>
       STUDIO_LINKS.filter((link) => !link.adminOnly || isOrgAdmin).map((link) => ({
         ...link,
-        active: pathname === link.href,
+        active: pathname === link.href || pathname.startsWith(`${link.href}/`),
       })),
     [isOrgAdmin, pathname]
   );

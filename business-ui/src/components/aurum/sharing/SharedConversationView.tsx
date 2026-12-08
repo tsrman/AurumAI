@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Copy, Loader2 } from "lucide-react";
+import { ArrowLeft, Copy, Loader2, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/primitives/Button";
 import { useAppShell } from "@/hooks/useAppShell";
@@ -36,6 +36,7 @@ function Notice({ text, alert = false }: { text: string; alert?: boolean }) {
 export function SharedConversationView({ conversationId }: { conversationId: string }) {
   const t = useTranslations("sharing.view");
   const tHistory = useTranslations("history");
+  const tSpace = useTranslations("spaces");
   const errorMessage = useErrorMessage();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -110,6 +111,15 @@ export function SharedConversationView({ conversationId }: { conversationId: str
           <p className="text-sm text-aurum-text-3">
             {t(participant ? "byWriting" : "by", { name: conversation.owner?.name ?? "" })}
           </p>
+          {conversation.space && (
+            <Link
+              href={`/spaces/${conversation.space.id}`}
+              className="mt-1 inline-flex items-center gap-1.5 text-xs text-aurum-accent hover:underline focus:outline-none focus:ring-2 focus:ring-aurum-accent/50"
+            >
+              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              {tSpace("chip", { name: conversation.space.name })}
+            </Link>
+          )}
         </div>
       </header>
 

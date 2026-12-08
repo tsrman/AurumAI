@@ -22,7 +22,15 @@
     "copyTooLarge": "The files of this conversation are too large to copy",
     "copyModelUnavailable": "No model you may use is available for the copy",
     "copySourceUnavailable": "This conversation is no longer available",
-    "copyStorageFailed": "The files could not be copied. Try again later"
+    "copyStorageFailed": "The files could not be copied. Try again later",
+    "spaceNotFound": "This space no longer exists, or you are no longer in it",
+    "spaceManagerOnly": "Only a manager of the space can do this",
+    "spaceNotMember": "Only a manager or participant of a space can put a conversation in it",
+    "spaceMemberNotFound": "That user or group is no longer available",
+    "spaceMemberLimit": "A space has at most 200 members",
+    "spaceRoleConflict": "A person or group has one role in a space",
+    "spaceLastManager": "A space needs at least one manager",
+    "conversationInSpace": "This conversation is in another space. Take it out first"
   },
   "common": {
     "loading": "Loading...",
@@ -83,7 +91,9 @@
       "deleteDescription": "“{title}” will be deleted permanently.",
       "cancel": "Cancel",
       "move": "Move to folder",
-      "share": "Share"
+      "share": "Share",
+      "space": "Add to space",
+      "spaceIn": "Space: {name}"
     }
   },
   "knowledge": {
@@ -386,6 +396,7 @@
     "links": {
       "knowledge": "Knowledge bases",
       "history": "History",
+      "spaces": "Spaces",
       "admin": "Administration"
     },
     "openConversation": "Open conversation {title}",
@@ -593,5 +604,65 @@
       "modelReplaced": "The copy is ready. You may not use the model {was}, so it will use {model}.",
       "openCopy": "Open my copy"
     }
+  },
+  "spaces": {
+    "list": {
+      "title": "Spaces",
+      "subtitle": "Team spaces: conversations that everyone in the space reads and writes in.",
+      "loading": "Loading...",
+      "empty": "You are not in any space yet.",
+      "emptyCannotCreate": "You are not in any space yet. Ask an administrator for the right to create spaces, or ask a manager to add you to one.",
+      "newLabel": "Name of the new space",
+      "create": "Create space",
+      "conversations": "{count, plural, one {# conversation} other {# conversations}}",
+      "members": "{count, plural, one {# member} other {# members}}"
+    },
+    "role": {
+      "manager": "Manager",
+      "participant": "Participant",
+      "viewer": "Viewer"
+    },
+    "view": {
+      "back": "All spaces",
+      "loading": "Loading the space...",
+      "you": "Your role: {role}",
+      "rename": "Rename",
+      "renameLabel": "Name of the space",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete space",
+      "deleteTitle": "Delete the space?",
+      "deleteDescription": "The space \"{name}\" will be deleted for everyone. Its conversations are kept by their owners, but its members no longer read them.",
+      "conversations": "Conversations",
+      "noConversations": "No conversations yet. Put one here with Add to space in its menu.",
+      "by": "{name}",
+      "takeOut": "Take out of the space",
+      "takeOutLabel": "Take \"{title}\" out of the space",
+      "more": "Show more",
+      "members": "Members"
+    },
+    "members": {
+      "disclosure": "Everyone here reads every conversation in this space, with its whole history. Adding someone also limits what answers in this space may use to what all members can use ({count, plural, one {# conversation is} other {# conversations are}} affected).",
+      "search": "Find people and groups",
+      "noMatches": "No one found",
+      "add": "Add {name}",
+      "role": "Role of {name}",
+      "remove": "Remove {name}",
+      "group": "Group",
+      "current": "Members"
+    },
+    "add": {
+      "title": "Add to a space",
+      "disclosure": "Every member of the space will read this conversation, with its whole history and results obtained with your permissions. Participants and managers can write in it; each message is answered with its sender's own access and only what all members can use.",
+      "choose": "Space",
+      "none": "You are not a manager or participant of any space.",
+      "put": "Add",
+      "close": "Close",
+      "inSpace": "In the space \"{name}\"",
+      "takeOut": "Take out of the space",
+      "menu": "Add to space",
+      "menuIn": "Space: {name}"
+    },
+    "chip": "In the space {name}"
   }
 }

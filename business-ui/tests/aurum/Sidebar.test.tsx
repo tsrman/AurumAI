@@ -91,8 +91,9 @@ test("renders sidebar shell, main area and navigation structure", () => {
 
   // Studio links render as anchors
   const studioLinks = within(nav).getAllByRole("link");
-  expect(studioLinks).toHaveLength(3);
+  expect(studioLinks).toHaveLength(4);
   expect(studioLinks[0]).toHaveAttribute("href", "/knowledge");
+  expect(studioLinks[2]).toHaveAttribute("href", "/spaces");
 });
 
 test("toggles side mini mode and hides labels", () => {
@@ -165,9 +166,10 @@ test("ordinary members see server-filtered resource pages but not admin navigati
   const nav = screen.getByRole("navigation", { name: "Main navigation" });
   const studioLinks = within(nav).getAllByRole("link");
 
-  expect(studioLinks).toHaveLength(2);
+  expect(studioLinks).toHaveLength(3);
   expect(studioLinks[0]).toHaveAttribute("href", "/knowledge");
   expect(studioLinks[1]).toHaveAttribute("href", "/history");
+  expect(studioLinks[2]).toHaveAttribute("href", "/spaces");
 });
 
 test("resource navigation does not depend on client-side permission strings", () => {

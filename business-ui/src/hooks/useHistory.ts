@@ -101,6 +101,7 @@ export function useHistory(options?: { limit?: number; folder?: string }): UseHi
         agentDefinitionId: conv.agentDefinitionId ?? null,
         folderId: conv.folderId ?? null,
         shared: conv.shared ?? false,
+        space: conv.space ?? null,
       });
       map.set(dateKey, list);
     }
@@ -137,6 +138,7 @@ export function useHistory(options?: { limit?: number; folder?: string }): UseHi
         agentDefinitionId: conversation.agentDefinitionId ?? null,
         folderId: conversation.folderId ?? null,
         shared: conversation.shared ?? false,
+        space: conversation.space ?? null,
       };
 
       setConversations((prev) => {

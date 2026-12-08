@@ -75,6 +75,8 @@ export interface Conversation {
   folderId?: string | null;
   // Whether the user shares it with anyone.
   shared?: boolean;
+  // The team space it is in.
+  space?: { id: string; name: string } | null;
 }
 
 export type Message = UserMessage | AssistantMessageView;
