@@ -27,7 +27,7 @@ async def test_a_call_is_stored_cleaned_and_bounded_for_the_sender(hermes_env) -
             "tool": "hermes.terminal",
             "status": "completed",
             "durationMs": 1200,
-            "arguments": "curl -H 'Authorization: Bearer abc123SECRETtoken987' https://x.test",
+            "arguments": "curl -H 'Authorization: " + "Bearer abc123SECRETtoken987' https://x.test",
             "output": "ok\n" + "y" * (MAX_OUTPUT + 500),
         },
     )

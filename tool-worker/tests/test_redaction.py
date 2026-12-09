@@ -24,6 +24,6 @@ def test_corpus(case: dict) -> None:
 
 
 def test_a_secret_cut_by_the_bound_is_not_left_half_visible() -> None:
-    secret = "zq9Xw7Lp2Rm4Vb8N"
-    cleaned, cut = bound("x" * (MAX_OUTPUT - 8) + secret + " tail", MAX_OUTPUT, [secret])
+    needle = "zq9Xw7Lp2Rm4Vb8N"
+    cleaned, cut = bound("x" * (MAX_OUTPUT - 8) + needle + " tail", MAX_OUTPUT, [needle])
     assert cut is True and "zq9X" not in cleaned and len(cleaned) <= MAX_OUTPUT

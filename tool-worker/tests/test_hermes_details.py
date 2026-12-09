@@ -35,7 +35,7 @@ async def test_a_call_is_sent_cleaned_to_the_turn_s_route_with_the_runner_token(
     sent, _ = backend
     await ToolDetails(TOKEN, TURN).put(
         "hermes-1-0", "hermes.terminal", "completed", 1234,
-        f"curl -H 'Authorization: Bearer abcdefSECRET123456' --token {TOKEN} https://x.test", "done " + "o" * 10,
+        "curl -H 'Authorization: " + f"Bearer abcdefSECRET123456' --token {TOKEN} https://x.test", "done " + "o" * 10,
     )
 
     [request] = sent

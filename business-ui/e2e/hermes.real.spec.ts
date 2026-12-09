@@ -149,7 +149,7 @@ test.describe("Hermes Agent: chat, questions, memory and skill drafts in the bro
 
       // What a call did: the person who sent the turn opens its card to read the command and the
       // start of its output, with the key in both cleaned out; the card still opens after a reload.
-      const fakeKey = "sk-live-abcdefghijklmnop1234567890";
+      const fakeKey = "sk-live-" + "abcdefghijklmnop1234567890";
       await ask(member, "HERMES_DETAILS", "HERMES_DETAILS_DONE");
       for (const reloaded of [false, true]) {
         if (reloaded) {

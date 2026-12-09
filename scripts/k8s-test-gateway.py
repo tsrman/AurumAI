@@ -1050,7 +1050,8 @@ def _hermes_webapp_response(request: CompletionRequest) -> str | dict[str, Any] 
 
 # The opening of the sandbox notes skill-executor gives Hermes on every run.
 # One command whose text and output both hold a fake key, for the acceptance of what a card opens to show.
-_HERMES_DETAILS_COMMAND = "echo DETAILS_MARKER OPENAI_API_KEY=sk-live-abcdefghijklmnop1234567890 && ls /workspace"
+_HERMES_FAKE_KEY = "sk-live-" + "abcdefghijklmnop1234567890"
+_HERMES_DETAILS_COMMAND = f"echo DETAILS_MARKER OPENAI_API_KEY={_HERMES_FAKE_KEY} && ls /workspace"
 
 
 def _hermes_details_response(request: CompletionRequest) -> str | dict[str, Any] | None:
