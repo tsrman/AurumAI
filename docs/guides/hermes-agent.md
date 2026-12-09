@@ -163,7 +163,11 @@ Limits are settings of the deployment; the names are in the
 2. Describe the task. Attach files with **+** or by dragging them in (up to 10 per
    message, 20 MiB each; spreadsheets, documents, code, text, ZIP and PNG, JPEG or WebP
    pictures; at most 20 uploads and 200 MiB per conversation).
-3. Watch the tool rows: commands it runs appear by kind, not their output.
+3. Watch the tool rows: commands it runs appear by kind. Once the answer is done, open a
+   row to see the command or request and the start of its output, with credentials removed
+   and long text cut. Only you, who sent the turn, can open it; people you share the
+   conversation with see the kind only. The details of a very long run (over half an hour)
+   may be missing, and then the row does not open.
 4. When it asks you something, a question card appears; answer to continue.
 5. Download what it produced from the answer. Pictures show under it.
 

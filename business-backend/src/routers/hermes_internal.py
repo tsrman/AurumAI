@@ -10,7 +10,7 @@ routes: get_current_user_or_session rejects it before any handler runs.
 from typing import Any, Literal, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,7 +26,7 @@ from src.services.hermes_access import (
     require_hermes_capabilities,
 )
 from src.services.hermes_agent_settings import agent_settings_of_session
-from src.services import file_uploads, hermes_files, hermes_memory, hermes_skill_drafts, hermes_skills
+from src.services import file_uploads, hermes_files, hermes_memory, hermes_skill_drafts, hermes_skills, tool_details
 from src.services.object_storage import object_storage
 from src.services.conversation_files import MAX_FILE_BYTES
 from src.services.session_manager import session_manager
@@ -317,6 +317,75 @@ async def _turn_owner(user: UserInfo, session: AsyncSession) -> AuthorizationSub
     except HermesAccessDenied as exc:
         _fail(exc)
     return subject
+
+
+_CALL_ID = r"^[A-Za-z0-9_.:-]{1,128}$"
+
+
+class ToolDetailRequest(BaseModel):
+    """What the worker saw of one call. Who sent the turn is the token's; the body names no one."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    tool: str = Field(min_length=1, max_length=64)
+    status: Literal["running", "completed", "failed"]
+    duration_ms: int | None = Field(default=None, ge=0, le=86_400_000, alias="durationMs")
+    arguments: str | None = Field(default=None, max_length=65_536)
+    output: str | None = Field(default=None, max_length=262_144)
+
+
+async def _detail_turn(user: UserInfo, session: AsyncSession, turn_id: UUID) -> tuple[AuthorizationSubject, UUID]:
+    """The token's user and conversation, while the path's turn is the conversation's active one."""
+    subject, conversation_id = _runner(user)
+    try:
+        turn = await active_hermes_turn(session, subject, conversation_id)
+    except HermesAccessDenied as exc:
+        _fail(exc)
+    if turn.id != turn_id:
+        _fail(HermesAccessDenied("hermes_turn_inactive"))
+    return subject, conversation_id
+
+
+@router.put(
+    "/hermes/turns/{turn_id}/tool-details/{call_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_hermes_enabled)],
+)
+async def put_hermes_tool_detail(
+    turn_id: UUID,
+    data: ToolDetailRequest,
+    call_id: str = Path(pattern=_CALL_ID),
+    user: UserInfo = Depends(get_current_user_or_session),
+    session: AsyncSession = Depends(get_service_db_session),
+) -> Response:
+    """The details of one call of the active turn, for the turn's sender to open."""
+    subject, conversation_id = await _detail_turn(user, session, turn_id)
+    try:
+        await tool_details.store(
+            session, subject.org_id, subject.user_id, conversation_id, turn_id, call_id,
+            tool_details.ToolDetailWrite(data.tool, data.status, data.duration_ms, data.arguments, data.output),
+        )
+    except tool_details.ToolDetailError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": exc.code}) from None
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/hermes/turns/{turn_id}/tool-details",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_hermes_enabled)],
+)
+async def clear_hermes_tool_details(
+    turn_id: UUID,
+    user: UserInfo = Depends(get_current_user_or_session),
+    session: AsyncSession = Depends(get_service_db_session),
+) -> Response:
+    """Everything an earlier attempt of the active turn wrote."""
+    subject, _ = await _detail_turn(user, session, turn_id)
+    await tool_details.clear(session, subject.org_id, turn_id)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/hermes/memory", dependencies=[Depends(require_hermes_enabled)])

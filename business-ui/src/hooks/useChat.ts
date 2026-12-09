@@ -136,6 +136,7 @@ function backendMessageToUIMessage(
     id: msg.id,
     role: "assistant",
     agentId,
+    ...(msg.turnId ? { turnId: msg.turnId } : {}),
     thinking: "",
     thinkingShown: "",
     tools: toolCallsFromHistory(msg.toolCalls, msg.toolResults),
@@ -641,7 +642,7 @@ export function useChat(): UseChatReturn {
                 tools[index] = { ...incoming, state: tools[index].state };
               }
             }
-            return { ...msg, phase: "tools", tools };
+            return { ...msg, phase: "tools", tools, turnId: msg.turnId ?? event.data.turn_id };
           });
           break;
         case "tool-result": {

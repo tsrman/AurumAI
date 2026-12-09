@@ -54,7 +54,9 @@ permanent-denial/reconnect behavior are covered by relevant tests.
 Playwright specs under `business-ui/e2e` without the `.real` suffix, such as
 `history.spec.ts` and `folders.spec.ts`, run against a started stack with
 `npx playwright test e2e/folders.spec.ts`; they use the real backend and stub only the
-model's answer in the browser. CI does not run them.
+model's answer in the browser. CI does not run them. `chat.skills.spec.ts` and
+`chat.tool-details.spec.ts` script the stream (and, for the second, the two routes of a call's
+details) to check how a card opens; what the routes refuse is tested in business-backend.
 
 `e2e/sharing.spec.ts` is different: it needs answers that the backend stores, so start the
 stack with the deterministic gateway of `docker-compose.e2e.yml`, including the Admin app on

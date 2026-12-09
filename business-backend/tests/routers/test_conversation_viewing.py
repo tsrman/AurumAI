@@ -110,6 +110,8 @@ def _reads(conv: str, ids: dict[str, str]) -> list[str]:
         f"{base}/turns/{ids['turn']}",
         f"{base}/turns/{ids['turn']}/events",
         f"{base}/turns/{ids['turn']}/sources",
+        # A reader who did not send the turn gets an empty list, never the details.
+        f"{base}/turns/{ids['turn']}/tool-details",
         f"{base}/questions",
     ]
 
@@ -253,6 +255,9 @@ READS = {
     ("GET", "/conversations/{conversation_id}/turns/{turn_id}"),
     ("GET", "/conversations/{conversation_id}/turns/{turn_id}/events"),
     ("GET", "/conversations/{conversation_id}/turns/{turn_id}/sources"),
+    # Open to every reader and answered only for the person who sent the turn.
+    ("GET", "/conversations/{conversation_id}/turns/{turn_id}/tool-details"),
+    ("GET", "/conversations/{conversation_id}/turns/{turn_id}/tool-details/{call_id}"),
     ("GET", "/conversations/{conversation_id}/questions"),
 }
 UPLOAD = {"files": {"file": ("a.txt", b"x", "text/plain")}}

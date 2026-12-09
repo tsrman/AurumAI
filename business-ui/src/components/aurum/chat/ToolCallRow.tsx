@@ -1,12 +1,41 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Loader2, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/primitives/Badge";
+import { getToolDetail, type ToolDetail } from "@/lib/tool-details-api";
 import type { ToolCall } from "@/types/aurum";
 import { useTranslations } from "next-intl";
 
 export interface ToolCallRowProps {
   tool: ToolCall;
+  /** Where the server keeps this call's details, when the person may open them (the sender of the turn). */
+  details?: { conversationId: string; turnId: string };
+}
+
+type Remote =
+  | { status: "idle" | "loading" | "error" }
+  | { status: "ready"; detail: ToolDetail };
+
+/** The call's details, asked for the first time the card is opened and kept after that. */
+function useRemoteDetail(source: ToolCallRowProps["details"], callId: string | undefined, open: boolean): Remote {
+  const [remote, setRemote] = useState<Remote>({ status: "idle" });
+  const started = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!open || !source || !callId || started.current) return;
+    started.current = true;
+    setRemote({ status: "loading" });
+    getToolDetail(source.conversationId, source.turnId, callId)
+      .then((detail) => mounted.current && setRemote({ status: "ready", detail }))
+      .catch(() => mounted.current && setRemote({ status: "error" }));
+  }, [open, source, callId]);
+  return remote;
 }
 
 const HERMES_PREFIX = "hermes.";
@@ -50,7 +79,29 @@ function Section({ title, text, cutNote }: { title: string; text: string; cutNot
   );
 }
 
-export function ToolCallRow({ tool }: ToolCallRowProps) {
+function RemotePanel({ remote }: { remote: Remote }) {
+  const t = useTranslations("chat.tool");
+  if (remote.status === "error") return <p className="text-xs text-aurum-text-3">{t("unavailable")}</p>;
+  if (remote.status !== "ready") return <p className="text-xs text-aurum-text-3">{t("loading")}</p>;
+  const { detail } = remote;
+  const status =
+    detail.status === "failed" ? t("statusFailed") : detail.status === "running" ? t("statusRunning") : t("statusCompleted");
+  return (
+    <>
+      <p className="text-xs text-aurum-text-3">
+        {typeof detail.durationMs === "number"
+          ? t("took", { status, seconds: (detail.durationMs / 1000).toFixed(1) })
+          : status}
+      </p>
+      {detail.arguments ? <Section title={t("request")} text={detail.arguments} cutNote={t("cut")} /> : null}
+      {detail.argumentsTruncated ? <p className="text-xs text-aurum-text-3">{t("requestCut")}</p> : null}
+      {detail.output ? <Section title={t("result")} text={detail.output} cutNote={t("cut")} /> : null}
+      {detail.outputTruncated ? <p className="text-xs text-aurum-text-3">{t("outputCut")}</p> : null}
+    </>
+  );
+}
+
+export function ToolCallRow({ tool, details }: ToolCallRowProps) {
   const t = useTranslations("chat.tool");
   const state = tool.state ?? "wait";
   // Hermes reports only which kind of tool ran, never its arguments or output.
@@ -70,8 +121,11 @@ export function ToolCallRow({ tool }: ToolCallRowProps) {
     tool.result !== null &&
     "output" in tool.result &&
     hasContent((tool.result as { output: unknown }).output);
+  const remoteSource = tool.callId ? details : undefined;
   const expandable =
-    hermesId === null && (hasContent(tool.args) || (tool.log?.length ?? 0) > 0 || hasResultText);
+    remoteSource !== undefined ||
+    (hermesId === null && (hasContent(tool.args) || (tool.log?.length ?? 0) > 0 || hasResultText));
+  const remote = useRemoteDetail(remoteSource, tool.callId, open);
 
   const header = (
     <>
@@ -151,11 +205,19 @@ export function ToolCallRow({ tool }: ToolCallRowProps) {
           aria-label={t("detailsOf", { name })}
           className="flex flex-col gap-3 border-t border-aurum-border-soft px-3 py-3"
         >
-          {hasContent(tool.args) ? <Section title={t("request")} text={pretty(tool.args)} cutNote={t("cut")} /> : null}
-          {tool.log && tool.log.length > 0 ? (
-            <Section title={t("commands")} text={tool.log.join("\n")} cutNote={t("cut")} />
-          ) : null}
-          {hasContent(tool.result) ? <Section title={t("result")} text={resultText(tool.result)} cutNote={t("cut")} /> : null}
+          {remoteSource ? (
+            <RemotePanel remote={remote} />
+          ) : (
+            <>
+              {hasContent(tool.args) ? <Section title={t("request")} text={pretty(tool.args)} cutNote={t("cut")} /> : null}
+              {tool.log && tool.log.length > 0 ? (
+                <Section title={t("commands")} text={tool.log.join("\n")} cutNote={t("cut")} />
+              ) : null}
+              {hasContent(tool.result) ? (
+                <Section title={t("result")} text={resultText(tool.result)} cutNote={t("cut")} />
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
     </div>

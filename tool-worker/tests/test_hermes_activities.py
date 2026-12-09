@@ -9,6 +9,7 @@ from temporalio.testing import ActivityEnvironment
 
 from src import hermes_activities, hermes_progress
 
+TURN = "11111111-1111-1111-1111-111111111111"
 SESSION = "0123456789abcdef0123456789abcdef"
 SESSION_UUID = "01234567-89ab-cdef-0123-456789abcdef"
 
@@ -298,6 +299,64 @@ async def test_a_run_publishes_safe_tool_progress_for_its_turn(http, monkeypatch
     ]
     assert "SECRET" not in json.dumps(published)
     assert outcome["tool_results"] == {"hermes-1-0": {"tool": "hermes.terminal", "status": "failed"}}
+
+
+@pytest.mark.asyncio
+async def test_a_run_with_a_token_keeps_the_details_of_its_calls_for_the_sender(http, monkeypatch) -> None:
+    published: list[dict[str, Any]] = []
+
+    async def publish(org_id: str, conversation_id: str, payload: dict[str, Any]) -> None:
+        published.append(payload)
+
+    monkeypatch.setattr(hermes_progress.publisher, "publish", publish)
+    tool_details = f"/v1/internal/hermes/turns/{TURN}/tool-details"
+    router = http(
+        {
+            ("POST", f"/hermes/sandboxes/{SESSION}/runs"): _stream(
+                {"type": "started", "run_id": "run_1"},
+                {"type": "event", "event": {"event": "tool.started", "tool": "terminal", "preview": "cat notes.txt"}},
+                {"type": "event", "event": {"event": "tool.completed", "tool": "terminal", "duration": 0.5, "preview": "hello"}},
+                {"type": "result", "run_id": "run_1", "status": "completed", "output": "done"},
+            ),
+            ("DELETE", tool_details): httpx.Response(204),
+            ("PUT", f"{tool_details}/hermes-1-0"): httpx.Response(204),
+        }
+    )
+
+    outcome = await ActivityEnvironment().run(
+        hermes_activities.hermes_run_turn, SESSION, TURN, "conv", "hi", [], "org-1", "", "", "runner-token"
+    )
+
+    sent = [(method, path) for method, path, _ in router.requests if "tool-details" in path]
+    assert sent == [("DELETE", tool_details), ("PUT", f"{tool_details}/hermes-1-0")]
+    [put] = [body for method, path, body in router.requests if method == "PUT"]
+    assert put == {"tool": "hermes.terminal", "status": "completed", "durationMs": 500, "arguments": "cat notes.txt", "output": "hello"}
+    # Neither the arguments nor the output reach the public stream, the outcome or the history.
+    assert "cat notes.txt" not in json.dumps([published, outcome]) and "hello" not in json.dumps([published, outcome])
+
+
+@pytest.mark.asyncio
+async def test_a_run_without_a_token_or_without_chat_progress_keeps_no_details(http, monkeypatch) -> None:
+    async def publish(org_id: str, conversation_id: str, payload: dict[str, Any]) -> None:
+        return None
+
+    monkeypatch.setattr(hermes_progress.publisher, "publish", publish)
+    router = http(
+        {
+            ("POST", f"/hermes/sandboxes/{SESSION}/runs"): _stream(
+                {"type": "event", "event": {"event": "tool.started", "tool": "terminal", "preview": "ls"}},
+                {"type": "event", "event": {"event": "tool.completed", "tool": "terminal"}},
+                {"type": "result", "run_id": "run_1", "status": "completed", "output": "done"},
+            ),
+        }
+    )
+
+    await ActivityEnvironment().run(hermes_activities.hermes_run_turn, SESSION, TURN, "conv", "hi", [], "org-1")
+    await ActivityEnvironment().run(
+        hermes_activities.hermes_run_turn, SESSION, "node-1", "conv", "hi", [], "", "", "", "runner-token"
+    )
+
+    assert [path for _, path, _ in router.requests if "tool-details" in path] == []
 
 
 @pytest.mark.asyncio

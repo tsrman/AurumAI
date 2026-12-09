@@ -246,7 +246,15 @@
       "result": "Result",
       "commands": "Commands",
       "detailsOf": "Details of {name}",
-      "cut": "Cut for display."
+      "cut": "Cut for display.",
+      "loading": "Loading…",
+      "unavailable": "The details are not available.",
+      "outputCut": "The output was cut.",
+      "requestCut": "The request was cut.",
+      "took": "{status}, {seconds} s",
+      "statusCompleted": "Completed",
+      "statusFailed": "Failed",
+      "statusRunning": "Running"
     },
     "thinking": {
       "title": "Reasoning",

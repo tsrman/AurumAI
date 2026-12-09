@@ -54,6 +54,7 @@ Paths below are relative to the plane's host. The business routes are mounted un
 | `PATCH /v1/conversations/{id}/messages/{turn}/score` | Rate an answer | owner |
 | `GET /v1/conversations/{id}/turns/active`, `.../turns/{turn}`, `.../turns/{turn}/events` | Reload and resume a turn; the snapshot names its sender as `actor` (`id`, `name`; the owner for a turn they sent) | anyone who can read the conversation |
 | `GET /v1/conversations/{id}/turns/{turn}/sources` | Web sources cited in a turn | anyone who can read the conversation |
+| `GET /v1/conversations/{id}/turns/{turn}/tool-details`, `.../tool-details/{call}` | The calls of a turn that have details, and one call's request, output start, status and duration (cleaned and cut). Empty and 404 for anyone but the turn's sender | anyone who can read the conversation, answered only for the sender |
 | `POST /v1/conversations/{id}/executions` | Run an agent or skill execution | owner |
 | `GET /v1/models` | Models the user may use | `chat.send` |
 

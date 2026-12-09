@@ -5,6 +5,12 @@ import { AssistantBlock } from "@/components/aurum/chat/AssistantBlock";
 import { AppShellProvider } from "@/providers/AppShellProvider";
 import type { AssistantMessageView } from "@/types/aurum";
 
+const listDetails = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/tool-details-api", () => ({ listToolDetails: listDetails, getToolDetail: vi.fn() }));
+vi.mock("@/components/aurum/chat/ConversationViewContext", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/aurum/chat/ConversationViewContext")>()),
+  useViewedConversation: () => ({ conversationId: "conv-1", readOnly: false }),
+}));
 vi.mock("@/providers/AuthProvider", () => ({
   useAuth: () => ({ isAuthenticated: false, isLoading: false }),
 }));
@@ -260,4 +266,40 @@ test("an ordinary answer keeps its copy and regenerate actions", () => {
   expect(screen.getByRole("button", { name: "Copy answer" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Regenerate" })).toBeInTheDocument();
   expect(screen.queryByText("The answer could not be completed")).not.toBeInTheDocument();
+});
+
+describe("details of a tool call", () => {
+  const withTools: AssistantMessageView = {
+    ...baseMessage,
+    turnId: "turn-1",
+    tools: [
+      { callId: "hermes-1", toolId: "hermes.terminal", name: "Running commands", detail: "", state: "done" },
+      { callId: "hermes-2", toolId: "hermes.files", name: "Working with files", detail: "", state: "done" },
+    ],
+  };
+
+  beforeEach(() => {
+  listDetails.mockReset();
+});
+
+  test("only the cards the server lists details for can be opened", async () => {
+    listDetails.mockResolvedValue([{ callId: "hermes-1" }]);
+    render(React.createElement(AssistantBlock, { message: withTools }), { wrapper: Wrapper });
+
+    expect(await screen.findByRole("button", { name: /Running commands/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Working with files/ })).not.toBeInTheDocument();
+  });
+
+  test("a turn without Hermes cards asks for none", () => {
+    const ordinary = { ...withTools, tools: [{ callId: "c1", name: "search", detail: "", state: "done" as const }] };
+    render(React.createElement(AssistantBlock, { message: ordinary }), { wrapper: Wrapper });
+
+    expect(listDetails).not.toHaveBeenCalled();
+  });
+
+  test("a turn that is still running asks for none", () => {
+    render(React.createElement(AssistantBlock, { message: { ...withTools, phase: "tools" } }), { wrapper: Wrapper });
+
+    expect(listDetails).not.toHaveBeenCalled();
+  });
 });

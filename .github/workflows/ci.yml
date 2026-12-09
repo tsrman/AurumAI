@@ -60,10 +60,11 @@ jobs:
           if [ "$EVENT" != "pull_request" ] || grep -qx '.github/workflows/ci.yml' <<<"$changed"; then
             everything=true
           fi
-          # This fixture is the intentionally shared wire contract between two
-          # independently packaged services. A version change must exercise
+          # These fixtures are intentionally shared contracts between two
+          # independently packaged services (the web tools' wire format; the redaction
+          # corpus that business-backend and tool-worker both run). A change must exercise
           # both copies (and their images), never only whichever side changed.
-          if grep -qx 'contracts/web-tools-v1.json' <<<"$changed"; then
+          if grep -qxE 'contracts/(web-tools|redaction)-v1.json' <<<"$changed"; then
             everything=true
           fi
           # Search config, the kernel egress image and Helm's isolated web

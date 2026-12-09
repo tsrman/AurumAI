@@ -14,7 +14,8 @@ import { SourceCitations } from "./SourceCitations";
 import { ConversationImages } from "./ConversationImages";
 import { ConversationFiles } from "./ConversationFiles";
 import { ConversationPreviews } from "./ConversationPreviews";
-import { useIsReadOnly } from "./ConversationViewContext";
+import { useIsReadOnly, useViewedConversation } from "./ConversationViewContext";
+import { useToolDetailIds } from "@/hooks/useToolDetailIds";
 import { WorkflowProgress } from "./WorkflowProgress";
 import { MetricsWidget } from "./widgets/MetricsWidget";
 import { BarsWidget } from "./widgets/BarsWidget";
@@ -101,6 +102,15 @@ export function AssistantBlock({ message, onRegenerate }: AssistantBlockProps) {
     });
   }, [message.contentShown]);
 
+  // The details of a call are the sender's: the server lists only theirs, and a conversation shown
+  // read-only is someone else's, so nothing is asked for there.
+  const { conversationId } = useViewedConversation();
+  const detailIds = useToolDetailIds(
+    conversationId,
+    message.turnId,
+    message.phase === "done" && !readOnly && message.tools.some((tool) => tool.toolId?.startsWith("hermes."))
+  );
+
   const titleId = `assistant-title-${message.id}`;
 
   return (
@@ -127,7 +137,15 @@ export function AssistantBlock({ message, onRegenerate }: AssistantBlockProps) {
         {message.tools.length > 0 && (
           <div className="flex flex-col gap-2">
             {message.tools.map((tool, index) => (
-              <ToolCallRow key={`${tool.name}-${index}`} tool={tool} />
+              <ToolCallRow
+                key={`${tool.name}-${index}`}
+                tool={tool}
+                details={
+                  conversationId && message.turnId && tool.callId && detailIds.has(tool.callId)
+                    ? { conversationId, turnId: message.turnId }
+                    : undefined
+                }
+              />
             ))}
           </div>
         )}
