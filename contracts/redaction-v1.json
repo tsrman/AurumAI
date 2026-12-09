@@ -105,6 +105,18 @@
       "present": []
     },
     {
+      "name": "a named variable whose value is a key shape is masked once",
+      "text": "echo OPENAI_API_KEY=sk\u00a6-live-abcdefghijklmnop1234567890 && ls /workspace",
+      "secrets": [],
+      "absent": [
+        "sk-live",
+        "]]"
+      ],
+      "present": [
+        "OPENAI_API_KEY=[redacted] && ls /workspace"
+      ]
+    },
+    {
       "name": "private key block",
       "text": "cat key.pem\n-----BE¦GIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAx1y2z3\nabcdef\n-----END RSA PRIVATE KEY-----\ndone",
       "secrets": [],

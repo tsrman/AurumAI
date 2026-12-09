@@ -22,7 +22,7 @@ _BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}")
 _URL_CREDENTIALS = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@")
 _NAMED = re.compile(
     r"(?i)(?P<name>[\"']?[A-Za-z0-9_.-]*(?:key|token|secret|passw(?:or)?d|passwd|pwd|credential)[A-Za-z0-9_.-]*[\"']?)"
-    r"(?P<sep>\s*[=:]\s*)(?P<value>\"[^\"]*\"|'[^']*'|[^\s&,;)}\]]+)"
+    r"(?P<sep>\s*[=:]\s*)(?P<value>\[redacted\]|\"[^\"]*\"|'[^']*'|[^\s&,;)}\]]+)"
 )
 _SHAPES = re.compile(
     r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}"

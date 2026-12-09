@@ -55,6 +55,7 @@ work of v0.0.13 and v0.0.14.
 
 ### Fixed
 
+- A secret in a variable whose name ends in `KEY`, `TOKEN` or the like (`OPENAI_API_KEY=sk-...`) is masked once in the details of a call; the mask no longer keeps a stray `]`.
 - The details of the calls of a long Hermes Agent run are kept for the whole run: the token that
   writes them is replaced every 15 minutes (it expired after 30, so the cards of a run longer than
   that did not open).
