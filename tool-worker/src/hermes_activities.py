@@ -23,6 +23,7 @@ from src.hermes_file_workflow import HermesFileAttach
 from src.hermes_details import ToolDetails
 from src.hermes_progress import TurnProgress, keepalive
 from src.hermes_questions import ParentQuestions
+from src.hermes_session_workflow import DETAILS_TOKEN_QUERY
 
 _HEARTBEAT_SECONDS = 10.0
 _MAX_OUTPUT_CHARS = 200_000
@@ -177,6 +178,15 @@ async def hermes_retire_sandbox(session_id: str) -> None:
         raise _failure(_code(response, "hermes_sandbox_unavailable"))
 
 
+async def _details_token() -> str | None:
+    """The runner token the session workflow keeps fresh for this run, asked of the workflow."""
+    workflow_id = activity.info().workflow_id
+    if workflow_id is None:
+        return None
+    token = await activity.client().get_workflow_handle(workflow_id).query(DETAILS_TOKEN_QUERY, result_type=str)
+    return token or None
+
+
 @activity.defn(name="hermes_run_turn")
 async def hermes_run_turn(
     session_id: str,
@@ -197,7 +207,7 @@ async def hermes_run_turn(
     started: list[str] = []
     # Only a chat turn, which shows cards, keeps the details of its calls; a workflow node's progress
     # stays off the chat (no organization).
-    details = ToolDetails.for_turn(token, turn_id) if org_id else None
+    details = ToolDetails.for_turn(token, turn_id, _details_token) if org_id else None
     progress = TurnProgress(org_id, conversation_id, turn_id, activity.info().attempt, details)
     questions = ParentQuestions(parent_workflow_id, turn_id)
 

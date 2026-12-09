@@ -167,8 +167,7 @@ Limits are settings of the deployment; the names are in the
    row to see the command or request as Hermes summarises it and whether it succeeded (this
    version of Hermes does not report what the call returned), with credentials removed and
    long text cut. Only you, who sent the turn, can open it; people you share the
-   conversation with see the kind only. The details of a very long run (over half an hour)
-   may be missing, and then the row does not open.
+   conversation with see the kind only. A row whose details could not be kept does not open.
 4. When it asks you something, a question card appears; answer to continue.
 5. Download what it produced from the answer. Pictures show under it.
 

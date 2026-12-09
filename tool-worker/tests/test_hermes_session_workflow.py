@@ -63,12 +63,18 @@ class Fakes:
         self.hydrate_gone = False
         self.inputs_fail = False
         self.block_run = False
+        # Each runner token handed out is a different one, as the runner's expire and are replaced.
+        self.rotating_tokens = False
+        self.issued = 0
         self.run_cancelled = False
         self.answered: list[tuple[Any, ...]] = []
 
     def activities(self) -> list[Any]:
         @activity.defn(name="get_session_token")
         async def get_session_token() -> str:
+            if self.rotating_tokens:
+                self.issued += 1
+                return f"runner-token-{self.issued}"
             return "runner-token"
 
         @activity.defn(name="hermes_prepare_sandbox")
@@ -504,3 +510,29 @@ async def test_an_answer_reaches_the_running_turn_and_others_are_ignored() -> No
 
     assert result["status"] == "completed"
     assert fakes.answered == [(SESSION, "run_1", "p1", 1, "Rome")]
+
+
+@pytest.mark.asyncio
+async def test_a_long_run_keeps_a_runner_token_fresh_for_the_details_of_its_calls() -> None:
+    from src.hermes_session_workflow import DETAILS_TOKEN_QUERY
+
+    fakes = Fakes()
+    fakes.rotating_tokens = True
+    fakes.block_run = True
+    async with await WorkflowEnvironment.start_time_skipping() as env, _stack(env, fakes) as client:
+        parent, handle = await _parent(client)
+        # A runner token lives 30 minutes and a run longer; here the token is replaced every second.
+        session = await _hand_off(client, parent, _turn(parent, token_refresh_seconds=1))
+        while not fakes.run_tokens:
+            await asyncio.sleep(0.05)
+        first = fakes.run_tokens[0]
+        later = first
+        for _ in range(200):
+            later = await session.query(DETAILS_TOKEN_QUERY, result_type=str)
+            if later != first:
+                break
+            await asyncio.sleep(0.1)
+        fakes.block_run = False
+        await handle.result()
+
+    assert later.startswith("runner-token-") and later != first

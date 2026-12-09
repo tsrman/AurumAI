@@ -55,6 +55,9 @@ work of v0.0.13 and v0.0.14.
 
 ### Fixed
 
+- The details of the calls of a long Hermes Agent run are kept for the whole run: the token that
+  writes them is replaced every 15 minutes (it expired after 30, so the cards of a run longer than
+  that did not open).
 - The PostgreSQL image and CI's database service use `pgvector/pgvector:pg16-bookworm`. The floating `pg16` tag moved to Debian 13, where the pinned `pg_partman` build does not exist, so the image no longer built; staying on Debian 12 also keeps the collation of existing data volumes.
 
 ## v0.0.14 (2026-12-06)

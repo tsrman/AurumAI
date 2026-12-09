@@ -78,3 +78,79 @@ def test_without_a_token_there_is_no_writer() -> None:
     assert ToolDetails.for_turn("", TURN) is None
     assert isinstance(ToolDetails.for_turn(TOKEN, TURN), ToolDetails)
     assert ToolDetails.for_turn(TOKEN, "") is None
+
+
+@pytest.mark.asyncio
+async def test_an_expired_token_is_replaced_for_the_writes_of_a_long_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    fresh_token = "fresh-runner-token-5a4b3c2d1e0f"
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(204 if request.headers["Authorization"] == f"Bearer {fresh_token}" else 401)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        hermes_details.httpx, "AsyncClient", lambda **kwargs: real(transport=httpx.MockTransport(handler), **kwargs)
+    )
+    asked = 0
+
+    async def fresh() -> str | None:
+        nonlocal asked
+        asked += 1
+        return fresh_token
+
+    writer = ToolDetails.for_turn(TOKEN, TURN, fresh)
+    assert writer is not None
+    await writer.put("hermes-1-0", "hermes.terminal", "completed", None, "ls", None)
+    # The next call goes out with the new token at once: nothing asks again.
+    await writer.put("hermes-1-1", "hermes.terminal", "completed", None, "pwd", None)
+
+    assert [request.headers["Authorization"] for request in sent] == [
+        f"Bearer {TOKEN}", f"Bearer {fresh_token}", f"Bearer {fresh_token}",
+    ]
+    assert asked == 1
+
+
+@pytest.mark.asyncio
+async def test_neither_the_old_nor_the_new_token_is_ever_sent_in_a_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    fresh_token = "fresh-runner-token-5a4b3c2d1e0f"
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(204)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        hermes_details.httpx, "AsyncClient", lambda **kwargs: real(transport=httpx.MockTransport(handler), **kwargs)
+    )
+
+    async def fresh() -> str | None:
+        return fresh_token
+
+    writer = ToolDetails(TOKEN, TURN, fresh)
+    assert await writer._renew() is True
+    await writer.put("hermes-1-0", "hermes.terminal", "completed", None, f"echo {TOKEN} {fresh_token}", None)
+
+    body = sent[0].content.decode()
+    assert TOKEN not in body and fresh_token not in body
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", ["same", None, "error"])
+async def test_a_token_that_cannot_be_renewed_leaves_the_write_refused_and_the_turn_alone(
+    backend, answer: str | None
+) -> None:
+    sent, state = backend
+    state["status"] = 401
+
+    async def fresh() -> str | None:
+        if answer == "error":
+            raise RuntimeError("the workflow is gone")
+        return TOKEN if answer == "same" else None
+
+    await ToolDetails(TOKEN, TURN, fresh).put("hermes-1-0", "hermes.terminal", "completed", None, "ls", None)
+
+    # Asked once, not again and again: a token that did not change is not tried twice.
+    assert len(sent) == 1
