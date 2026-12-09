@@ -95,7 +95,11 @@ function RemotePanel({ remote }: { remote: Remote }) {
       </p>
       {detail.arguments ? <Section title={t("request")} text={detail.arguments} cutNote={t("cut")} /> : null}
       {detail.argumentsTruncated ? <p className="text-xs text-aurum-text-3">{t("requestCut")}</p> : null}
-      {detail.output ? <Section title={t("result")} text={detail.output} cutNote={t("cut")} /> : null}
+      {detail.output ? (
+        <Section title={t("result")} text={detail.output} cutNote={t("cut")} />
+      ) : (
+        <p className="text-xs text-aurum-text-3">{t("noOutput")}</p>
+      )}
       {detail.outputTruncated ? <p className="text-xs text-aurum-text-3">{t("outputCut")}</p> : null}
     </>
   );

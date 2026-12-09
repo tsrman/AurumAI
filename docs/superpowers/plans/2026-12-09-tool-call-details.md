@@ -35,9 +35,11 @@ is a separate step: it would change the event format and the saved messages.
 
 What is withheld today, and so needs the sender-only store, is:
 
-* Hermes calls: the preview of the arguments (`tool.started`, not redacted by Hermes) and, in
-  `tool.completed`, the redacted preview of the output (at most 500 characters), the duration in
-  seconds and the error flag; checked in the source of Hermes Agent 0.22.5, the pinned version;
+* Hermes calls: the preview of the arguments (`tool.started`; a short summary, not redacted by
+  Hermes) and the error flag. Hermes Agent 0.22.5, the pinned version, passes no output and no
+  duration on the API run path the platform uses (found by a run against the real sandbox; the
+  output preview in `api_server_runs.py` belongs to the other path), so a Hermes card shows the
+  command summary and whether it succeeded, and says that the output was not reported;
 * the query or URL of a web call and the prompt of an image call (never the fetched content,
   which has its own retention);
 * the output of the commands of a code skill (the events carry the command and its exit code).

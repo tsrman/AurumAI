@@ -52,6 +52,17 @@ test("a Hermes card with details opens, fetches them once, and shows request, re
   expect(getDetail).toHaveBeenCalledTimes(1);
 });
 
+test("a call whose output Hermes did not report says so instead of showing an empty result", async () => {
+  getDetail.mockResolvedValue({ ...detail, output: null, durationMs: null });
+  render(<ToolCallRow tool={hermes} details={source} />);
+  fireEvent.click(screen.getByRole("button", { name: /Running commands/ }));
+
+  expect(await screen.findByText("ls -la /workspace")).toBeInTheDocument();
+  expect(screen.getByText("Hermes did not report what this call returned.")).toBeInTheDocument();
+  expect(screen.queryByText("Result")).not.toBeInTheDocument();
+  expect(screen.getByText("Completed")).toBeInTheDocument();
+});
+
 test("a failed call says so, and a cut output is marked as cut", async () => {
   getDetail.mockResolvedValue({ ...detail, status: "failed", outputTruncated: true });
   render(<ToolCallRow tool={hermes} details={source} />);

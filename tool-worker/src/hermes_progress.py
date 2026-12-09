@@ -196,7 +196,8 @@ class TurnProgress:
                 call["call_id"],
                 call["tool"],
                 "failed" if failed else "completed",
-                round(duration * 1000) if isinstance(duration, (int, float)) and duration >= 0 else None,
+                # Hermes reports 0 where it did not time the call.
+                round(duration * 1000) if isinstance(duration, (int, float)) and duration > 0 else None,
                 self._started.pop(call["call_id"], None),
                 output if isinstance(output, str) else None,
             )

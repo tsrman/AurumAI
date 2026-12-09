@@ -131,6 +131,17 @@ async def test_a_finished_call_hands_its_details_to_the_writer(published) -> Non
 
 
 @pytest.mark.asyncio
+async def test_a_call_hermes_did_not_time_or_show_the_output_of_has_neither(published) -> None:
+    # The API run path of Hermes 0.22.5 ends a call with the error flag alone, and a zero duration.
+    recorder = Recorder()
+    progress = TurnProgress("org", "conv", "turn", attempt=1, details=recorder)  # type: ignore[arg-type]
+    await progress.event({"event": "tool.started", "tool": "terminal", "preview": "ls + 1 command"})
+    await progress.event({"event": "tool.completed", "tool": "terminal", "duration": 0, "error": False, "preview": ""})
+
+    assert recorder.puts == [("hermes-1-0", "hermes.terminal", "completed", None, "ls + 1 command", "")]
+
+
+@pytest.mark.asyncio
 async def test_the_public_events_are_the_same_with_or_without_details(published) -> None:
     plain = TurnProgress("org", "conv", "turn", attempt=1)
     events = (

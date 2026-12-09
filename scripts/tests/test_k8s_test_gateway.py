@@ -1391,6 +1391,29 @@ def test_hermes_webapp_marker_builds_checks_and_packs_then_reports() -> None:
     assert "HERMES_WEBAPP_DONE: result 0 | result 1 | result 2" in done.text
 
 
+def test_hermes_details_marker_runs_one_command_with_a_fake_key_in_it_and_reports() -> None:
+    from fastapi.testclient import TestClient
+
+    gateway = _load_gateway()
+    client = TestClient(gateway.app)
+    tools = [{"type": "function", "function": {"name": "terminal"}}]
+    messages: list[dict] = [{"role": "user", "content": "HERMES_DETAILS"}]
+
+    first = client.post("/v1/chat/completions", json={"messages": messages, "tools": tools})
+    [call] = json.loads(first.text.splitlines()[0][6:])["choices"][0]["delta"]["tool_calls"]
+    command = json.loads(call["function"]["arguments"])["command"]
+    messages += [
+        {"role": "assistant", "content": None, "tool_calls": [{"id": call["id"]}]},
+        {"role": "tool", "tool_call_id": call["id"], "content": "done"},
+    ]
+
+    assert call["function"]["name"] == "terminal"
+    assert "DETAILS_MARKER" in command and "sk-live-abcdefghijklmnop1234567890" in command
+    assert "HERMES_DETAILS_DONE" in client.post("/v1/chat/completions", json={"messages": messages, "tools": tools}).text
+    unoffered = client.post("/v1/chat/completions", json={"messages": messages[:1], "tools": []})
+    assert "HERMES_DETAILS_NOT_OFFERED:terminal" in unoffered.text
+
+
 def test_hermes_instructions_marker_says_whether_the_sandbox_notes_arrived() -> None:
     from fastapi.testclient import TestClient
 

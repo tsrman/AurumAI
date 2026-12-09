@@ -147,6 +147,30 @@ test.describe("Hermes Agent: chat, questions, memory and skill drafts in the bro
       });
       await expect(member.getByRole("img", { name: "Generated image 1" }).last()).toBeVisible({ timeout: 30_000 });
 
+      // What a call did: the person who sent the turn opens its card to read the command and the
+      // start of its output, with the key in both cleaned out; the card still opens after a reload.
+      const fakeKey = "sk-live-abcdefghijklmnop1234567890";
+      await ask(member, "HERMES_DETAILS", "HERMES_DETAILS_DONE");
+      for (const reloaded of [false, true]) {
+        if (reloaded) {
+          await member.reload();
+          await expect(member.getByRole("button", { name: "Choose workflow" })).toHaveText(/Hermes Agent/, {
+            timeout: 30_000,
+          });
+        }
+        const terminal = member.getByRole("button", { name: /^Running commands:/ }).last();
+        await expect(terminal).toBeVisible({ timeout: 60_000 });
+        await terminal.click();
+        const opened = member.getByRole("region", { name: "Details of Running commands" }).last();
+        await expect(opened).toContainText("DETAILS_MARKER", { timeout: 30_000 });
+        await expect(opened).toContainText("Completed");
+        await expect(opened).toContainText("[redacted]");
+        await expect(opened).not.toContainText(fakeKey);
+        await expect(opened.getByText("Request")).toBeVisible();
+        // Hermes 0.22.5 ends a call with its error flag alone: no output and no time to show.
+        await expect(opened).toContainText("Hermes did not report what this call returned.");
+      }
+
       // Files the member gives Hermes: two workbooks and a logo into its
       // workspace, a pivot workbook and a deck back, with the pivot's totals
       // from the uploads and the logo's size as Hermes's code read it.
@@ -269,11 +293,18 @@ test.describe("Hermes Agent: chat, questions, memory and skill drafts in the bro
       await late.context().close();
 
       // An agent definition can be a Hermes Agent, for workflow nodes, on the
-      // organization's Hermes model and without tools of its own.
+      // organization's Hermes model and without tools of its own. The wizard asks the type first,
+      // then the basics (where the model is named), the instructions and the tools; nothing is saved.
       await admin.goto(`${ADMIN_UI_URL}/admin/agents/new`);
-      await admin.getByLabel("Type").selectOption("hermes");
+      await admin.getByRole("radio", { name: /^Hermes Agent/ }).check();
+      await admin.getByRole("button", { name: "Next", exact: true }).click();
       await expect(admin.getByText(`Runs on the organization's Hermes model: ${MODEL}`)).toBeVisible();
-      await expect(admin.getByRole("heading", { name: "Tools" })).toHaveCount(0);
+      await admin.getByLabel("Agent name").fill("Hermes e2e wizard check");
+      await admin.getByRole("button", { name: "Next", exact: true }).click();
+      await admin.getByLabel("System prompt").fill("Build what is asked.");
+      await admin.getByRole("button", { name: "Next", exact: true }).click();
+      await expect(admin.getByRole("heading", { name: "Platform skills" })).toBeVisible();
+      await expect(admin.getByRole("heading", { name: "Tools", exact: true })).toHaveCount(0);
 
       // A workflow node that a Hermes Agent runs, in this conversation's sandbox.
       const workflow = await hermesWorkflow(request, await adminToken(request), MODEL, "MULTI_AGENT_NODE:build");

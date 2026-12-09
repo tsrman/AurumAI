@@ -737,9 +737,13 @@ Each phase is a separate PR behind the flag:
        call's arguments or output reaches it, the saved message or Temporal's
        history. The sender of the turn can still open a card (call details). When a call
        ends, tool-worker cleans (credentials, the platform's runner token by value)
-       and cuts what Hermes reported of it, the `preview` of `tool.started` (the
-       arguments, not redacted by Hermes) and of `tool.completed` (the output, redacted by
-       Hermes and at most 500 characters), with its duration and error flag, and writes it
+       and cuts what Hermes reported of it: the `preview` of `tool.started` (a short summary of
+       the arguments, such as a command and `+ 1 command`, not redacted by Hermes) and the
+       error flag of `tool.completed`. Hermes 0.22.5 reports no output and no duration on the
+       API run path that the platform uses (`api_server_runs.py`, where `_tool_complete` passes
+       neither; the output preview of the other path is not reached), which a run against the
+       real sandbox showed, so a card says that Hermes did not report what the call returned.
+       Where an event does carry a `preview` or a positive `duration` they are kept. It writes it
        over HTTP to `PUT /v1/internal/hermes/turns/{turn}/tool-details/{call}`, under the
        runner's token and for the conversation's active turn. The backend cleans again, keeps
        at most 2 KB of arguments and 4 KB of output per call and 50 calls per turn in

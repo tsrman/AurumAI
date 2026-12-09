@@ -254,7 +254,8 @@
       "took": "{status}, {seconds} s",
       "statusCompleted": "Completed",
       "statusFailed": "Failed",
-      "statusRunning": "Running"
+      "statusRunning": "Running",
+      "noOutput": "Hermes did not report what this call returned."
     },
     "thinking": {
       "title": "Reasoning",

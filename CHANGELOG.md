@@ -6,8 +6,9 @@
 
 - **Open a tool or skill card to see what happened in it.** The card of a skill or tool opens
   to show its request, the commands of a code skill and its result. A Hermes Agent card
-  opens, for the person who sent the turn only, to show the command or request, the start of
-  its output, its status and duration; credentials are removed and long text is cut, and
+  opens, for the person who sent the turn only, to show the command or request as Hermes
+  summarises it and whether it succeeded (Hermes 0.22.5 reports no output or duration);
+  credentials are removed and long text is cut, and
   nobody else who reads the conversation (viewers, participants, space members, administrators)
   sees more than the kind of tool. The details are kept apart from the public event channel and
   the saved message, removed with the turn and not archived. API:

@@ -1,6 +1,7 @@
 """The details of a Hermes call, written to the backend for the turn's sender to open.
 
-Hermes's events carry a preview of the arguments and a redacted preview of the output; they are
+Hermes's events carry a short preview of the arguments and, where it reports them, a redacted
+preview of the output and a duration (0.22.5 does not, on the API run path); they are
 cleaned and cut here, before they leave the worker, and again by the backend on write. They go to a
 route of their own, never to the conversation's public event channel and never through an activity
 result, so Temporal's history does not hold them. A failure to write is logged and forgotten: the

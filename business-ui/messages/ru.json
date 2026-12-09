@@ -254,7 +254,8 @@
       "took": "{status}, {seconds} с",
       "statusCompleted": "Выполнено",
       "statusFailed": "Ошибка",
-      "statusRunning": "Выполняется"
+      "statusRunning": "Выполняется",
+      "noOutput": "Hermes не сообщил, что вернул этот вызов."
     },
     "thinking": {
       "title": "Рассуждение",

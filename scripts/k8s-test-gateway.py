@@ -2,7 +2,7 @@
 
 Routing decisions are reconstructed from current messages, as a real gateway
 would see them. For Hermes Agent, which uses native function calling, a
-HERMES_MCP:<tool> marker makes it call that platform tool over the MCP bridge, HERMES_FILES makes it attach a chart and a CSV it made in its terminal, HERMES_INPUTS a pivot workbook and a deck made from the user's uploads, HERMES_WEBAPP a web app it checks in headless Chromium and packs as a ZIP, HERMES_INSTRUCTIONS_SHOW whether the sandbox notes reach the model, HERMES_VISION whether a picture reaches the model through vision_analyze, and HERMES_PREVIEW shares the web app running in the background. A test-only metadata barrier synchronizes admitted web turns.
+HERMES_MCP:<tool> marker makes it call that platform tool over the MCP bridge, HERMES_FILES makes it attach a chart and a CSV it made in its terminal, HERMES_INPUTS a pivot workbook and a deck made from the user's uploads, HERMES_WEBAPP a web app it checks in headless Chromium and packs as a ZIP, HERMES_DETAILS one terminal command with a fake key in it, for what a card opens to show, HERMES_INSTRUCTIONS_SHOW whether the sandbox notes reach the model, HERMES_VISION whether a picture reaches the model through vision_analyze, and HERMES_PREVIEW shares the web app running in the background. A test-only metadata barrier synchronizes admitted web turns.
 It never performs an outbound request and never stores prompts in barrier state.
 """
 
@@ -1049,6 +1049,22 @@ def _hermes_webapp_response(request: CompletionRequest) -> str | dict[str, Any] 
 
 
 # The opening of the sandbox notes skill-executor gives Hermes on every run.
+# One command whose text and output both hold a fake key, for the acceptance of what a card opens to show.
+_HERMES_DETAILS_COMMAND = "echo DETAILS_MARKER OPENAI_API_KEY=sk-live-abcdefghijklmnop1234567890 && ls /workspace"
+
+
+def _hermes_details_response(request: CompletionRequest) -> str | dict[str, Any] | None:
+    """HERMES_DETAILS: one terminal command, then its end."""
+    if "HERMES_DETAILS" not in _last_user_message(request.messages):
+        return None
+    if any(message.role == "tool" for message in request.messages):
+        return "HERMES_DETAILS_DONE"
+    offered = {str((item.get("function") or {}).get("name")) for item in request.tools}
+    if "terminal" not in offered:
+        return "HERMES_DETAILS_NOT_OFFERED:terminal"
+    return {"name": "terminal", "arguments": json.dumps({"command": _HERMES_DETAILS_COMMAND})}
+
+
 _SANDBOX_NOTES = "You work in an isolated sandbox."
 
 
@@ -1260,6 +1276,7 @@ async def chat_completions(request: CompletionRequest) -> Response:
         or _hermes_files_response(request)
         or _hermes_inputs_response(request)
         or _hermes_webapp_response(request)
+        or _hermes_details_response(request)
         or _hermes_instructions_response(request)
         or _hermes_vision_response(request)
         or _hermes_preview_response(request)
