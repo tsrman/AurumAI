@@ -42,7 +42,7 @@ work of v0.0.13 and v0.0.14.
 
 ### Changed
 
-- The experimental `hsr` sandbox image pins `hsr` 0.7.35 (was 0.7.31): a per-read HTTP timeout with a configurable `model.timeout`, and live tool-call progress while streaming. The sandbox acceptance passes with it; the real-model checks of 0.7.31 were not repeated.
+- The experimental `hsr` sandbox image pins `hsr` 0.7.36 (was 0.7.31): a per-read HTTP timeout with a configurable `model.timeout`, live tool-call progress while streaming, and run events that carry a preview of each call, its duration and its error flag, so the card of a call opens with its command and time. The sandbox acceptance passes with it; the real-model checks of 0.7.31 were not repeated.
 
 ### Documentation
 
