@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.1.1 (2026-12-09)
+
+Expandable tool and skill cards: a card of a skill, a tool, a web or image call or a Hermes Agent
+call opens to show what was asked and what happened, for the person who sent the turn.
 
 ### Added
 
@@ -16,6 +19,17 @@
   sees more than the kind of tool. The details are kept apart from the public event channel and
   the saved message, removed with the turn and not archived. API:
   `GET /v1/conversations/{id}/turns/{turn}/tool-details[/{call}]`.
+
+### Changed
+
+- The experimental `hsr` sandbox image pins `hsr` 0.7.36 (was 0.7.35): its run events carry a preview of each call, its duration and its error flag, so the card of a call opens with its command and time. The sandbox acceptance passes with it.
+
+### Fixed
+
+- The details of the calls of a long Hermes Agent run are kept for the whole run: the token that
+  writes them is replaced every 15 minutes (it expired after 30, so the cards of a run longer than
+  that did not open).
+- A secret in a variable whose name ends in `KEY`, `TOKEN` or the like (`OPENAI_API_KEY=sk-...`) is masked once in the details of a call; the mask no longer keeps a stray `]`.
 
 ## v0.1.0 (2026-12-09)
 
@@ -42,7 +56,7 @@ work of v0.0.13 and v0.0.14.
 
 ### Changed
 
-- The experimental `hsr` sandbox image pins `hsr` 0.7.36 (was 0.7.31): a per-read HTTP timeout with a configurable `model.timeout`, live tool-call progress while streaming, and run events that carry a preview of each call, its duration and its error flag, so the card of a call opens with its command and time. The sandbox acceptance passes with it; the real-model checks of 0.7.31 were not repeated.
+- The experimental `hsr` sandbox image pins `hsr` 0.7.35 (was 0.7.31): a per-read HTTP timeout with a configurable `model.timeout`, and live tool-call progress while streaming. The sandbox acceptance passes with it; the real-model checks of 0.7.31 were not repeated.
 
 ### Documentation
 
@@ -55,10 +69,6 @@ work of v0.0.13 and v0.0.14.
 
 ### Fixed
 
-- A secret in a variable whose name ends in `KEY`, `TOKEN` or the like (`OPENAI_API_KEY=sk-...`) is masked once in the details of a call; the mask no longer keeps a stray `]`.
-- The details of the calls of a long Hermes Agent run are kept for the whole run: the token that
-  writes them is replaced every 15 minutes (it expired after 30, so the cards of a run longer than
-  that did not open).
 - The PostgreSQL image and CI's database service use `pgvector/pgvector:pg16-bookworm`. The floating `pg16` tag moved to Debian 13, where the pinned `pg_partman` build does not exist, so the image no longer built; staying on Debian 12 also keeps the collation of existing data volumes.
 
 ## v0.0.14 (2026-12-06)
