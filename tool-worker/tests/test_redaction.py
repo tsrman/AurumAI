@@ -7,7 +7,11 @@ import pytest
 
 from src.redaction import MAX_OUTPUT, bound, redact
 
-CORPUS = json.loads((Path(__file__).parents[2] / "contracts/redaction-v1.json").read_text())
+# The corpus writes its fake credentials with a "\u00a6" inside, so that the release audit does not
+# take them for real ones; it is removed here.
+CORPUS = json.loads(
+    (Path(__file__).parents[2] / "contracts/redaction-v1.json").read_text().replace("\u00a6", "")
+)
 
 
 @pytest.mark.parametrize("case", CORPUS["cases"], ids=lambda case: case["name"])

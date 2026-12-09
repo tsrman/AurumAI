@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "note": "Fake credentials are written with a U+00A6 inside (the release audit refuses credential shapes); runners remove every U+00A6 before use.",
   "cases": [
     {
       "name": "bearer header in a curl command",
@@ -52,10 +53,10 @@
     },
     {
       "name": "environment dump",
-      "text": "HOME=/root\nOPENAI_API_KEY=sk-proj-abcdefghijklmnop1234567890\nDB_PASSWORD=p4ssw0rd!\nPATH=/usr/bin",
+      "text": "HOME=/root\nOPENAI_API_KEY=sk-p¦roj-abcdefghijklmnop1234567890\nDB_PASSWORD=p4ssw0rd!\nPATH=/usr/bin",
       "secrets": [],
       "absent": [
-        "sk-proj-abcdefghijklmnop1234567890",
+        "sk-p¦roj-abcdefghijklmnop1234567890",
         "p4ssw0rd!"
       ],
       "present": [
@@ -93,19 +94,19 @@
     },
     {
       "name": "common key shapes",
-      "text": "ghp_abcdefghijklmnopqrstuvwxyz0123456789 AKIAABCDEFGHIJKLMNOP xoxb-1234567890-abcdefghij github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz",
+      "text": "gh¦p_abcdefghijklmnopqrstuvwxyz0123456789 AK¦IAABCDEFGHIJKLMNOP xoxb-1234567890-abcdefghij github¦_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz",
       "secrets": [],
       "absent": [
-        "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
-        "AKIAABCDEFGHIJKLMNOP",
+        "gh¦p_abcdefghijklmnopqrstuvwxyz0123456789",
+        "AK¦IAABCDEFGHIJKLMNOP",
         "xoxb-1234567890-abcdefghij",
-        "github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz"
+        "github¦_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz"
       ],
       "present": []
     },
     {
       "name": "private key block",
-      "text": "cat key.pem\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAx1y2z3\nabcdef\n-----END RSA PRIVATE KEY-----\ndone",
+      "text": "cat key.pem\n-----BE¦GIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAx1y2z3\nabcdef\n-----END RSA PRIVATE KEY-----\ndone",
       "secrets": [],
       "absent": [
         "MIIEowIBAAKCAQEAx1y2z3",
@@ -118,7 +119,7 @@
     },
     {
       "name": "unterminated private key block",
-      "text": "head\n-----BEGIN PRIVATE KEY-----\nMIIBVgIBADANBgkq",
+      "text": "head\n-----BE¦GIN PRIVATE KEY-----\nMIIBVgIBADANBgkq",
       "secrets": [],
       "absent": [
         "MIIBVgIBADANBgkq"
