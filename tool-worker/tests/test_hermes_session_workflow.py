@@ -56,6 +56,7 @@ class Fakes:
     def __init__(self) -> None:
         self.calls: list[str] = []
         self.instructions: list[str] = []
+        self.run_tokens: list[str] = []
         self.run_errors: list[str] = []
         self.prepare_error: str | None = None
         self.hydrate_fails = False
@@ -95,9 +96,11 @@ class Fakes:
             org_id: str,
             parent_workflow_id: str,
             agent_instructions: str = "",
+            token: str = "",
         ) -> dict[str, Any]:
             self.calls.append(f"run:{turn_id}:{text}:{len(history)}")
             self.instructions.append(agent_instructions)
+            self.run_tokens.append(token)
             # A workflow node's turn publishes no chat progress.
             assert org_id == ("" if turn_id.startswith("node-") else "org-1")
             if self.run_errors:
@@ -249,6 +252,21 @@ async def test_an_agents_instructions_reach_the_run_and_a_plain_turn_sends_none(
         await handle.result()
 
     assert fakes.instructions == ["You are the finance analyst.", ""]
+
+
+@pytest.mark.asyncio
+async def test_the_run_gets_the_runner_token_to_keep_the_details_of_its_calls() -> None:
+    fakes = Fakes()
+    async with await WorkflowEnvironment.start_time_skipping() as env, _stack(env, fakes) as client:
+        parent, handle = await _parent(client, 2)
+        await _hand_off(client, parent, _turn(parent, "turn-1", agent_instructions="You are the finance analyst."))
+        await _hand_off(client, parent, _turn(parent, "turn-2"))
+
+        await handle.result()
+
+    # An agent's instructions stay where they were, and a plain turn sends none.
+    assert fakes.instructions == ["You are the finance analyst.", ""]
+    assert fakes.run_tokens == ["runner-token", "runner-token"]
 
 
 @pytest.mark.asyncio

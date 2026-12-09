@@ -20,6 +20,7 @@ from temporalio.exceptions import ApplicationError
 
 from src.config import settings
 from src.hermes_file_workflow import HermesFileAttach
+from src.hermes_details import ToolDetails
 from src.hermes_progress import TurnProgress, keepalive
 from src.hermes_questions import ParentQuestions
 
@@ -186,6 +187,7 @@ async def hermes_run_turn(
     org_id: str = "",
     parent_workflow_id: str = "",
     agent_instructions: str = "",
+    token: str = "",
 ) -> dict[str, Any]:
     """Run (or, on a retry, attach to) the turn's Hermes run and return its
     outcome with the tool cards it showed, forwarding its questions to the
@@ -193,7 +195,10 @@ async def hermes_run_turn(
     for minutes; a cancellation asks Hermes to stop the run."""
     # The run's id once Hermes has it, for a cancellation to stop.
     started: list[str] = []
-    progress = TurnProgress(org_id, conversation_id, turn_id, activity.info().attempt)
+    # Only a chat turn, which shows cards, keeps the details of its calls; a workflow node's progress
+    # stays off the chat (no organization).
+    details = ToolDetails.for_turn(token, turn_id) if org_id else None
+    progress = TurnProgress(org_id, conversation_id, turn_id, activity.info().attempt, details)
     questions = ParentQuestions(parent_workflow_id, turn_id)
 
     async def beat() -> None:
@@ -203,6 +208,9 @@ async def hermes_run_turn(
 
     beating = asyncio.create_task(beat())
     try:
+        if details is not None:
+            # A retry attaches to the same run and Hermes replays its events: start from nothing.
+            await details.clear()
         async with keepalive(progress):
             return await _follow_run(
                 session_id, turn_id, conversation_id, text, history, progress, questions, started, agent_instructions

@@ -60,6 +60,8 @@ EXPECTED_INTERNAL_ROUTES = {
     ("hermes_internal", "/hermes/files/{operation_id}", "POST"),
     ("hermes_internal", "/hermes/inputs", "GET"),
     ("hermes_internal", "/hermes/inputs/{file_id}/content", "GET"),
+    ("hermes_internal", "/hermes/turns/{turn_id}/tool-details/{call_id}", "PUT"),
+    ("hermes_internal", "/hermes/turns/{turn_id}/tool-details", "DELETE"),
 }
 
 EXPECTED_HERMES_ROUTES = {

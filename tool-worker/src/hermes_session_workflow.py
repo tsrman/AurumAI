@@ -280,6 +280,13 @@ class HermesSessionWorkflow:
             return None
 
     async def _follow(self, start: HermesSessionInput, turn: HermesTurn, session_id: str) -> dict[str, Any]:
+        # The details of the run's calls are written for the turn's sender under the runner's
+        # token; histories recorded before this step keep their activity inputs.
+        if workflow.patched("hermes-call-details-v1"):
+            tail = [turn.agent_instructions, await self._token(turn.parent_task_queue)]
+        else:
+            # Only an agent's turn carries instructions, so other turns' activity inputs are unchanged.
+            tail = [turn.agent_instructions] if turn.agent_instructions else []
         run = workflow.start_activity(
             "hermes_run_turn",
             args=(
@@ -292,8 +299,7 @@ class HermesSessionWorkflow:
                 # Without an organization the worker publishes no progress.
                 start.org_id if turn.publish_progress else "",
                 turn.parent_workflow_id,
-                # Only an agent's turn carries them, so other turns' activity inputs are unchanged.
-                *([turn.agent_instructions] if turn.agent_instructions else []),
+                *tail,
             ),
             # The deadline covers every attempt, not each one.
             schedule_to_close_timeout=timedelta(seconds=turn.deadline_seconds),

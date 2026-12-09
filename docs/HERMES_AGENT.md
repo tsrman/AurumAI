@@ -733,6 +733,26 @@ Each phase is a separate PR behind the flag:
        Hermes sent it, its arguments, previews, reasoning or output; at most 50
        cards a turn. The answer persists with the cards of the attempt that
        finished, so a reload shows them;
+     - the public channel is unchanged, and its privacy still holds: nothing of a
+       call's arguments or output reaches it, the saved message or Temporal's
+       history. The sender of the turn can still open a card (call details). When a call
+       ends, tool-worker cleans (credentials, the platform's runner token by value)
+       and cuts what Hermes reported of it: the `preview` of `tool.started` (a short summary of
+       the arguments, such as a command and `+ 1 command`, not redacted by Hermes) and the
+       error flag of `tool.completed`. Hermes 0.22.5 reports no output and no duration on the
+       API run path that the platform uses (`api_server_runs.py`, where `_tool_complete` passes
+       neither; the output preview of the other path is not reached), which a run against the
+       real sandbox showed, so a card says that Hermes did not report what the call returned.
+       Where an event does carry a `preview` or a positive `duration` they are kept. It writes it
+       over HTTP to `PUT /v1/internal/hermes/turns/{turn}/tool-details/{call}`, under the
+       runner's token and for the conversation's active turn. The backend cleans again, keeps
+       at most 2 KB of arguments and 4 KB of output per call and 50 calls per turn in
+       `turn_tool_details` (forced row security, a row per turn and call, removed with its
+       turn or its sender, not part of the archive format), and answers only the turn's
+       recorded sender through `GET /v1/conversations/{id}/turns/{turn}/tool-details[/{call}]`.
+       A write is best effort: the runner token lives 30 minutes, so the calls of a longer
+       run are not kept, and a card with nothing kept does not open. A new attempt of a
+       turn clears what the last one wrote;
      - no live answer deltas: the answer arrives with `message-end`. A delta
        stream could not be deduplicated after a reattach;
      - keepalives every 30 s, from preparing the sandbox (a restore takes

@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "note": "Fake credentials are written with a U+00A6 inside (the release audit refuses credential shapes); runners remove every U+00A6 before use.",
+  "cases": [
+    {
+      "name": "bearer header in a curl command",
+      "text": "curl -H 'Authorization¦: Bearer abc123SECRETtoken987' https://api.example.com/v1",
+      "secrets": [],
+      "absent": [
+        "abc123SECRETtoken987"
+      ],
+      "present": [
+        "curl",
+        "https://api.example.com/v1"
+      ]
+    },
+    {
+      "name": "basic authorization header",
+      "text": "Authorization: Basic dXNlcjpwYXNzd29yZA==",
+      "secrets": [],
+      "absent": [
+        "dXNlcjpwYXNzd29yZA=="
+      ],
+      "present": [
+        "Authorization"
+      ]
+    },
+    {
+      "name": "bare bearer token",
+      "text": "sent Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl to the server",
+      "secrets": [],
+      "absent": [
+        "eyJhbGciOiJIUzI1NiJ9",
+        "c2lnbmF0dXJl"
+      ],
+      "present": [
+        "sent",
+        "to the server"
+      ]
+    },
+    {
+      "name": "url with credentials",
+      "text": "git clone https://deploy:hunter2pass@git.example.com/org/repo.git",
+      "secrets": [],
+      "absent": [
+        "hunter2pass",
+        "deploy:"
+      ],
+      "present": [
+        "git clone",
+        "git.example.com/org/repo.git"
+      ]
+    },
+    {
+      "name": "environment dump",
+      "text": "HOME=/root\nOPENAI_API_KEY=sk-p¦roj-abcdefghijklmnop1234567890\nDB_PASSWORD=p4ssw0rd!\nPATH=/usr/bin",
+      "secrets": [],
+      "absent": [
+        "sk-p¦roj-abcdefghijklmnop1234567890",
+        "p4ssw0rd!"
+      ],
+      "present": [
+        "HOME=/root",
+        "PATH=/usr/bin",
+        "OPENAI_API_KEY",
+        "DB_PASSWORD"
+      ]
+    },
+    {
+      "name": "json with secret fields",
+      "text": "{\"user\": \"ann\", \"password\": \"s3cr3t value\", \"api_key\": \"k-123456789\"}",
+      "secrets": [],
+      "absent": [
+        "s3cr3t value",
+        "k-123456789"
+      ],
+      "present": [
+        "ann",
+        "password",
+        "api_key"
+      ]
+    },
+    {
+      "name": "quoted shell assignment",
+      "text": "export SECRET_TOKEN=\"top secret words\" && run",
+      "secrets": [],
+      "absent": [
+        "top secret words"
+      ],
+      "present": [
+        "export",
+        "run"
+      ]
+    },
+    {
+      "name": "common key shapes",
+      "text": "gh¦p_abcdefghijklmnopqrstuvwxyz0123456789 AK¦IAABCDEFGHIJKLMNOP xoxb-1234567890-abcdefghij github¦_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz",
+      "secrets": [],
+      "absent": [
+        "gh¦p_abcdefghijklmnopqrstuvwxyz0123456789",
+        "AK¦IAABCDEFGHIJKLMNOP",
+        "xoxb-1234567890-abcdefghij",
+        "github¦_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz"
+      ],
+      "present": []
+    },
+    {
+      "name": "private key block",
+      "text": "cat key.pem\n-----BE¦GIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAx1y2z3\nabcdef\n-----END RSA PRIVATE KEY-----\ndone",
+      "secrets": [],
+      "absent": [
+        "MIIEowIBAAKCAQEAx1y2z3",
+        "abcdef"
+      ],
+      "present": [
+        "cat key.pem",
+        "done"
+      ]
+    },
+    {
+      "name": "unterminated private key block",
+      "text": "head\n-----BE¦GIN PRIVATE KEY-----\nMIIBVgIBADANBgkq",
+      "secrets": [],
+      "absent": [
+        "MIIBVgIBADANBgkq"
+      ],
+      "present": [
+        "head"
+      ]
+    },
+    {
+      "name": "the platform's own secret by value",
+      "text": "it printed zq9Xw7Lp2Rm4 and went on",
+      "secrets": [
+        "zq9Xw7Lp2Rm4"
+      ],
+      "absent": [
+        "zq9Xw7Lp2Rm4"
+      ],
+      "present": [
+        "it printed",
+        "and went on"
+      ]
+    },
+    {
+      "name": "a secret in a path or url query",
+      "text": "GET /v1/files?token=abc123def456ghi&page=2",
+      "secrets": [],
+      "absent": [
+        "abc123def456ghi"
+      ],
+      "present": [
+        "/v1/files",
+        "page=2"
+      ]
+    },
+    {
+      "name": "harmless text stays",
+      "text": "ls -la /workspace && python3 analyze.py --rows 100",
+      "secrets": [],
+      "absent": [],
+      "present": [
+        "ls -la /workspace && python3 analyze.py --rows 100"
+      ]
+    },
+    {
+      "name": "a word that only contains key",
+      "text": "monkey=banana keyboard=us",
+      "secrets": [],
+      "absent": [],
+      "present": [
+        "monkey=banana",
+        "keyboard=us"
+      ]
+    }
+  ]
+}

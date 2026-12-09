@@ -22,34 +22,59 @@ Decided on 2026-12-09 by the product owner, on the recommendations:
 | Every runtime publishes a *safe call* on the conversation's event channel: `call_id`, `tool`, `label` (and a *safe result*: a status). `docs/HERMES_AGENT.md` records this as the privacy of public events, and the tests assert that an argument never reaches the channel | The channel stays as it is. A detail travels by another way, so that no reader of the channel, and no stored event, ever holds it |
 | The answer persists with its cards (`tool_calls`, `tool_results_by_call`); a reload shows what the live stream showed | A reload must show whether details exist for a card, without holding them in the message |
 | Ordinary tools run in the runner's activities (`execute_web_tool`, `execute_image_tool`, the MCP and skill activities), which have the arguments and the result | The detail is written where the result is known |
-| Hermes: `tool-worker/src/hermes_progress.py` receives Hermes's `tool.started` (tool, `tool_call_id`, a short `preview` of the arguments) and `tool.completed` (tool, error flag) and drops all but the kind | The preview and the status are available. **Output is not in the events**; it is in Hermes's session store inside the sandbox. To be confirmed against a real run before the Hermes PR; if it is not available the Hermes card shows the command and the status only, and says so |
+| Hermes: `tool-worker/src/hermes_progress.py` receives Hermes's `tool.started` (tool, `tool_call_id`, a short `preview` of the arguments) and `tool.completed` (tool, duration, error flag and a redacted `preview` of the output) and drops all but the kind | All of it is available; the output is the preview Hermes keeps (500 characters), not the whole output |
 | A shared conversation is read by viewers, participants and space members, and a tool's output can hold what the owner's permissions fetched | The reason for decision 2: details are the sender's, as the turn's own `author` is |
 
-## Revision of 2026-12-09: skills and ordinary tools
+## Revision of 2026-12-09: what is actually withheld
 
-The request and the result of a skill already travel on the public event channel and persist
-with the message, so every reader of a shared conversation can already see them. Opening the
-card shows nothing that was not already delivered to the browser. Decided: keep that as it is,
-open those cards from the data already present (pull request 1), and build the
-sender-only store and routes below for what is not delivered today: Hermes calls and the
-output of code skills and MCP tools. They move to pull request 2 with Hermes. Taking the
-arguments and results of skills off the public channel is a separate step that would change
-the event format and the saved messages; it is not part of this work.
+The request and the result of a skill (an MCP tool is a skill) already travel on the public
+event channel and persist with the message, so every reader of a shared conversation can
+already see them. Pull request 1 opens those cards from the data already present and
+nothing new reaches the browser. Taking skill arguments and results off the public channel
+is a separate step: it would change the event format and the saved messages.
+
+What is withheld today, and so needs the sender-only store, is:
+
+* Hermes calls: the preview of the arguments (`tool.started`; a short summary, not redacted by
+  Hermes) and the error flag. Hermes Agent 0.22.5, the pinned version, passes no output and no
+  duration on the API run path the platform uses (found by a run against the real sandbox; the
+  output preview in `api_server_runs.py` belongs to the other path), so a Hermes card shows the
+  command summary and whether it succeeded, and says that the output was not reported;
+* the query or URL of a web call and the prompt of an image call (never the fetched content,
+  which has its own retention);
+* the output of the commands of a code skill (the events carry the command and its exit code).
+
+Pull request 2 builds the store, the redaction, the routes and the interface, and fills it from
+Hermes. Pull request 3 fills it from web, image and code-skill calls and finishes the
+documentation.
+
+Writing and reading, as decided:
+
+* The worker that holds the data writes it over HTTP to an internal route, bound like the other
+  runner routes to the session token's conversation and user (the body names neither), after
+  redacting and bounding it. Details never pass through an activity result, so Temporal's history
+  does not become another store of them. A write is an upsert on the turn and the call, so a retry is
+  safe, and the turn's rows are cleared when a later attempt starts.
+* A row belongs to a turn (`interaction_turns`, cascade), like a Hermes preview. A purge of a
+  conversation removes its turns and so its details; they are not part of the archive format and are
+  not restored.
+* A read needs read access to the conversation and then that the caller is the turn's recorded
+  sender (`actor_id`); a turn without one has no readable details.
 
 ## Model
 
 ```text
-turn_tool_details(org_id, turn_id, call_id, conversation_id -> conversation_identities CASCADE,
+turn_tool_details(org_id, turn_id -> interaction_turns CASCADE, call_id, conversation_id,
                   user_id (the sender), tool, status, duration_ms,
                   arguments_text, output_text, arguments_truncated, output_truncated, created_at)
-  primary key (org_id, turn_id, call_id); forced RLS; composite organization keys
+  primary key (org_id, turn_id, call_id); forced RLS; composite organization keys;
+  (org_id, user_id) -> users CASCADE
 ```
 
-* Text is bounded on write (4 KB for the arguments, 8 KB for the output) and redacted on
+* Text is bounded on write (2 KB for the arguments, 4 KB for the output) and redacted on
   write, so what is stored is already what may be shown. A turn keeps at most 50 cards, as the
   public stream does.
-* Removing a conversation removes its details. They are not part of the archive format.
-* A user's removal keeps nothing of theirs: the rows go with the user's conversations.
+* Removing a conversation or a turn removes its details; so does removing the sender.
 
 ## API
 
@@ -99,8 +124,7 @@ between a secret in a terminal and a person's screen.
 
 ## Task 4: Hermes
 
-* `TurnProgress` hands the preview, status and duration to the same writer. Confirm on a real
-  run what `tool.completed` carries and whether the session store can give the output.
+* `TurnProgress` hands the preview, status, duration and output preview to the writer.
 * Tests: the public event is unchanged byte for byte; a preview with a secret is redacted.
 
 ## Task 5: interface

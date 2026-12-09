@@ -3,8 +3,9 @@
 
 Only tool names Hermes is configured to offer reach the browser, mapped to
 platform ids; anything else is `other`. Arguments, previews, reasoning,
-tool output and the answer's deltas never leave the worker: the answer
-arrives with the turn's end. Keepalives hold the stream open through quiet
+tool output and the answer's deltas never reach this stream: the answer
+arrives with the turn's end. The cleaned and bounded details of a call go
+to the backend (hermes_details), for the person who sent the turn to open. Keepalives hold the stream open through quiet
 minutes, and the backend's relay drops them.
 
 A retried activity reattaches to the run, and Hermes 0.22 replays its
@@ -26,6 +27,7 @@ import redis.asyncio as redis
 import redis.exceptions as redis_exceptions
 
 from src.config import settings
+from src.hermes_details import ToolDetails
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +119,12 @@ class TurnProgress:
     """Turns one attempt's Hermes events into tool cards, published and kept
     for the answer, so a reload shows what the live stream showed."""
 
-    def __init__(self, org_id: str, conversation_id: str, turn_id: str, attempt: int) -> None:
+    def __init__(
+        self, org_id: str, conversation_id: str, turn_id: str, attempt: int, details: ToolDetails | None = None
+    ) -> None:
+        self._details = details
+        # What Hermes said when a call started, to join with what it said when the call ended.
+        self._started: dict[str, str | None] = {}
         self._org_id = org_id
         self._conversation_id = conversation_id
         self._turn_id = turn_id
@@ -154,6 +161,8 @@ class TurnProgress:
                 "label": LABELS[tool],
             }
             self.calls.append(call)
+            preview = event.get("preview")
+            self._started[call["call_id"]] = preview if isinstance(preview, str) else None
             self._open.setdefault(str(event.get("tool")), []).append(call["call_id"])
             await self._publish("tool-calls", {"calls": [call]})
         elif kind in {"tool.completed", "tool.failed"}:
@@ -169,9 +178,31 @@ class TurnProgress:
             failed = kind == "tool.failed" or event.get("error") is True
             result = {"tool": call["tool"], "status": "failed" if failed else "completed"}
             self.results[call_id] = result
+            await self._write_details(call, event, failed)
             await self._publish(
                 "tool-result", {"call_id": call_id, "tool": call["tool"], "label": call["label"], "result": result}
             )
+
+
+    async def _write_details(self, call: dict[str, Any], event: dict[str, Any], failed: bool) -> None:
+        """Hand the call's details to the writer, which keeps them for the turn's sender only. A
+        writer that fails never stops the cards."""
+        if self._details is None:
+            return
+        duration = event.get("duration")
+        output = event.get("preview")
+        try:
+            await self._details.put(
+                call["call_id"],
+                call["tool"],
+                "failed" if failed else "completed",
+                # Hermes reports 0 where it did not time the call.
+                round(duration * 1000) if isinstance(duration, (int, float)) and duration > 0 else None,
+                self._started.pop(call["call_id"], None),
+                output if isinstance(output, str) else None,
+            )
+        except Exception:  # noqa: BLE001
+            logger.warning("The details of a call were not kept")
 
 
 @asynccontextmanager

@@ -246,7 +246,16 @@
       "result": "Результат",
       "commands": "Команды",
       "detailsOf": "Подробности: {name}",
-      "cut": "Обрезано для показа."
+      "cut": "Обрезано для показа.",
+      "loading": "Загрузка…",
+      "unavailable": "Подробности недоступны.",
+      "outputCut": "Вывод обрезан.",
+      "requestCut": "Запрос обрезан.",
+      "took": "{status}, {seconds} с",
+      "statusCompleted": "Выполнено",
+      "statusFailed": "Ошибка",
+      "statusRunning": "Выполняется",
+      "noOutput": "Hermes не сообщил, что вернул этот вызов."
     },
     "thinking": {
       "title": "Рассуждение",

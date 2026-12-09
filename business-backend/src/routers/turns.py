@@ -21,7 +21,9 @@ from src.core.database import async_session
 from src.core.events import event_bus
 from src.schemas.common import ApiResponse, Meta
 from src.schemas.interaction import TurnSnapshot
+from src.schemas.tool_detail import ToolDetailSummary, ToolDetailView
 from src.services.conversation_access import conversation_access
+from src.services import tool_details
 from src.services.interaction import InteractionNotFound, interaction_service
 from src.services.streaming import (
     create_streaming_response,
@@ -168,6 +170,54 @@ async def get_turn(
     except InteractionNotFound as exc:
         raise _not_found() from exc
     return ApiResponse(data=snapshot, meta=_meta())
+
+
+async def _own_turn(
+    session: AsyncSession, user: UserInfo, conversation_id: UUID, turn_id: UUID
+) -> tuple[UUID, bool]:
+    """The organization, and whether the caller sent the turn. A conversation the caller cannot
+    read is not found; one they can read but did not send the turn in shows them nothing."""
+    access = await conversation_access.resolve(session, user, conversation_id)
+    if access is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    subject = authorization_subject(user)
+    return subject.org_id, await tool_details.readable(session, subject.org_id, subject.user_id, conversation_id, turn_id)
+
+
+@router.get("/conversations/{conversation_id}/turns/{turn_id}/tool-details")
+async def list_tool_details(
+    conversation_id: UUID,
+    turn_id: UUID,
+    user: UserInfo = Depends(get_current_user),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[list[ToolDetailSummary]]:
+    """The calls of the turn that have details to open: the sender's own, and only theirs."""
+    org_id, own = await _own_turn(session, user, conversation_id, turn_id)
+    rows = await tool_details.listing(session, org_id, conversation_id, turn_id) if own else []
+    return ApiResponse(data=[ToolDetailSummary.model_validate(row) for row in rows], meta=_meta())
+
+
+@router.get("/conversations/{conversation_id}/turns/{turn_id}/tool-details/{call_id}")
+async def get_tool_detail(
+    conversation_id: UUID,
+    turn_id: UUID,
+    call_id: str,
+    user: UserInfo = Depends(get_current_user),
+    session: AsyncSession = Depends(get_org_db_session),
+) -> ApiResponse[ToolDetailView]:
+    """What was asked and what came back, for the turn's sender."""
+    org_id, own = await _own_turn(session, user, conversation_id, turn_id)
+    row = await tool_details.one(session, org_id, conversation_id, turn_id, call_id) if own else None
+    if row is None:
+        raise HTTPException(status_code=404, detail="Details not found")
+    return ApiResponse(
+        data=ToolDetailView(
+            call_id=row.call_id, tool=row.tool, status=row.status, duration_ms=row.duration_ms,
+            arguments=row.arguments_text, output=row.output_text,
+            arguments_truncated=row.arguments_truncated, output_truncated=row.output_truncated,
+        ),
+        meta=_meta(),
+    )
 
 
 @router.get("/conversations/{conversation_id}/turns/{turn_id}/events")

@@ -108,6 +108,12 @@ Hermes runs model-chosen commands, so its boundary is stricter than the others:
   them.** Review every file.
 - Sessions end after a maximum lifetime and are closed when idle; closing a session
   revokes its tokens and previews.
+- **What a call did is for the person who sent the turn.** The cards of a Hermes turn show
+  only the kind of tool to everyone who reads the conversation. The request (as Hermes
+  summarises it) and any output of each call are kept apart, cleaned of credentials and cut (2 KB of request,
+  4 KB of output, 50 calls a turn), and opened only by the turn's sender: not by the owner of
+  a conversation a participant wrote in, not by viewers or members of a space, not by an
+  administrator. They are removed with the turn or the person and are not archived.
 
 ### Previews
 

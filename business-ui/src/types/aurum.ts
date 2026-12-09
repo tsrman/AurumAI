@@ -98,6 +98,8 @@ export interface AssistantMessage {
   id: string;
   role: "assistant";
   agentId: string;
+  // The turn that produced the answer; the details of its tool calls are asked for by it.
+  turnId?: string;
   thinking: string;
   tools: ToolCall[];
   content: string;

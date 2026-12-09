@@ -100,3 +100,81 @@ async def test_hermes_call_ids_pair_cards_and_survive_a_replay(published) -> Non
 @pytest.mark.parametrize(("name", "public"), [("process_manage", "terminal"), ("todo_list", "plan")])
 def test_hermes_022_tool_names_keep_their_kind(name: str, public: str) -> None:
     assert public_tool(name) == public
+
+
+class Recorder:
+    """Stands in for the writer of details."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.puts: list[tuple[Any, ...]] = []
+        self.fail = fail
+
+    async def put(self, *args: Any) -> None:
+        self.puts.append(args)
+        if self.fail:
+            raise RuntimeError("down")
+
+
+@pytest.mark.asyncio
+async def test_a_finished_call_hands_its_details_to_the_writer(published) -> None:
+    recorder = Recorder()
+    progress = TurnProgress("org", "conv", "turn", attempt=1, details=recorder)  # type: ignore[arg-type]
+    await progress.event({"event": "tool.started", "tool": "terminal", "preview": "ls -la"})
+    await progress.event({"event": "tool.completed", "tool": "terminal", "duration": 1.2344, "preview": "total 0"})
+    await progress.event({"event": "tool.started", "tool": "write_file", "preview": "a.txt"})
+    await progress.event({"event": "tool.completed", "tool": "write_file", "error": True, "preview": "denied"})
+
+    assert recorder.puts == [
+        ("hermes-1-0", "hermes.terminal", "completed", 1234, "ls -la", "total 0"),
+        ("hermes-1-1", "hermes.files", "failed", None, "a.txt", "denied"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_call_hermes_did_not_time_or_show_the_output_of_has_neither(published) -> None:
+    # The API run path of Hermes 0.22.5 ends a call with the error flag alone, and a zero duration.
+    recorder = Recorder()
+    progress = TurnProgress("org", "conv", "turn", attempt=1, details=recorder)  # type: ignore[arg-type]
+    await progress.event({"event": "tool.started", "tool": "terminal", "preview": "ls + 1 command"})
+    await progress.event({"event": "tool.completed", "tool": "terminal", "duration": 0, "error": False, "preview": ""})
+
+    assert recorder.puts == [("hermes-1-0", "hermes.terminal", "completed", None, "ls + 1 command", "")]
+
+
+@pytest.mark.asyncio
+async def test_the_public_events_are_the_same_with_or_without_details(published) -> None:
+    plain = TurnProgress("org", "conv", "turn", attempt=1)
+    events = (
+        {"event": "tool.started", "tool": "terminal", "preview": "SECRET args"},
+        {"event": "tool.completed", "tool": "terminal", "preview": "SECRET output", "duration": 1.0},
+    )
+    for event in events:
+        await plain.event(event)
+    without = list(published)
+    published.clear()
+    detailed = TurnProgress("org", "conv", "turn", attempt=1, details=Recorder())  # type: ignore[arg-type]
+    for event in events:
+        await detailed.event(event)
+
+    assert published == without and "SECRET" not in str(published)
+
+
+@pytest.mark.asyncio
+async def test_a_writer_that_fails_does_not_stop_the_cards(published) -> None:
+    progress = TurnProgress("org", "conv", "turn", attempt=1, details=Recorder(fail=True))  # type: ignore[arg-type]
+    await progress.event({"event": "tool.started", "tool": "terminal"})
+    await progress.event({"event": "tool.completed", "tool": "terminal"})
+
+    assert progress.results == {"hermes-1-0": {"tool": "hermes.terminal", "status": "completed"}}
+    assert [payload["type"] for payload in published] == ["tool-calls", "tool-result"]
+
+
+@pytest.mark.asyncio
+async def test_calls_beyond_the_bound_have_no_details(published) -> None:
+    recorder = Recorder()
+    progress = TurnProgress("org", "conv", "turn", attempt=1, details=recorder)  # type: ignore[arg-type]
+    for _ in range(MAX_CALLS + 3):
+        await progress.event({"event": "tool.started", "tool": "terminal"})
+        await progress.event({"event": "tool.completed", "tool": "terminal"})
+
+    assert len(recorder.puts) == MAX_CALLS
