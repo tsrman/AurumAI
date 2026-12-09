@@ -629,6 +629,7 @@ export function useChat(): UseChatReturn {
                 ...(call.tool ? { toolId: call.tool } : {}),
                 name: call.label ?? call.skill_id ?? call.tool ?? t("toolFallback"),
                 detail: call.args ? JSON.stringify(call.args) : "",
+                ...(call.args !== undefined ? { args: call.args } : {}),
                 state: "run" as const,
               };
               const index = tools.findIndex(
@@ -661,6 +662,7 @@ export function useChat(): UseChatReturn {
                     ...tool,
                     state: "done" as const,
                     detail: `${tool.detail}\n${JSON.stringify(event.data.result)}`,
+                    result: event.data.result,
                   }
                 : tool
             ),
@@ -675,7 +677,11 @@ export function useChat(): UseChatReturn {
             ...msg,
             tools: msg.tools.map((tool) =>
               tool.name === event.data.skill_id && tool.state === "run"
-                ? { ...tool, detail: `${tool.detail}\n$ ${event.data.command}` }
+                ? {
+                    ...tool,
+                    detail: `${tool.detail}\n$ ${event.data.command}`,
+                    log: [...(tool.log ?? []), `$ ${event.data.command}`],
+                  }
                 : tool
             ),
           }));
@@ -689,7 +695,7 @@ export function useChat(): UseChatReturn {
             ...msg,
             tools: msg.tools.map((tool) =>
               tool.name === event.data.skill_id && tool.state === "run"
-                ? { ...tool, detail: `${tool.detail} ${summary}` }
+                ? { ...tool, detail: `${tool.detail} ${summary}`, log: [...(tool.log ?? []), summary] }
                 : tool
             ),
           }));

@@ -473,6 +473,8 @@ describe("chat-api", () => {
         callId: "call-1",
         name: "search",
         detail: '{"q":"docs"}\n{"skill_id":"search","output":{"found":"yes"}}',
+        args: { q: "docs" },
+        result: { skill_id: "search", output: { found: "yes" } },
         state: "done",
       },
     ]);
@@ -499,6 +501,7 @@ describe("chat-api", () => {
           status: "completed",
           sourceIds: ["source-1"],
         }),
+        result: { status: "completed", sourceIds: ["source-1"] },
         state: "done",
       },
     ]);
@@ -516,7 +519,7 @@ describe("chat-api", () => {
     );
 
     expect(rows).toEqual([
-      { callId: "call-1", name: "search", detail: '{"q":"docs"}', state: "done" },
+      { callId: "call-1", name: "search", detail: '{"q":"docs"}', args: { q: "docs" }, state: "done" },
     ]);
   });
 });

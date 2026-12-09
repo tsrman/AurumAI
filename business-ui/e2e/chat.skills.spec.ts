@@ -79,4 +79,34 @@ test.describe("Chat: skill call", () => {
     });
     await expect(page.getByText("The sum is 42.")).toBeVisible({ timeout: 15_000 });
   });
+
+  test("the card of a skill opens to show what was asked and what came back", async ({ page }) => {
+    await page.route("**/v1/chat/stream", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: sseBodyWithToolCall({
+          skillId: "smoke-test-sum",
+          args: { a: 17, b: 25 },
+          result: { skill_id: "smoke-test-sum", output: "the sum is 42" },
+          finalAnswer: "The sum is 42.",
+        }),
+      });
+    });
+
+    await page.getByLabel("Message").fill("What is 17 plus 25?");
+    await page.getByLabel("Send").click();
+    const card = page.getByRole("button", { name: "smoke-test-sum: Done" });
+    await expect(card).toHaveAttribute("aria-expanded", "false", { timeout: 15_000 });
+
+    await card.click();
+    const details = page.getByRole("region", { name: "Details of smoke-test-sum" });
+    await expect(details.getByText("Request")).toBeVisible();
+    await expect(details.getByText(/"a": 17/)).toBeVisible();
+    await expect(details.getByText("Result")).toBeVisible();
+    await expect(details.getByText("the sum is 42")).toBeVisible();
+
+    await card.click();
+    await expect(details).toHaveCount(0);
+  });
 });
