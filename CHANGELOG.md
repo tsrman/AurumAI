@@ -7,7 +7,10 @@
 - **Open a tool or skill card to see what happened in it.** The card of a skill or tool opens
   to show its request, the commands of a code skill and its result. A Hermes Agent card
   opens, for the person who sent the turn only, to show the command or request as Hermes
-  summarises it and whether it succeeded (Hermes 0.22.5 reports no output or duration);
+  summarises it and whether it succeeded (Hermes 0.22.5 reports no output or duration), and so
+  do the cards of a web search, a page read and an image generation or edit, which show the
+  query, the address or the prompt (never the page or the picture). While an answer is written,
+  a code skill's card also shows the start of what each command printed;
   credentials are removed and long text is cut, and
   nobody else who reads the conversation (viewers, participants, space members, administrators)
   sees more than the kind of tool. The details are kept apart from the public event channel and

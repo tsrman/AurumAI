@@ -101,3 +101,36 @@ async def test_arguments_that_are_too_long_are_cut_with_a_flag(hermes_env) -> No
     )
     [row] = await _rows(hermes_env)
     assert len(row.arguments_text or "") == MAX_ARGUMENTS and row.arguments_truncated is True
+
+
+async def test_a_call_the_backend_runs_keeps_what_it_asked_for_the_turns_sender(hermes_env) -> None:
+    from src.services import tool_details
+
+    write = tool_details.ToolDetailWrite("web_read", "running", arguments="https://example.com/a?token=" + "abc123SECRET9")
+    async with hermes_env.sessions() as db:
+        await tool_details.note(db, hermes_env.org_id, hermes_env.conversation_id, hermes_env.turn_id, "call-1", write)
+        done = tool_details.ToolDetailWrite("web_read", "completed", 40, arguments=write.arguments)
+        await tool_details.note(db, hermes_env.org_id, hermes_env.conversation_id, hermes_env.turn_id, "call-1", done)
+    [row] = await _rows(hermes_env)
+    assert (row.call_id, row.tool, row.status, row.duration_ms, row.user_id) == (
+        "call-1", "web_read", "completed", 40, hermes_env.user_id,
+    )
+    assert "abc123SECRET9" not in (row.arguments_text or "") and "example.com" in (row.arguments_text or "")
+    assert row.output_text is None
+
+
+async def test_a_card_that_cannot_be_kept_never_fails_the_call(hermes_env) -> None:
+    from src.services import tool_details
+
+    async with hermes_env.sessions() as db:
+        for number in range(tool_details.MAX_CALLS + 3):
+            await tool_details.note(
+                db, hermes_env.org_id, hermes_env.conversation_id, hermes_env.turn_id, f"call-{number}",
+                tool_details.ToolDetailWrite("web_search", "completed", arguments="q"),
+            )
+        # A turn nobody sent keeps nothing, and says nothing.
+        await tool_details.note(
+            db, hermes_env.org_id, hermes_env.conversation_id, uuid.uuid4(), "orphan",
+            tool_details.ToolDetailWrite("web_search", "completed", arguments="q"),
+        )
+    assert len(await _rows(hermes_env)) == tool_details.MAX_CALLS

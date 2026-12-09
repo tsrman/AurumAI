@@ -79,7 +79,7 @@ function Section({ title, text, cutNote }: { title: string; text: string; cutNot
   );
 }
 
-function RemotePanel({ remote }: { remote: Remote }) {
+function RemotePanel({ remote, hermes }: { remote: Remote; hermes: boolean }) {
   const t = useTranslations("chat.tool");
   if (remote.status === "error") return <p className="text-xs text-aurum-text-3">{t("unavailable")}</p>;
   if (remote.status !== "ready") return <p className="text-xs text-aurum-text-3">{t("loading")}</p>;
@@ -97,9 +97,9 @@ function RemotePanel({ remote }: { remote: Remote }) {
       {detail.argumentsTruncated ? <p className="text-xs text-aurum-text-3">{t("requestCut")}</p> : null}
       {detail.output ? (
         <Section title={t("result")} text={detail.output} cutNote={t("cut")} />
-      ) : (
+      ) : hermes ? (
         <p className="text-xs text-aurum-text-3">{t("noOutput")}</p>
-      )}
+      ) : null}
       {detail.outputTruncated ? <p className="text-xs text-aurum-text-3">{t("outputCut")}</p> : null}
     </>
   );
@@ -210,7 +210,7 @@ export function ToolCallRow({ tool, details }: ToolCallRowProps) {
           className="flex flex-col gap-3 border-t border-aurum-border-soft px-3 py-3"
         >
           {remoteSource ? (
-            <RemotePanel remote={remote} />
+            <RemotePanel remote={remote} hermes={hermesId !== null} />
           ) : (
             <>
               {hasContent(tool.args) ? <Section title={t("request")} text={pretty(tool.args)} cutNote={t("cut")} /> : null}

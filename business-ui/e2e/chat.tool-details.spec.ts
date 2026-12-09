@@ -9,11 +9,10 @@ import { login } from "./helpers/auth";
  */
 const TURN = "11111111-1111-4111-8111-111111111111";
 
-function sse(): string {
-  const calls = [
-    { call_id: "hermes-aaa", tool: "hermes.terminal", label: "Running commands" },
-    { call_id: "hermes-bbb", tool: "hermes.files", label: "Working with files" },
-  ];
+function sse(calls = [
+  { call_id: "hermes-aaa", tool: "hermes.terminal", label: "Running commands" },
+  { call_id: "hermes-bbb", tool: "hermes.files", label: "Working with files" },
+]): string {
   return (
     `event: message-start\ndata: {"turn_id": "${TURN}"}\n\n` +
     calls
@@ -89,5 +88,35 @@ test.describe("Chat: details of a Hermes call", () => {
 
     await expect(page.locator('[aria-label="Running commands: Done"]')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: /Running commands/ })).toHaveCount(0);
+  });
+
+  test("a web search card opens to show what was asked, and says nothing of missing output", async ({ page }) => {
+    const search = { call_id: "web-1", tool: "web_search", label: "Searching sources" };
+    await page.route("**/v1/chat/stream", (route) =>
+      route.fulfill({ status: 200, contentType: "text/event-stream", body: sse([search]) })
+    );
+    await page.route(`**/v1/conversations/*/turns/${TURN}/tool-details`, (route) =>
+      route.fulfill({ json: { data: [{ callId: "web-1", tool: "web_search", status: "completed", durationMs: 800 }], meta: {} } })
+    );
+    await page.route(`**/v1/conversations/*/turns/${TURN}/tool-details/web-1`, (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            callId: "web-1", tool: "web_search", status: "completed", durationMs: 800,
+            arguments: "gold price today", output: null, argumentsTruncated: false, outputTruncated: false,
+          },
+          meta: {},
+        },
+      })
+    );
+
+    await page.getByLabel("Message").fill("What is gold today?");
+    await page.getByLabel("Send").click();
+
+    await page.getByRole("button", { name: "Searching sources: Done" }).click({ timeout: 15_000 });
+    const details = page.getByRole("region", { name: "Details of Searching sources" });
+    await expect(details.getByText("gold price today")).toBeVisible();
+    await expect(details.getByText(/0\.8 s/)).toBeVisible();
+    await expect(details.getByText("Hermes did not report what this call returned.")).toHaveCount(0);
   });
 });

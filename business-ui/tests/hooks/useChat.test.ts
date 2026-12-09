@@ -792,6 +792,14 @@ test("real mode: run-command/run-result progress lands in the matching tool row"
   expect(assistant?.tools[0].state).toBe("run");
   expect(assistant?.tools[0].detail).toContain("$ cat out.txt → exit code 0");
   expect(assistant?.tools[0].detail).toContain("$ sleep 999 ⏱ the command timed out");
+  // What the first command printed sits between the command and its exit code.
+  expect(assistant?.tools[0].log).toEqual([
+    "$ cat out.txt",
+    "hello",
+    "→ exit code 0",
+    "$ sleep 999",
+    "⏱ the command timed out",
+  ]);
 
   process.env.NEXT_PUBLIC_API_URL = originalApiUrl;
   window.keycloak = originalKeycloak;

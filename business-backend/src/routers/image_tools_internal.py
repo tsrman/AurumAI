@@ -1,5 +1,6 @@
 """Runner-only image tool boundary with live auth and durable execution."""
 
+import time
 from typing import cast
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from src.core.authorization_types import AuthorizationSubject
 from src.core.config import settings
 from src.core.dependencies import get_service_db_session
 from src.schemas.image_tools import ImageErrorCode, ImageOperationRequest, ImageToolError
+from src.services import tool_details
 from src.services.image_tools import (
     IMAGE_ERROR_CODES,
     ImageToolExecutionError,
@@ -66,11 +68,28 @@ async def execute_image_operation(
     subject, conversation_id = _session_identity(user)
     if not settings.IMAGES_ENABLED:
         raise _error("image_disabled")
+    # What was asked (the prompt, never the picture) is kept for the turn's sender; the call id
+    # is the one the public card carries.
+    call_id = str(invocation_id)
+    started = time.monotonic()
+    checked = False
+
+    async def kept(outcome: str) -> None:
+        await tool_details.note(
+            session, subject.org_id, conversation_id, turn_id, call_id,
+            tool_details.ToolDetailWrite(
+                data.tool, outcome, None if outcome == "running" else round((time.monotonic() - started) * 1000),
+                arguments=data.args.prompt,
+            ),
+        )
+
     try:
         turn = await image_tools_service.turn_for_execution(session, subject.org_id, execution_id)
         if turn.id != turn_id or turn.conversation_id != conversation_id:
             raise ImageToolExecutionError("interaction_not_found")
-        return await image_tools_service.execute(
+        checked = True
+        await kept("running")
+        result = await image_tools_service.execute(
             session,
             subject,
             execution_id,
@@ -78,8 +97,12 @@ async def execute_image_operation(
             data.tool,
             data.args.model_dump(mode="json"),
         )
+        await kept("completed")
+        return result
     except ImageToolExecutionError as exc:
         await session.rollback()
+        if checked:
+            await kept("failed")
         if exc.code == "interaction_not_found":
             raise HTTPException(status_code=404, detail="Interaction not found") from exc
         if exc.code == "interaction_conflict":

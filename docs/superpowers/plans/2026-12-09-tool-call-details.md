@@ -1,6 +1,6 @@
 # Tool call details: expandable cards — implementation plan
 
-Status: planned.
+Status: implemented in three pull requests (#316, #317, and the one that adds web, image and code-skill output).
 
 **Goal:** a tool or skill card in the chat can be opened to show what happened in it: what was
 asked of the tool and what came back, with its status and duration. Today a card shows only
@@ -43,6 +43,13 @@ What is withheld today, and so needs the sender-only store, is:
 * the query or URL of a web call and the prompt of an image call (never the fetched content,
   which has its own retention);
 * the output of the commands of a code skill (the events carry the command and its exit code).
+
+Revision of 2026-12-09, after reading the code for pull request 3: the `run-result` event of a code
+skill already carries the whole `stdout` and `stderr` of a command on the public channel (the card
+showed only the exit code), so by the rule above that output is not withheld and needs no store.
+Pull request 3 shows the start of it in the live card; it is not persisted, so after a reload the
+commands remain without their output. Web and image calls run in the backend's internal routes, so
+those write their rows there (query, address or prompt, status and duration), not through a worker.
 
 Pull request 2 builds the store, the redaction, the routes and the interface, and fills it from
 Hermes. Pull request 3 fills it from web, image and code-skill calls and finishes the

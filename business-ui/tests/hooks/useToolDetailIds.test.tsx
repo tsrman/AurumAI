@@ -32,3 +32,12 @@ test("a list that cannot be loaded is an empty one", async () => {
   await waitFor(() => expect(listDetails).toHaveBeenCalled());
   expect(result.current.size).toBe(0);
 });
+
+import { keepsDetails } from "@/hooks/useToolDetailIds";
+
+test("only the tools whose requests the platform keeps are worth asking about", () => {
+  for (const id of ["hermes.terminal", "web_search", "web_read", "generate_image", "edit_image"]) {
+    expect(keepsDetails(id)).toBe(true);
+  }
+  for (const id of [undefined, "some-skill-id", "ask_user"]) expect(keepsDetails(id)).toBe(false);
+});

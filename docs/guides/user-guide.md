@@ -45,10 +45,12 @@ assistant's own answers are not translated: they follow the language you write i
 The assistant streams its answer. While it works you may see a thinking box, tool
 rows (what it is calling) and, with web search on, source citations. A row of a skill or
 tool that has a request or a result can be opened to show them, and the commands of a code
-skill. A Hermes Agent row opens for the person who sent the turn, and only for them, to show
-the command or request as Hermes summarises it and whether it succeeded, with credentials
-removed and long text cut; everyone else who reads the conversation sees only the kind of tool. A row that only
-reports a status, such as web search, has nothing to open. **Stop**
+skill; the commands of a code skill show the start of what each printed while the answer is
+written (after a reload only the commands remain). A Hermes Agent row, and a web search, page
+read or image row, opens for the person who sent the turn, and only for them, to show what was
+asked (the command or request as Hermes summarises it, the query, the address or the prompt) and
+whether it succeeded, with credentials removed and long text cut; what a page or image returned
+is never kept. Everyone else who reads the conversation sees only the kind of tool. **Stop**
 cancels the answer in progress. If the page is reloaded or the connection drops, the
 conversation catches up from the server.
 

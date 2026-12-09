@@ -53,6 +53,8 @@ let nextId = 1;
 // mode and a not-yet-created conversation have no backend record to read it
 // from.
 const DEFAULT_TEMPERATURE = 0.7;
+// How much of a code skill command's output one card keeps, per stream.
+const MAX_COMMAND_OUTPUT = 4000;
 
 function makeUserId(): string {
   return `u${nextId++}`;
@@ -692,11 +694,16 @@ export function useChat(): UseChatReturn {
           const summary = result.timed_out
             ? t("timedOut")
             : t("exitCode", { code: String(result.exit_code ?? "?") });
+          // What the command printed travels on the event channel already; the card shows the start
+          // of it above the exit code.
+          const printed = [result.stdout, result.stderr]
+            .filter((text): text is string => typeof text === "string" && text.trim().length > 0)
+            .map((text) => (text.length > MAX_COMMAND_OUTPUT ? `${text.slice(0, MAX_COMMAND_OUTPUT)}…` : text.trimEnd()));
           updateAssistantMessage(conversationId, assistantId, (msg) => ({
             ...msg,
             tools: msg.tools.map((tool) =>
               tool.name === event.data.skill_id && tool.state === "run"
-                ? { ...tool, detail: `${tool.detail} ${summary}`, log: [...(tool.log ?? []), summary] }
+                ? { ...tool, detail: `${tool.detail} ${summary}`, log: [...(tool.log ?? []), ...printed, summary] }
                 : tool
             ),
           }));
