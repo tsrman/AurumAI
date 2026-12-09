@@ -750,9 +750,14 @@ Each phase is a separate PR behind the flag:
        `turn_tool_details` (forced row security, a row per turn and call, removed with its
        turn or its sender, not part of the archive format), and answers only the turn's
        recorded sender through `GET /v1/conversations/{id}/turns/{turn}/tool-details[/{call}]`.
-       A write is best effort: the runner token lives 30 minutes, so the calls of a longer
-       run are not kept, and a card with nothing kept does not open. A new attempt of a
-       turn clears what the last one wrote;
+       A write is best effort and a card with nothing kept does not open. The runner token
+       lives 30 minutes and a run longer, so while a run lasts the session workflow takes
+       a fresh token from the runner every 15 minutes (`token_refresh_seconds` of the
+       turn, behind the marker `hermes-details-token-refresh-v1`) and answers the query
+       `hermes_details_token` with it; when the backend refuses the token with 401, the run
+       activity asks the workflow for the current one and sends the write again once. A
+       runner that is gone leaves the old token, and the later writes are lost. A new
+       attempt of a turn clears what the last one wrote;
      - no live answer deltas: the answer arrives with `message-end`. A delta
        stream could not be deduplicated after a reattach;
      - keepalives every 30 s, from preparing the sandbox (a restore takes

@@ -9,6 +9,7 @@ cards do not depend on it, and a turn never fails for it.
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 
 import httpx
 
@@ -18,15 +19,38 @@ from src.redaction import MAX_ARGUMENTS, MAX_OUTPUT, bound
 logger = logging.getLogger(__name__)
 
 
+# Asks for a runner token that has not expired; none when there is not one.
+TokenSource = Callable[[], Awaitable[str | None]]
+
+
 class ToolDetails:
-    def __init__(self, token: str, turn_id: str) -> None:
+    def __init__(self, token: str, turn_id: str, fresh_token: TokenSource | None = None) -> None:
         self._token = token
+        # Every token this writer has used: none of them may appear in what it sends.
+        self._tokens = [token]
         self._turn_id = turn_id
+        self._fresh_token = fresh_token
 
     @classmethod
-    def for_turn(cls, token: str, turn_id: str) -> "ToolDetails | None":
-        """The writer for a turn, or none where the token or the turn is not known."""
-        return cls(token, turn_id) if token and turn_id else None
+    def for_turn(cls, token: str, turn_id: str, fresh_token: TokenSource | None = None) -> "ToolDetails | None":
+        """The writer for a turn, or none where the token or the turn is not known. A run lasts
+        longer than a runner token does, so `fresh_token` replaces one the backend refuses."""
+        return cls(token, turn_id, fresh_token) if token and turn_id else None
+
+    async def _renew(self) -> bool:
+        """Take a token that has not expired; whether there is a different one."""
+        if self._fresh_token is None:
+            return False
+        try:
+            token = await self._fresh_token()
+        except Exception:
+            logger.warning("A fresh token for the details of a call could not be had")
+            return False
+        if not token or token == self._token:
+            return False
+        self._token = token
+        self._tokens.append(token)
+        return True
 
     def _url(self, suffix: str = "") -> str:
         return f"{settings.backend_api_url}/v1/internal/hermes/turns/{self._turn_id}/tool-details{suffix}"
@@ -37,6 +61,10 @@ class ToolDetails:
                 response = await client.request(
                     method, url, headers={"Authorization": f"Bearer {self._token}"}, json=body
                 )
+                if response.status_code == 401 and await self._renew():
+                    response = await client.request(
+                        method, url, headers={"Authorization": f"Bearer {self._token}"}, json=body
+                    )
             if response.status_code != 204:
                 logger.warning("The backend did not take the details of a call (%s)", response.status_code)
         except httpx.HTTPError:
@@ -51,7 +79,7 @@ class ToolDetails:
         arguments: str | None,
         output: str | None,
     ) -> None:
-        secrets = [self._token]
+        secrets = list(self._tokens)
         body: dict[str, object] = {"tool": tool, "status": status}
         if duration_ms is not None:
             body["durationMs"] = duration_ms

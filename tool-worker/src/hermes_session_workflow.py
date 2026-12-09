@@ -28,6 +28,9 @@ CANCEL_SIGNAL = "hermes_cancel_turn"
 # The user's answer to a question the running turn asked (see hermes_questions).
 ANSWER_SIGNAL = "hermes_answer_question"
 RESULT_SIGNAL = "hermes_turn_result"
+# The running turn's activity asks for a runner token that has not expired, to write the details
+# of its calls (see hermes_details); the workflow refreshes it from the runner while the run lasts.
+DETAILS_TOKEN_QUERY = "hermes_details_token"
 # Continue-as-new after this many turns keeps the history bounded.
 TURNS_PER_RUN = 50
 # For the worker: heartbeats carry cancellation, so a cancelled turn stops its
@@ -66,6 +69,8 @@ class HermesTurn:
     publish_progress: bool = True
     # An administrator's Hermes agent: its instructions for this turn's run.
     agent_instructions: str = ""
+    # How often a long run's runner token is replaced; a runner token lives 30 minutes.
+    token_refresh_seconds: int = 900
 
 
 def _key(turn: HermesTurn) -> str:
@@ -94,6 +99,12 @@ class HermesSessionWorkflow:
         # What the user's memory was when written into the sandbox for the
         # running turn: versions and hashes, never the memory itself.
         self._memory: dict[str, Any] | None = None
+        # The runner token the running turn may write the details of its calls with.
+        self._details_token = ""
+
+    @workflow.query(name=DETAILS_TOKEN_QUERY)
+    def details_token(self) -> str:
+        return self._details_token
 
     @workflow.signal(name=TURN_SIGNAL)
     def turn(self, turn: HermesTurn) -> None:
@@ -282,8 +293,10 @@ class HermesSessionWorkflow:
     async def _follow(self, start: HermesSessionInput, turn: HermesTurn, session_id: str) -> dict[str, Any]:
         # The details of the run's calls are written for the turn's sender under the runner's
         # token; histories recorded before this step keep their activity inputs.
+        refreshing = workflow.patched("hermes-details-token-refresh-v1")
         if workflow.patched("hermes-call-details-v1"):
-            tail = [turn.agent_instructions, await self._token(turn.parent_task_queue)]
+            self._details_token = await self._token(turn.parent_task_queue)
+            tail = [turn.agent_instructions, self._details_token]
         else:
             # Only an agent's turn carries instructions, so other turns' activity inputs are unchanged.
             tail = [turn.agent_instructions] if turn.agent_instructions else []
@@ -309,16 +322,31 @@ class HermesSessionWorkflow:
             cancellation_type=workflow.ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
             result_type=dict,
         )
+        # A token for the run's writes that outlives the first one; a lost refresh keeps the old one.
+        tick = asyncio.ensure_future(workflow.sleep(timedelta(seconds=max(turn.token_refresh_seconds, 1)))) if refreshing else None
         while True:
             woken = asyncio.ensure_future(
                 workflow.wait_condition(lambda: _key(turn) in self._cancelled or bool(self._answers))
             )
-            done, _ = await workflow.wait([run, woken], return_when=asyncio.FIRST_COMPLETED)
+            waiting = [run, woken] + ([tick] if tick is not None else [])
+            done, _ = await workflow.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
             if run in done:
                 woken.cancel()
+                if tick is not None:
+                    tick.cancel()
                 self._answers.clear()
                 return dict(await run)
+            if tick is not None and tick in done:
+                woken.cancel()
+                try:
+                    self._details_token = await self._token(turn.parent_task_queue)
+                except (ActivityError, ApplicationError):
+                    workflow.logger.warning("Could not refresh the token for the details of the run's calls")
+                tick = asyncio.ensure_future(workflow.sleep(timedelta(seconds=max(turn.token_refresh_seconds, 1))))
+                continue
             if _key(turn) in self._cancelled:
+                if tick is not None:
+                    tick.cancel()
                 run.cancel()
                 try:
                     await run
