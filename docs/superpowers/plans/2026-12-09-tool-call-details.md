@@ -25,6 +25,17 @@ Decided on 2026-12-09 by the product owner, on the recommendations:
 | Hermes: `tool-worker/src/hermes_progress.py` receives Hermes's `tool.started` (tool, `tool_call_id`, a short `preview` of the arguments) and `tool.completed` (tool, error flag) and drops all but the kind | The preview and the status are available. **Output is not in the events**; it is in Hermes's session store inside the sandbox. To be confirmed against a real run before the Hermes PR; if it is not available the Hermes card shows the command and the status only, and says so |
 | A shared conversation is read by viewers, participants and space members, and a tool's output can hold what the owner's permissions fetched | The reason for decision 2: details are the sender's, as the turn's own `author` is |
 
+## Revision of 2026-12-09: skills and ordinary tools
+
+The request and the result of a skill already travel on the public event channel and persist
+with the message, so every reader of a shared conversation can already see them. Opening the
+card shows nothing that was not already delivered to the browser. Decided: keep that as it is,
+open those cards from the data already present (pull request 1), and build the
+sender-only store and routes below for what is not delivered today: Hermes calls and the
+output of code skills and MCP tools. They move to pull request 2 with Hermes. Taking the
+arguments and results of skills off the public channel is a separate step that would change
+the event format and the saved messages; it is not part of this work.
+
 ## Model
 
 ```text
@@ -50,9 +61,10 @@ turn_tool_details(org_id, turn_id, call_id, conversation_id -> conversation_iden
 
 ## Pull requests
 
-1. **Storage, redaction and ordinary tools:** the table, the redaction function and its test
-   corpus, the write path of the runner for tools and skills, the two routes.
-2. **Hermes:** the tool-worker writes the preview, the status and the duration (and the output,
+1. **Expandable cards from the data already present:** the card component, the history and
+   live stream keeping the request and the result apart, the catalogs, the guide.
+2. **Sender-only store, and Hermes:** the table, the redaction function and its test corpus, the
+   write path of the runner for MCP tools and code skills, the two routes; the tool-worker writes the preview, the status and the duration (and the output,
    if the run shows it is obtainable); the sandbox's own secrets join the redaction.
 3. **Interface, documentation and verification:** the expandable card, the lists and the
    states (loading, not available, cut), the Russian catalog, the user and security

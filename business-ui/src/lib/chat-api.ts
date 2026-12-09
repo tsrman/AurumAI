@@ -42,6 +42,8 @@ export function toolCallsFromHistory(
       ...(call.tool ? { toolId: call.tool } : {}),
       name: call.label ?? call.skill_id ?? call.tool ?? "unknown",
       detail,
+      ...(call.args !== undefined ? { args: call.args } : {}),
+      ...(result !== undefined ? { result } : {}),
       state: "done" as const,
     };
   });

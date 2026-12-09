@@ -43,7 +43,9 @@ assistant's own answers are not translated: they follow the language you write i
   picker, and the **model**.
 
 The assistant streams its answer. While it works you may see a thinking box, tool
-rows (what it is calling) and, with web search on, source citations. **Stop**
+rows (what it is calling) and, with web search on, source citations. A row of a skill or
+tool that has a request or a result can be opened to show them, and the commands of a code
+skill; a row that only reports a status, such as web search or Hermes Agent, has nothing to open. **Stop**
 cancels the answer in progress. If the page is reloaded or the connection drops, the
 conversation catches up from the server.
 

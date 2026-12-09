@@ -171,6 +171,12 @@ export interface ToolCall {
   toolId?: string;
   name: string;
   detail: string;
+  /** What the model asked the tool or skill to do, as the runtime reported it. */
+  args?: unknown;
+  /** What came back. */
+  result?: unknown;
+  /** The commands of a code skill's sandbox session, and how each ended. */
+  log?: string[];
   state?: "wait" | "run" | "done";
   isAgent?: boolean;
   tag?: string;

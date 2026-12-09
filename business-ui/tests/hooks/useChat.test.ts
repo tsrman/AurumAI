@@ -571,6 +571,10 @@ test("real mode: correlates tool-result by call_id", async () => {
   expect(assistant?.tools[0].name).toBe("search");
   expect(assistant?.tools[0].state).toBe("run");
   expect(assistant?.tools[1].state).toBe("done");
+  // What was asked and what came back are kept apart, so that the card can be opened.
+  expect(assistant?.tools[1].args).toEqual({ q: "bye" });
+  expect(assistant?.tools[1].result).toEqual({ ok: true });
+  expect(assistant?.tools[0].result).toBeUndefined();
 
   process.env.NEXT_PUBLIC_API_URL = originalApiUrl;
   window.keycloak = originalKeycloak;
