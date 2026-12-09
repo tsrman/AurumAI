@@ -5,16 +5,20 @@ A row is written while the turn runs, by the worker that holds the data, under t
 session token; it is read only by the person who sent the turn.
 """
 
+import logging
 from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.interaction import InteractionTurn
 from src.models.turn_tool_detail import TurnToolDetail
 from src.services.redaction import MAX_ARGUMENTS, MAX_OUTPUT, bound
+
+logger = logging.getLogger(__name__)
 
 # As many as the public stream shows cards for.
 MAX_CALLS = 50
@@ -68,6 +72,24 @@ async def store(
             set_={key: value for key, value in values.items() if key not in ("org_id", "turn_id", "call_id")},
         )
     )
+
+
+async def note(
+    session: AsyncSession, org_id: UUID, conversation_id: UUID, turn_id: UUID, call_id: str, write: ToolDetailWrite
+) -> None:
+    """Keep what a call that the backend itself runs (web, images) was asked, for the turn's sender.
+
+    Best effort and in a transaction of its own: a card that cannot be opened must never fail the
+    call. A turn without a recorded sender keeps nothing, as nobody could read it.
+    """
+    try:
+        sender = await sender_of(session, org_id, conversation_id, turn_id)
+        if sender is not None:
+            await store(session, org_id, sender, conversation_id, turn_id, call_id, write)
+        await session.commit()
+    except (ToolDetailError, SQLAlchemyError) as exc:
+        await session.rollback()
+        logger.warning("tool call details not kept: %s", type(exc).__name__)
 
 
 async def clear(session: AsyncSession, org_id: UUID, turn_id: UUID) -> None:

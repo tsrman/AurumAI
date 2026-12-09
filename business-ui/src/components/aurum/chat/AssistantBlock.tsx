@@ -15,7 +15,7 @@ import { ConversationImages } from "./ConversationImages";
 import { ConversationFiles } from "./ConversationFiles";
 import { ConversationPreviews } from "./ConversationPreviews";
 import { useIsReadOnly, useViewedConversation } from "./ConversationViewContext";
-import { useToolDetailIds } from "@/hooks/useToolDetailIds";
+import { keepsDetails, useToolDetailIds } from "@/hooks/useToolDetailIds";
 import { WorkflowProgress } from "./WorkflowProgress";
 import { MetricsWidget } from "./widgets/MetricsWidget";
 import { BarsWidget } from "./widgets/BarsWidget";
@@ -108,7 +108,7 @@ export function AssistantBlock({ message, onRegenerate }: AssistantBlockProps) {
   const detailIds = useToolDetailIds(
     conversationId,
     message.turnId,
-    message.phase === "done" && !readOnly && message.tools.some((tool) => tool.toolId?.startsWith("hermes."))
+    message.phase === "done" && !readOnly && message.tools.some((tool) => keepsDetails(tool.toolId))
   );
 
   const titleId = `assistant-title-${message.id}`;

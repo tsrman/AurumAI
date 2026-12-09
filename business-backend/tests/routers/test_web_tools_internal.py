@@ -11,6 +11,20 @@ from src.core.dependencies import get_service_db_session
 from src.schemas.web_tools import WebOperationRequest, WebReadRequest, WebSearchRequest
 
 
+@pytest.fixture(autouse=True)
+def kept_details(monkeypatch) -> list[tuple[str, str, str | None]]:  # noqa: ANN001
+    """What the route kept of each call (tool, status, request); the fake session cannot store."""
+    from src.services import tool_details
+
+    kept: list[tuple[str, str, str | None]] = []
+
+    async def note(session, org_id, conversation_id, turn_id, call_id, write):  # noqa: ANN001, ANN202
+        kept.append((write.tool, write.status, write.arguments))
+
+    monkeypatch.setattr(tool_details, "note", note)
+    return kept
+
+
 class _Session:
     rolled_back = False
 
@@ -180,6 +194,43 @@ async def test_live_authorized_operation_executes_durable_web_service(
     assert len(service.calls) == 1
     assert service.calls[0][1] == UUID(identity.raw_claims["conversation_id"])
     assert len(executor.calls) == 1
+
+
+async def test_a_call_keeps_what_it_asked_for_the_sender_and_not_what_came_back(
+    monkeypatch, kept_details  # noqa: ANN001
+) -> None:
+    from src.routers import web_tools_internal
+
+    monkeypatch.setattr(web_tools_internal.settings, "WEB_ENABLED", True)
+    await _post(_app(_identity(), _Session(), _Service(), monkeypatch, _Executor()))
+    assert kept_details == [
+        ("web_search", "running", "release notes"),
+        ("web_search", "completed", "release notes"),
+    ]
+
+
+async def test_a_failed_call_is_marked_failed_with_what_it_asked(monkeypatch, kept_details) -> None:  # noqa: ANN001
+    from src.routers import web_tools_internal
+
+    monkeypatch.setattr(web_tools_internal.settings, "WEB_ENABLED", True)
+    await _post(_app(_identity(), _Session(), _Service(), monkeypatch, _FailedExecutor("web_timeout")))
+    assert kept_details == [
+        ("web_search", "running", "release notes"),
+        ("web_search", "failed", "release notes"),
+    ]
+
+
+async def test_a_page_read_keeps_its_address(monkeypatch, kept_details) -> None:  # noqa: ANN001
+    from src.routers import web_tools_internal
+
+    monkeypatch.setattr(web_tools_internal.settings, "WEB_ENABLED", True)
+    app = _app(_identity(), _Session(), _Service(), monkeypatch, _Executor())
+    async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        await client.post(
+            f"/v1/internal/turns/{uuid4()}/executions/{uuid4()}/web-operations/{uuid4()}",
+            json={"tool": "web_read", "args": {"url": "https://example.com/page"}},
+        )
+    assert kept_details[0] == ("web_read", "running", "https://example.com/page")
 
 
 @pytest.mark.parametrize(

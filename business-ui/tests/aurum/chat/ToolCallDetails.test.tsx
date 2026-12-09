@@ -86,3 +86,28 @@ test("a Hermes card without details stays closed and asks for nothing", () => {
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(getDetail).not.toHaveBeenCalled();
 });
+
+test("a web search card with details shows what was asked and no note about missing output", async () => {
+  getDetail.mockResolvedValue({
+    ...detail,
+    callId: "call-web",
+    tool: "web_search",
+    arguments: "gold price today",
+    output: null,
+    durationMs: 800,
+  });
+  const search = { callId: "call-web", toolId: "web_search", name: "Searching sources", detail: "", state: "done" as const };
+  render(<ToolCallRow tool={search} details={source} />);
+  fireEvent.click(screen.getByRole("button", { name: /Searching sources/ }));
+
+  expect(await screen.findByText("gold price today")).toBeInTheDocument();
+  expect(screen.getByText(/0\.8 s/)).toBeInTheDocument();
+  expect(screen.queryByText("Hermes did not report what this call returned.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Result")).not.toBeInTheDocument();
+});
+
+test("a web card the server has no details for stays a plain status row", () => {
+  const search = { callId: "call-web", toolId: "web_search", name: "Searching sources", detail: "", state: "done" as const };
+  render(<ToolCallRow tool={search} />);
+  expect(screen.queryByRole("button", { name: /Searching sources/ })).not.toBeInTheDocument();
+});

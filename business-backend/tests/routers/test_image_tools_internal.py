@@ -10,6 +10,20 @@ from src.core.auth import UserInfo, get_current_user_or_session
 from src.core.dependencies import get_service_db_session
 
 
+@pytest.fixture(autouse=True)
+def kept_details(monkeypatch) -> list[tuple[str, str, str | None]]:  # noqa: ANN001
+    """What the route kept of each call (tool, status, request); the fake session cannot store."""
+    from src.services import tool_details
+
+    kept: list[tuple[str, str, str | None]] = []
+
+    async def note(session, org_id, conversation_id, turn_id, call_id, write):  # noqa: ANN001, ANN202
+        kept.append((write.tool, write.status, write.arguments))
+
+    monkeypatch.setattr(tool_details, "note", note)
+    return kept
+
+
 class _Session:
     rolled_back = False
 
@@ -90,6 +104,29 @@ async def test_runner_session_executes_its_own_turn(monkeypatch) -> None:  # noq
     assert service.calls == [
         (execution_id, invocation_id, "generate_image", {"prompt": "a fox", "size": "1024x1024"})
     ]
+
+
+async def test_a_call_keeps_its_prompt_for_the_sender_and_a_failed_one_is_marked(
+    monkeypatch, kept_details  # noqa: ANN001
+) -> None:
+    identity, conversation_id = _identity()
+    turn = SimpleNamespace(id=uuid4(), conversation_id=conversation_id)
+    body = {"tool": "edit_image", "args": {"prompt": "a red fox", "image_id": str(uuid4())}}
+    async with _client(identity, _Session(), _Service(turn), monkeypatch) as client:
+        await client.post(_url(turn.id, uuid4(), uuid4()), json=body)
+    assert kept_details == [("edit_image", "running", "a red fox"), ("edit_image", "completed", "a red fox")]
+    kept_details.clear()
+    async with _client(identity, _Session(), _Service(turn, error="image_timeout"), monkeypatch) as client:
+        await client.post(_url(turn.id, uuid4(), uuid4()), json=body)
+    assert kept_details == [("edit_image", "running", "a red fox"), ("edit_image", "failed", "a red fox")]
+
+
+async def test_a_turn_that_is_not_this_conversations_keeps_nothing(monkeypatch, kept_details) -> None:  # noqa: ANN001
+    identity, _ = _identity()
+    turn = SimpleNamespace(id=uuid4(), conversation_id=uuid4())
+    async with _client(identity, _Session(), _Service(turn), monkeypatch) as client:
+        await client.post(_url(turn.id, uuid4(), uuid4()), json={"tool": "generate_image", "args": {"prompt": "x"}})
+    assert kept_details == []
 
 
 async def test_browser_credentials_cannot_use_the_internal_surface(monkeypatch) -> None:  # noqa: ANN001

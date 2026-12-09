@@ -1,5 +1,6 @@
 """Runner-only web tool boundary with live auth and durable execution."""
 
+import time
 from typing import cast
 from uuid import UUID
 
@@ -11,7 +12,13 @@ from src.core.authorization_dependencies import authorization_subject
 from src.core.authorization_types import AuthorizationSubject
 from src.core.config import settings
 from src.core.dependencies import get_service_db_session
-from src.schemas.web_tools import WebErrorCode, WebOperationRequest, WebToolError
+from src.schemas.web_tools import (
+    WebErrorCode,
+    WebOperationRequest,
+    WebSearchRequest,
+    WebToolError,
+)
+from src.services import tool_details
 from src.services.interaction import (
     InteractionAccessDenied,
     InteractionConflict,
@@ -90,8 +97,26 @@ async def execute_web_operation(
             detail={"code": exc.code},
         ) from exc
 
+    # What was asked (the query or the address, never what came back) is kept for the turn's
+    # sender; the call id is the one the public card carries.
+    call_id = str(invocation_id)
+    asked = data.args.query if isinstance(data.args, WebSearchRequest) else data.args.url
+    started = time.monotonic()
+    await tool_details.note(
+        session, subject.org_id, conversation_id, turn_id, call_id,
+        tool_details.ToolDetailWrite(data.tool, "running", arguments=asked),
+    )
+
+    async def kept(outcome: str) -> None:
+        await tool_details.note(
+            session, subject.org_id, conversation_id, turn_id, call_id,
+            tool_details.ToolDetailWrite(
+                data.tool, outcome, round((time.monotonic() - started) * 1000), arguments=asked
+            ),
+        )
+
     try:
-        return await web_tools_service.execute(
+        result = await web_tools_service.execute(
             session,
             subject,
             execution_id,
@@ -99,8 +124,11 @@ async def execute_web_operation(
             data.tool,
             data.args.model_dump(mode="json"),
         )
+        await kept("completed")
+        return result
     except WebToolExecutionError as exc:
         await session.rollback()
+        await kept("failed")
         if exc.code == "interaction_not_found":
             raise HTTPException(status_code=404, detail="Interaction not found") from exc
         if exc.code == "interaction_conflict":
