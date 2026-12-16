@@ -48,8 +48,12 @@ the same name. The variant differs as follows.
   workspaces). If the migration fails, the database is left as it was and runs in
   that sandbox fail with `hsr`'s read-only schema error.
 
-Checked with `hsr` 0.7.36: the sandbox acceptance (`HERMES_SANDBOX_RUNTIME=hsr ./smoke-test-hermes-sandbox.sh`)
-passes, with the deterministic test gateway, and the card of a command in the chat opens to show the
+Checked with `hsr` 0.7.40: the sandbox acceptance (`HERMES_SANDBOX_RUNTIME=hsr ./smoke-test-hermes-sandbox.sh`)
+passes, with the deterministic test gateway. 0.7.37 to 0.7.40 port upstream v1.0 security and gateway
+changes, add OCR helpers to `execute_code` and `/browser` to the GUI (the platform uses neither the GUI nor
+the browser toolset); an existing session database of schema 33 stays as it is.
+
+With 0.7.36, not repeated on 0.7.40 (the gateway's run events did not change): the card of a command in the chat opens to show the
 command, its status, its time (0.2 s) and its result summary (`exit 0`), with a key in the command removed.
 Since 0.7.36 the gateway's run events carry the call's `preview`, `duration` and `is_error` as Hermes Agent's do
 (0.7.35 sent the tool name only). The checks below were made with 0.7.31 and not repeated.

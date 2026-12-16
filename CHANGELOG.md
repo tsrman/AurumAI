@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The experimental `hsr` sandbox image pins `hsr` 0.7.40 (was 0.7.36): upstream v1.0 security and gateway changes, a guard against merging, releasing or pushing to `main` from unattended turns, and OCR helpers in `execute_code`. The sandbox acceptance passes with it; the chat card check of 0.7.36 and the real-model checks of 0.7.31 were not repeated.
+
 ## v0.1.1 (2026-12-09)
 
 Expandable tool and skill cards: a card of a skill, a tool, a web or image call or a Hermes Agent
