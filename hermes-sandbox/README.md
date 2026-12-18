@@ -2,11 +2,13 @@
 
 The fixed image skill-executor runs for a Hermes Agent session
 ([design](../docs/HERMES_AGENT.md)). It contains
+[hsr](https://github.com/tsrman/hermes-rs) (MIT), a Rust rewrite of
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT, Nous Research),
-run from the release's source tree (its GitHub tag archive, verified by sha256),
-with every dependency pinned by hash and installed as a wheel, plus `git`, `curl`
-and CA certificates. There are no compilers: packages without a wheel for the platform
-cannot be installed by the agent.
+as the release's static binary verified by sha256, with the Python libraries, `git`,
+`curl` and CA certificates. Hermes Agent itself, run from the release's source tree
+(its GitHub tag archive, verified by sha256, with every dependency pinned by hash and
+installed as a wheel), is the other variant (below). There are no compilers: packages
+without a wheel for the platform cannot be installed by the agent.
 
 skill-executor starts it with no capabilities, no new privileges, a read-only root
 filesystem, a tmpfs `/tmp`, CPU, memory and PID limits, a workspace volume at
@@ -18,22 +20,25 @@ server key) and the egress proxy URL in the workspace, never in the environment.
 listens on 127.0.0.1 only. `hermes_relay.py` (`hermes-relay`) is the only way
 skill-executor talks to it, through `docker exec`.
 
-## The `hsr` variant (experimental)
+## The runtimes: `hsr` (default) and Hermes Agent
 
-[hsr](https://github.com/tsrman/hermes-rs) (MIT) is a Rust rewrite of Hermes
-Agent. The `Dockerfile` can build the same image around its release binary, which
-runs as `hermes`, so the platform, `start.sh` and the relay are used unchanged.
-Select it in `.env` and rebuild; running sandboxes keep their image until they are
+The `Dockerfile` builds the same image around either agent, which runs as `hermes`,
+so the platform, `start.sh` and the relay are the same for both. `hsr`, a Rust
+rewrite of Hermes Agent, is the default and the published image's agent
+(`HERMES_RUNTIME=hsr`). `HERMES_SANDBOX_RUNTIME=hermes` in `.env` builds the image
+around Hermes Agent 0.22.5 instead; Hermes Agent is no longer published, so use
+`--build` or the command below, because `docker compose pull` fetches the published
+`hsr` image under the same name. Running sandboxes keep their image until they are
 recreated:
 
 ```bash
-HERMES_SANDBOX_RUNTIME=hsr
+HERMES_SANDBOX_RUNTIME=hermes
 docker compose -f docker-compose.yml -f docker-compose.hermes.yml --profile build build hermes-sandbox
 ```
 
-Hermes Agent stays the default, and only it is published: use `--build` or the
-command above, because `docker compose pull` fetches the Hermes Agent image under
-the same name. The variant differs as follows.
+A `.env` copied from an older `.env.example` sets `HERMES_SANDBOX_RUNTIME=hermes`
+and keeps building Hermes Agent until the line is changed or removed. `hsr` differs as
+follows.
 
 - The binary replaces Hermes's source tree; the pinned release's bundled skills
   stay in `/opt/hermes/skills`, and `start.sh` seeds them into the profile.
@@ -48,12 +53,14 @@ the same name. The variant differs as follows.
   workspaces). If the migration fails, the database is left as it was and runs in
   that sandbox fail with `hsr`'s read-only schema error.
 
-Checked with `hsr` 0.7.40: the sandbox acceptance (`HERMES_SANDBOX_RUNTIME=hsr ./smoke-test-hermes-sandbox.sh`)
-passes, with the deterministic test gateway. 0.7.37 to 0.7.40 port upstream v1.0 security and gateway
+Checked with `hsr` 0.7.46: the sandbox acceptance (`./smoke-test-hermes-sandbox.sh`)
+passes, with the deterministic test gateway. 0.7.37 to 0.7.46 port upstream v1.0 security and gateway
 changes, add OCR helpers to `execute_code` and `/browser` to the GUI (the platform uses neither the GUI nor
-the browser toolset); an existing session database of schema 33 stays as it is.
+the browser toolset), and refuse `pip install` inside `execute_code`'s embedded Python (the agent's
+terminal, where the platform has it install packages through hermes-egress, is not affected); an
+existing session database of schema 33 stays as it is.
 
-With 0.7.36, not repeated on 0.7.40 (the gateway's run events did not change): the card of a command in the chat opens to show the
+With 0.7.36, not repeated on 0.7.46 (the gateway's run events did not change): the card of a command in the chat opens to show the
 command, its status, its time (0.2 s) and its result summary (`exit 0`), with a key in the command removed.
 Since 0.7.36 the gateway's run events carry the call's `preview`, `duration` and `is_error` as Hermes Agent's do
 (0.7.35 sent the tool name only). The checks below were made with 0.7.31 and not repeated.
@@ -70,15 +77,16 @@ calling it; 0.7.30 runs showed the same count, and the cause is unknown. The rea
 scenario and `pip` through the egress proxy were last run with 0.7.30.
 
 Not yet verified with `hsr`: long conversations through the platform's UI, other
-models, `npm` through the egress proxy, and `arm64`.
+models, `npm` through the egress proxy, and `arm64` (the published image is
+`amd64` only; an `arm64` build checks the archive's hash and nothing more).
 
 To upgrade it, set `HSR_VERSION`, `HSR_SHA256_AMD64` and `HSR_SHA256_ARM64` to the
 release's `*-unknown-linux-musl.tar.gz.sha256` values and run the acceptance with
-`HERMES_SANDBOX_RUNTIME=hsr ./smoke-test-hermes-sandbox.sh`.
+`./smoke-test-hermes-sandbox.sh`.
 
 ## Upgrading Hermes Agent
 
-Upgrading Hermes is a deliberate change. Hermes ships no package (its wheel build
+Upgrading Hermes Agent (the `hermes` variant, and the source of the bundled skills `hsr` seeds) is a deliberate change. Hermes ships no package (its wheel build
 refuses outside Nix), so set `HERMES_VERSION` and `HERMES_SHA256` in the
 `Dockerfile` to the new tag and the sha256 of
 `https://github.com/NousResearch/hermes-agent/archive/refs/tags/v<version>.tar.gz`,
