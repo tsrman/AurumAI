@@ -59,6 +59,10 @@ LICENSE. In both variants the image installs Hermes Agent's dependencies from Py
 pinned by hash in `hermes-sandbox/requirements.txt`; their installed distributions
 carry their own license files. All of them are under permissive licenses (MIT, BSD,
 Apache-2.0, ISC, PSF) except `certifi` and `pathspec` (MPL-2.0).
+`hermes-sandbox/relay`, the Rust relay (AGPL-3.0-only, like the rest), links the crates
+in its `Cargo.lock` (base64, libc, serde_json, sha2 and what they need): MIT or
+Apache-2.0 (also Zlib for foldhash, Unlicense for memchr, Unicode-3.0 for
+unicode-ident); each is built from crates.io, whose checksums `--locked` verifies.
 The data libraries in `hermes-sandbox/requirements-data.txt` (matplotlib,
 pandas, openpyxl, python-pptx, python-docx, pypdf, numpy and what they need) are
 permissive as well: the Matplotlib license (PSF-based), BSD, MIT. lxml's wheels

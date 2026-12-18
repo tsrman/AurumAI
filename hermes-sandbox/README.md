@@ -100,3 +100,11 @@ within those pins), with
 
 and re-run `./smoke-test-hermes-sandbox.sh`, because Hermes's configuration keys
 and API server behavior are what the sandbox relies on.
+
+## The relay
+
+`hermes_relay.py` (Python) is the relay of the image that has CPython. `relay/` is its Rust twin
+(`hermes-relay`, a static binary with no interpreter), for an image that has none. Both answer to
+the same tests, `scripts/tests/test_hermes_sandbox_image.py`, which build the crate with `cargo`;
+a change to one belongs in the other. Build it with
+`cargo build --release --locked --manifest-path relay/Cargo.toml`.
