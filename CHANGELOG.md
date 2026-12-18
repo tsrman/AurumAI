@@ -12,7 +12,9 @@
 
 ### Added
 
-- A Rust twin of the sandbox relay (`hermes-sandbox/relay`, `hermes-relay`), a static binary that does what `hermes_relay.py` does without an interpreter. The relay's tests now run against both implementations. No image uses it yet.
+- A Rust twin of the sandbox relay (`hermes-sandbox/relay`, `hermes-relay`), a static binary that does what `hermes_relay.py` does without an interpreter. The relay's tests now run against both implementations.
+- **A Hermes sandbox with no Python, Node.js or browser.** `hermes-sandbox/Dockerfile.minimal` builds `aurum-ai-hermes-sandbox-minimal` (also published): `hsr` compiled with its embedded RustPython and the Rust relay on a Debian base that holds only a shell, `curl` and `git`. Choose it with `HERMES_SANDBOX_IMAGE=aurum-ai-hermes-sandbox-minimal:latest` and `HERMES_SANDBOX_PROFILE=minimal` (Helm: `hermes.sandbox.image.repository` and `hermes.sandbox.profile`), which also tells Hermes what the image holds. The agent keeps spreadsheets, documents, PDFs and OCR through `execute_code`'s embedded interpreter and the `hermes_tools` helpers, and loses pandas, matplotlib, `pip`, `npm`, Chromium and web app previews; many of Hermes's bundled skills need them. It is a smaller image, not an OS-level guarantee: the agent keeps a shell and `curl`. Building it needs a Rust toolchain image and crates.io (see `docs/AIR_GAPPED.md`).
+- The session database migration of `start.sh` moved into the relay (`hermes-relay migrate-state`); behavior is unchanged.
 
 ## v0.1.1 (2026-12-09)
 

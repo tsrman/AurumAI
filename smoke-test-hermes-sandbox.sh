@@ -36,6 +36,11 @@
 # Hermes Agent. It leaves that build tagged aurum-ai-hermes-sandbox:latest; run
 # again without the variable (or rebuild) before using the stack on this machine.
 #
+# HERMES_SANDBOX_VARIANT=minimal runs it on the image with no Python, Node.js or browser
+# (hermes-sandbox/Dockerfile.minimal, which builds hsr: several minutes the first time). It
+# also checks that none of them is in a sandbox and that execute_code runs on RustPython.
+# It leaves aurum-ai-hermes-sandbox-minimal:latest built, and the standard image alone.
+#
 # Prerequisites: Docker 28+, uv, free 55436/58000/58090, no other
 # aurum-ai-hermes-egress-guard container. Never point this at a shared stack.
 set -euo pipefail
@@ -110,13 +115,11 @@ run_once() {  # run_once <session hex> <key> [input]; prints the relay's result 
     -d "{\"key\":\"$2\",\"input\":\"${3:-Say hello.}\",\"session_id\":\"$CONVERSATION\"}" | grep '"type":"result"' | tail -1
 }
 sql() { docker exec "$PROJECT-postgres-1" psql -U postgres -d aurum_ai -tAc "$1"; }
-MCP_PROBE='import json, sys, urllib.request
-token = json.load(open("/workspace/.hermes/config.yaml"))["mcp_servers"]["aurum"]["headers"]["Authorization"]
-request = urllib.request.Request("http://hermes-egress:8080/v1/hermes/mcp", sys.argv[1].encode(),
-                                 {"Authorization": token, "Content-Type": "application/json"})
-print(urllib.request.urlopen(request, timeout=30).read().decode())'
+# bash and curl are in every sandbox image; the minimal one has no Python to probe with.
+MCP_PROBE='token=$(sed -n "s/.*\"Authorization\": *\"\([^\"]*\)\".*/\1/p" /workspace/.hermes/config.yaml | head -1)
+curl -sS -m 30 -H "Authorization: $token" -H "Content-Type: application/json" -d "$1" http://hermes-egress:8080/v1/hermes/mcp'
 mcp_from() {  # mcp_from <session hex> <JSON-RPC message>; the bridge's answer to the sandbox's own token
-  docker exec "aurum-ai-hermes-$1" python3 -c "$MCP_PROBE" "$2"
+  docker exec "aurum-ai-hermes-$1" bash -c "$MCP_PROBE" _ "$2"
 }
 expect_completed() {
   python3 -c "import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if r['status']=='completed' and r['output'] else 1)" "$1" \
@@ -128,11 +131,18 @@ gone() {
     && ! docker volume inspect "aurum-ai-hermes-$1" >/dev/null 2>&1
 }
 
+case "${HERMES_SANDBOX_VARIANT:-standard}" in
+  standard) SANDBOX_SERVICE=hermes-sandbox SANDBOX_IMAGE=aurum-ai-hermes-sandbox:latest SANDBOX_PROFILE=standard ;;
+  minimal) SANDBOX_SERVICE=hermes-sandbox-minimal SANDBOX_IMAGE=aurum-ai-hermes-sandbox-minimal:latest SANDBOX_PROFILE=minimal ;;
+  *) echo "HERMES_SANDBOX_VARIANT is standard or minimal" >&2; exit 2 ;;
+esac
+export HERMES_SANDBOX_IMAGE=$SANDBOX_IMAGE HERMES_SANDBOX_PROFILE=$SANDBOX_PROFILE
+
 log "building images from this checkout"
 docker tag aurum-ai-postgres:latest aurum-ai-postgres:hermes-egress-test
 "${STACK[@]}" build migrate hermes-egress-guard skill-executor tool-worker mcp-everything conversation-runner >/dev/null
-"${STACK[@]}" --profile build build hermes-sandbox >/dev/null
-log "sandbox agent: $(docker run --rm --network none --entrypoint hermes aurum-ai-hermes-sandbox:latest --version 2>&1 | head -1)"
+"${STACK[@]}" --profile build build "$SANDBOX_SERVICE" >/dev/null
+log "sandbox agent ($SANDBOX_PROFILE): $(docker run --rm --network none --entrypoint hermes "$SANDBOX_IMAGE" --version 2>&1 | head -1)"
 log "starting the backend, hermes-egress and skill-executor"
 "${STACK[@]}" up -d --wait postgres redis temporal gateway keycloak minio >/dev/null
 "${STACK[@]}" up -d backend >/dev/null
@@ -187,21 +197,33 @@ called=$(mcp_from "$A" '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
 [[ "$called" == *hermes_turn_inactive* ]] || fail "a platform tool ran between turns: $called"
 fixture bind
 
+if [[ "$SANDBOX_PROFILE" == minimal ]]; then
+  log "the minimal sandbox holds no Python, Node.js or browser, and execute_code runs on RustPython"
+  present=$(docker exec "aurum-ai-hermes-$A" bash -c 'for name in python3 python pip pip3 node npm npx chromium chromium-headless-shell gcc cc; do command -v "$name"; done; true')
+  [[ -z "$present" ]] || fail "the minimal sandbox holds: $present"
+  result=$(run_once "$A" embedded-1 HERMES_EMBEDDED_PYTHON)
+  expect_completed "$result"
+  [[ "$result" == *HERMES_EMBEDDED_PYTHON_DONE:*IMPL=rustpython*PYTHON3=None* ]] \
+    || fail "execute_code did not run on the embedded interpreter: $result"
+fi
+
 log "sandboxes cannot reach each other or the host"
 [[ "$(create "$B")" == 201 ]] || fail "sandbox B was not created"
-docker exec -d "aurum-ai-hermes-$A" python3 -m http.server 8000 --bind 0.0.0.0 --directory /tmp
+# The listener is a throwaway container in sandbox A's network namespace, since the sandbox
+# image may hold no server (the minimal one holds no Python); it is removed before the sandboxes are.
+LISTENER=$(docker run -d --rm --network "container:aurum-ai-hermes-$A" python:3.12-slim \
+  python3 -m http.server 8000 --bind 0.0.0.0 --directory /tmp)
 sleep 2
 A_IP=$(ip_of "$A")
-probe='import socket,sys
-try:
-    socket.create_connection((sys.argv[1], int(sys.argv[2])), 3).close(); print("open")
-except OSError:
-    print("closed")'
-[[ "$(docker exec "aurum-ai-hermes-$A" python3 -c "$probe" 127.0.0.1 8000)" == open ]] || fail "probe server did not start"
-[[ "$(docker exec "aurum-ai-hermes-$B" python3 -c "$probe" "$A_IP" 8000)" == closed ]] || fail "sandbox B reaches sandbox A"
-[[ "$(docker exec "aurum-ai-hermes-$B" python3 -c "$probe" 172.17.0.1 22)" == closed ]] || fail "a sandbox reaches the host"
-[[ "$(docker exec "aurum-ai-hermes-$B" python3 -c "$probe" "$(ip_of "$B" | awk -F. '{print $1"."$2"."$3".1"}')" 22)" == closed ]] \
+probe_from() {  # probe_from <session hex> <address> <port>; open or closed, with only bash
+  docker exec "aurum-ai-hermes-$1" bash -c 'timeout 3 bash -c "exec 3<>/dev/tcp/$0/$1" 2>/dev/null && echo open || echo closed' "$2" "$3"
+}
+[[ "$(probe_from "$A" 127.0.0.1 8000)" == open ]] || fail "probe server did not start"
+[[ "$(probe_from "$B" "$A_IP" 8000)" == closed ]] || fail "sandbox B reaches sandbox A"
+[[ "$(probe_from "$B" 172.17.0.1 22)" == closed ]] || fail "a sandbox reaches the host"
+[[ "$(probe_from "$B" "$(ip_of "$B" | awk -F. '{print $1"."$2"."$3".1"}')" 22)" == closed ]] \
   || fail "a sandbox reaches its network's host side"
+docker rm -f "$LISTENER" >/dev/null
 
 log "a restarted executor re-adopts its sandboxes"
 docker restart "$PROJECT-skill-executor-1" >/dev/null

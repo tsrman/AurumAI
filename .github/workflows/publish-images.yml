@@ -36,6 +36,7 @@ jobs:
           - { name: aurum-ai-skill-executor, context: skill-executor }
           - { name: aurum-ai-skill-sandbox, context: skill-sandbox }
           - { name: aurum-ai-hermes-sandbox, context: hermes-sandbox }
+          - { name: aurum-ai-hermes-sandbox-minimal, context: hermes-sandbox, file: Dockerfile.minimal }
           - { name: aurum-ai-rag-api, context: rag-api }
           - { name: aurum-ai-rag-worker, context: rag-worker }
           - { name: aurum-ai-web-tools, context: web-tools }
@@ -94,6 +95,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ./${{ matrix.context }}
+          file: ./${{ matrix.context }}/${{ matrix.file || 'Dockerfile' }}
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           labels: |
@@ -102,5 +104,5 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ steps.tags.outputs.version }}
             org.opencontainers.image.licenses=AGPL-3.0-only
-          cache-from: type=gha,scope=${{ matrix.context }}
-          cache-to: ${{ matrix.name == 'aurum-ai-rag-worker' && '' || format('type=gha,mode=max,scope={0}', matrix.context) }}
+          cache-from: type=gha,scope=${{ matrix.file && matrix.name || matrix.context }}
+          cache-to: ${{ matrix.name == 'aurum-ai-rag-worker' && '' || format('type=gha,mode=max,scope={0}', matrix.file && matrix.name || matrix.context) }}

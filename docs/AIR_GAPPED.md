@@ -13,7 +13,12 @@ verify the exact inputs on an authorized connected build host first.
   `hermes-sandbox/requirements.txt` and `requirements-data.txt`, the Node.js
   release the Dockerfile pins and Debian's packages, or the built
   `aurum-ai-hermes-sandbox` image. npm installs in a sandbox need an npm registry
-  mirror among `HERMES_EGRESS_PACKAGE_HOSTS`.
+  mirror among `HERMES_EGRESS_PACKAGE_HOSTS`. Building the minimal variant
+  (`hermes-sandbox/Dockerfile.minimal`) compiles `hsr` and the Rust relay: mirror the
+  Rust toolchain image it names, the `hsr` and Hermes source archives, the crates
+  of both `Cargo.lock` files (point Cargo at your mirror with a source replacement
+  in the builder), and Debian's packages, or the built
+  `aurum-ai-hermes-sandbox-minimal` image.
 - Mirror pinned base/application/infrastructure images and record actual digests.
 - Prepare pgvector/pg_partman5.5.0 prerequisites and current migration chains.
 - Obtain embedding, parser and (if you enable reranking) reranker model revisions from their actual sources,

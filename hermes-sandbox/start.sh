@@ -23,31 +23,7 @@ export PIP_PROXY="$proxy" NPM_CONFIG_HTTPS_PROXY="$proxy" NPM_CONFIG_NOPROXY="he
 # such a workspace would fail: its own command writes a migrated copy, which
 # takes the database's place. The original stays as state.db.v32.
 if [ -n "${AURUM_HERMES_SEED_SKILLS:-}" ] && [ -f "$HERMES_HOME/state.db" ]; then
-    python3 - "$HERMES_HOME/state.db" <<'PY' || echo "state.db was not migrated" >&2
-import os
-import sqlite3
-import subprocess
-import sys
-
-path = sys.argv[1]
-source = sqlite3.connect(path)
-if source.execute("SELECT version FROM schema_version").fetchone()[0] != 32:
-    sys.exit(0)
-copy = path + ".migrated"
-if os.path.exists(copy):
-    os.remove(copy)
-if subprocess.run(["hermes", "sessions", "migrate", "--output", copy], stdout=subprocess.DEVNULL).returncode:
-    if os.path.exists(copy):
-        os.remove(copy)
-    sys.exit(1)
-original = sqlite3.connect(path + ".v32")
-source.backup(original)
-original.close()
-# Leaves no write-ahead log that SQLite could apply to the new database.
-source.execute("PRAGMA journal_mode=DELETE")
-source.close()
-os.replace(copy, path)
-PY
+    hermes-relay migrate-state "$HERMES_HOME/state.db" || echo "state.db was not migrated" >&2
 fi
 # hsr, unlike Hermes Agent, does not seed the image's bundled skills itself. A
 # repeated sync keeps the user's edits and deletions.

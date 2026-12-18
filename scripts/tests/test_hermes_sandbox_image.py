@@ -155,12 +155,60 @@ def test_start_script_seeds_bundled_skills_only_for_hsr_and_survives_a_failure(
     assert calls.read_text().splitlines() == expected
 
 
-@pytest.mark.parametrize(
-    ("seed", "version", "migrate_status", "migrated"),
-    [("1", 32, 0, True), ("1", 33, 0, False), ("1", 32, 1, False), ("", 32, 0, False)],
-)
-def test_start_script_migrates_a_hermes_agent_database_for_hsr_and_keeps_the_original(
-    tmp_path: Path, seed: str, version: int, migrate_status: int, migrated: bool
+def _arg(text: str, name: str) -> str:
+    match = re.search(rf"^ARG {name}=(\S+)$", text, re.M)
+    assert match, name
+    return match.group(1)
+
+
+def test_the_minimal_image_has_no_python_node_or_browser_and_runs_hsr_with_the_embedded_one() -> None:
+    standard = (IMAGE / "Dockerfile").read_text()
+    minimal = (IMAGE / "Dockerfile.minimal").read_text()
+    final = re.split(r"^(?=FROM )", minimal, flags=re.M)[-1]
+    build = _stage(minimal, "hsr-build")
+
+    # The same hsr and the same bundled skills as the standard image: one version to upgrade.
+    assert _arg(build, "HSR_VERSION") == _arg(_stage(standard, "hsr-agent"), "HSR_VERSION")
+    for name in ("HERMES_VERSION", "HERMES_SHA256"):
+        assert _arg(_stage(minimal, "hermes-source"), name) == _arg(_stage(standard, "hermes-source"), name)
+    assert re.search(r"^ARG HSR_SOURCE_SHA256=[0-9a-f]{64}$", build, re.M)
+    assert 'echo "${HSR_SOURCE_SHA256}  /tmp/hsr.tar.gz" | sha256sum -c -' in build
+    assert "cargo build --release --locked -p hermes-cli --features embedded-python" in build
+    assert "cargo build --release --locked" in _stage(minimal, "relay-build")
+
+    # What the final stage holds: a shell, curl, git and CA certificates.
+    assert final.startswith("FROM ${BASE_IMAGE}\n") and "debian:" in minimal
+    packages = re.search(r"apt-get install -y --no-install-recommends ([^\n]*?)\s*\\?\n", final)
+    assert packages and sorted(packages.group(1).split()) == ["bash", "ca-certificates", "curl", "git"]
+    code = "\n".join(line for line in final.splitlines() if not line.lstrip().startswith("#"))
+    for forbidden in ("python", "pip", "node", "npm", "chromium", "playwright", "requirements"):
+        assert not re.search(rf"\b{forbidden}", code, re.I), forbidden
+    assert "COPY --from=relay-build /src/target/release/hermes-relay /usr/local/bin/hermes-relay" in final
+    assert "COPY hermes_relay.py" not in minimal
+    assert "AURUM_HERMES_SEED_SKILLS=1" in final and "HERMES_PYTHON_ENGINE=embedded" in final
+    # The agent's own bin directory never leads to an interpreter execute_code could pick.
+    assert re.search(r"PATH=/usr/local/bin:/usr/bin:/bin\b", final) and "/workspace/.local" not in final
+    assert "USER 10001:10001" in final
+
+
+def test_the_minimal_image_is_built_wired_and_published_apart_from_the_standard_one() -> None:
+    compose = (ROOT / "docker-compose.hermes.yml").read_text()
+    publish = (ROOT / ".github" / "workflows" / "publish-images.yml").read_text()
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+
+    assert "dockerfile: Dockerfile.minimal" in compose
+    assert "image: aurum-ai-hermes-sandbox-minimal:latest" in compose
+    assert '${HERMES_SANDBOX_IMAGE:-aurum-ai-hermes-sandbox:latest}' in compose
+    assert 'SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE: "${HERMES_SANDBOX_PROFILE:-standard}"' in compose
+    assert "{ name: aurum-ai-hermes-sandbox-minimal, context: hermes-sandbox, file: Dockerfile.minimal }" in publish
+    assert "file: ./${{ matrix.context }}/${{ matrix.file || 'Dockerfile' }}" in publish
+    assert "file: ./hermes-sandbox/Dockerfile.minimal" in ci
+
+
+@pytest.mark.parametrize("seed", ["1", ""])
+@pytest.mark.parametrize("relay_status", [0, 1])
+def test_start_script_has_the_relay_migrate_a_hermes_agent_database_for_hsr_only(
+    tmp_path: Path, seed: str, relay_status: int
 ) -> None:
     workspace = tmp_path / "workspace"
     home = workspace / ".hermes"
@@ -168,6 +216,33 @@ def test_start_script_migrates_a_hermes_agent_database_for_hsr_and_keeps_the_ori
     (workspace / ".aurum").mkdir()
     (home / "config.yaml").write_text("{}")
     (workspace / ".aurum" / "proxy").write_text("http://proxy.invalid:3128")
+    (home / "state.db").write_text("a database")
+    calls = tmp_path / "calls"
+    for name, status in (("hermes", 0), ("hermes-relay", relay_status)):
+        stub = tmp_path / name
+        stub.write_text(f'#!/bin/sh\necho "{name} $*" >> {calls}\n[ "$1" != migrate-state ] || exit {status}\n')
+        stub.chmod(0o755)
+    script = tmp_path / "start.sh"
+    script.write_text((IMAGE / "start.sh").read_text().replace("/workspace", str(workspace)))
+
+    environment = {"PATH": f"{tmp_path}:/usr/bin:/bin", "HERMES_HOME": str(home), "HOME": str(workspace / "home"), "AURUM_HERMES_SEED_SKILLS": seed}
+    subprocess.run(["sh", str(script)], env=environment, check=True, timeout=30)
+
+    # A failed migration does not stop the agent from starting.
+    migrate = [f"hermes-relay migrate-state {home}/state.db"] if seed else []
+    assert [line for line in calls.read_text().splitlines() if "migrate-state" in line] == migrate
+    assert calls.read_text().splitlines()[-1] == "hermes gateway run"
+
+
+@pytest.mark.parametrize(
+    ("version", "migrate_status", "migrated"),
+    [(32, 0, True), (33, 0, False), (32, 1, False)],
+)
+def test_migrate_state_writes_a_migrated_copy_over_a_hermes_agent_database_and_keeps_the_original(
+    relay, tmp_path: Path, version: int, migrate_status: int, migrated: bool
+) -> None:
+    run, _ = relay
+    home = tmp_path / ".hermes"
     # A row only the write-ahead log holds, as a stopped agent can leave it.
     writer = (
         "import os, sqlite3, sys\n"
@@ -192,11 +267,9 @@ def test_start_script_migrates_a_hermes_agent_database_for_hsr_and_keeps_the_ori
         f'exec {sys.executable} {tmp_path}/migrate.py "$4"\n'
     )
     agent.chmod(0o755)
-    script = tmp_path / "start.sh"
-    script.write_text((IMAGE / "start.sh").read_text().replace("/workspace", str(workspace)))
+    run.env["PATH"] = f"{tmp_path}:{run.env['PATH']}"  # type: ignore[attr-defined]
 
-    environment = {"PATH": f"{tmp_path}:/usr/bin:/bin", "HERMES_HOME": str(home), "HOME": str(workspace / "home"), "AURUM_HERMES_SEED_SKILLS": seed}
-    subprocess.run(["sh", str(script)], env=environment, check=True, timeout=30)
+    run("migrate-state", str(home / "state.db"))
 
     def read(name: str) -> tuple[int, str]:
         db = sqlite3.connect(home / name)
@@ -361,6 +434,7 @@ def relay(tmp_path: Path, relay_command: list[str]):  # noqa: ANN201
         return [json.loads(line) for line in result.stdout.splitlines()]
 
     run.command = relay_command  # type: ignore[attr-defined]
+    run.env = env  # type: ignore[attr-defined]
     yield run, tmp_path
     server.shutdown()
 

@@ -258,6 +258,24 @@ def test_generated_config_passes_the_sandbox_environment_to_terminal_commands() 
     assert {"HTTPS_PROXY", "PIP_PROXY", "PYTHONUSERBASE", "CHROME_BIN"} <= set(passed)
 
 
+def test_the_minimal_profile_tells_hermes_what_the_image_without_python_holds() -> None:
+    from src.hermes_runtime import MINIMAL_SANDBOX_INSTRUCTIONS, SANDBOX_INSTRUCTIONS, sandbox_instructions
+
+    assert sandbox_instructions("standard") == SANDBOX_INSTRUCTIONS
+    assert sandbox_instructions("minimal") == MINIMAL_SANDBOX_INSTRUCTIONS
+    config = hermes_config(Settings(hermes_sandbox_profile="minimal"), model="m", token=TOKEN, api_key="k")
+
+    assert config["agent"]["system_prompt"] == MINIMAL_SANDBOX_INSTRUCTIONS
+    # What stays true of every sandbox, and what the image does not hold.
+    for fact in ("/workspace/inputs", "/workspace/outputs", "attach_file", "vision_analyze"):
+        assert fact in MINIMAL_SANDBOX_INSTRUCTIONS
+    for fact in ("RustPython", "hermes_tools", "xlsx_write", "no Python 3", "no Node.js", "no browser"):
+        assert fact in MINIMAL_SANDBOX_INSTRUCTIONS
+    for absent in ("pandas", "matplotlib", "Playwright", "chromium", "npm ", "share_preview"):
+        assert absent not in MINIMAL_SANDBOX_INSTRUCTIONS
+    assert TOKEN not in MINIMAL_SANDBOX_INSTRUCTIONS
+
+
 def test_generated_config_tells_hermes_about_its_sandbox() -> None:
     from src.hermes_runtime import SANDBOX_INSTRUCTIONS
 

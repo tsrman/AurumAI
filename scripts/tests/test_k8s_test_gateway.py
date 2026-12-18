@@ -1414,6 +1414,30 @@ def test_hermes_details_marker_runs_one_command_with_a_fake_key_in_it_and_report
     assert "HERMES_DETAILS_NOT_OFFERED:terminal" in unoffered.text
 
 
+def test_hermes_embedded_python_marker_runs_one_execute_code_call_and_reports_its_output() -> None:
+    from fastapi.testclient import TestClient
+
+    gateway = _load_gateway()
+    client = TestClient(gateway.app)
+    tools = [{"type": "function", "function": {"name": "execute_code"}}]
+    messages: list[dict] = [{"role": "user", "content": "HERMES_EMBEDDED_PYTHON"}]
+
+    first = client.post("/v1/chat/completions", json={"messages": messages, "tools": tools})
+    [call] = json.loads(first.text.splitlines()[0][6:])["choices"][0]["delta"]["tool_calls"]
+    code = json.loads(call["function"]["arguments"])["code"]
+    messages += [
+        {"role": "assistant", "content": None, "tool_calls": [{"id": call["id"]}]},
+        {"role": "tool", "tool_call_id": call["id"], "content": "IMPL=rustpython\nPYTHON3=None"},
+    ]
+
+    assert call["function"]["name"] == "execute_code"
+    assert "sys.implementation.name" in code and "hermes_tools" in code
+    done = client.post("/v1/chat/completions", json={"messages": messages, "tools": tools}).text
+    assert "HERMES_EMBEDDED_PYTHON_DONE:" in done and "IMPL=rustpython" in done
+    unoffered = client.post("/v1/chat/completions", json={"messages": messages[:1], "tools": []})
+    assert "HERMES_EMBEDDED_PYTHON_NOT_OFFERED:execute_code" in unoffered.text
+
+
 def test_hermes_instructions_marker_says_whether_the_sandbox_notes_arrived() -> None:
     from fastapi.testclient import TestClient
 

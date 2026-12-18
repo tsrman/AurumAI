@@ -466,6 +466,17 @@ def test_the_executor_runs_hermes_sandboxes_only_when_the_block_is_enabled() -> 
     assert env["SKILL_EXECUTOR_HERMES_WORKSPACE_MODE"]["value"] == "volume"
     assert env["SKILL_EXECUTOR_HERMES_MAX_RUNNING_PER_ORG"]["value"] == "4"
     assert env["SKILL_EXECUTOR_HERMES_RUNTIME_CLASS"]["value"] == ""
+    assert env["SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE"]["value"] == "standard"
+
+
+def test_the_minimal_sandbox_profile_comes_from_values_with_its_image() -> None:
+    env = _executor_env(
+        *ENABLE,
+        "hermes.sandbox.image.repository=aurum-ai-hermes-sandbox-minimal",
+        "hermes.sandbox.profile=minimal",
+    )
+    assert env["SKILL_EXECUTOR_HERMES_SANDBOX_IMAGE"]["value"] == "aurum-ai-hermes-sandbox-minimal:latest"
+    assert env["SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE"]["value"] == "minimal"
 
 
 def test_the_sandbox_image_and_limits_come_from_values() -> None:

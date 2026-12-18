@@ -9,6 +9,7 @@
 mod files;
 mod http;
 mod skills;
+mod state;
 
 use std::fs;
 use std::io::{self, Read, Write};
@@ -503,6 +504,7 @@ fn dispatch(args: &[String]) -> Result<i32, Fail> {
         ("inputs-write", [staging]) => files::inputs_write(staging),
         ("connect", [port]) => Ok(connect(port)),
         ("file-read", [path]) => files::file_read(path),
+        ("migrate-state", [path]) => state::migrate(path),
         ("stop", [run_id]) => {
             let stopped = request(
                 "POST",
@@ -521,7 +523,7 @@ fn dispatch(args: &[String]) -> Result<i32, Fail> {
             Ok(0)
         }
         _ => {
-            eprintln!("usage: hermes-relay health|run FILE|events RUN|stop RUN|clarify RUN FILE|memory-write FILE|memory-read|skills-read|skills-hydrate DIR|inputs-list|inputs-write DIR|connect PORT|file-read PATH|active");
+            eprintln!("usage: hermes-relay health|run FILE|events RUN|stop RUN|clarify RUN FILE|memory-write FILE|memory-read|skills-read|skills-hydrate DIR|inputs-list|inputs-write DIR|connect PORT|file-read PATH|migrate-state DB|active");
             Ok(2)
         }
     }

@@ -84,6 +84,46 @@ To upgrade it, set `HSR_VERSION`, `HSR_SHA256_AMD64` and `HSR_SHA256_ARM64` to t
 release's `*-unknown-linux-musl.tar.gz.sha256` values and run the acceptance with
 `./smoke-test-hermes-sandbox.sh`.
 
+## The minimal variant: no Python, Node.js or browser
+
+`Dockerfile.minimal` builds a second image, `aurum-ai-hermes-sandbox-minimal`, for deployments
+that want the agent to run without CPython. It holds `hsr` built from its source archive (verified
+by hash) with the embedded RustPython the release binaries leave out, the Rust relay, a shell, `curl`,
+`git` and CA certificates, on `debian:trixie-slim`. There is no `python3`, `pip`, Node.js, `npm`,
+Chromium or compiler, and `PATH` leaves out the workspace's own bin directory, so a program the
+agent downloads is never an interpreter `execute_code` picks.
+
+What the agent can do there: `execute_code` runs the embedded interpreter, with the standard
+library and the `hermes_tools` helpers (spreadsheets, documents, presentations, PDF text and images,
+OCR through `vision_analyze`, HTTP requests); the shell, `curl` and `git` work as before. What it
+cannot: use pandas, matplotlib or any other package (nothing installs), draw charts, run or check a
+web app, or share a preview. The platform tells the agent so
+(`SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE=minimal`). The bundled Hermes skills are still seeded, and
+many of them call Python, `pip` or `npm`, which fail here.
+
+This is a smaller image with fewer interpreters to abuse, not an OS-level guarantee: the agent keeps
+a shell and `curl`, and with the egress mode `packages` or `public` it can download and run programs
+that need no interpreter. The sandbox's isolation (no capabilities, a read-only root filesystem, an
+internal network behind hermes-egress) is the same as the standard image's.
+
+Build it and tell skill-executor which image it runs, in `.env`:
+
+```bash
+HERMES_SANDBOX_IMAGE=aurum-ai-hermes-sandbox-minimal:latest
+HERMES_SANDBOX_PROFILE=minimal
+docker compose -f docker-compose.yml -f docker-compose.hermes.yml --profile build build hermes-sandbox-minimal
+```
+
+On Kubernetes set `hermes.sandbox.image.repository=aurum-ai-hermes-sandbox-minimal` and
+`hermes.sandbox.profile=minimal`. Workspaces of the other image work in it: the first start migrates a
+Hermes Agent session database as the `hsr` variant above does (through `hermes-relay migrate-state`).
+
+The `hsr` version is the `Dockerfile`'s: upgrade it there, and set `HSR_SOURCE_SHA256` in
+`Dockerfile.minimal` to the `sha256sum` of `https://github.com/tsrman/hermes-rs/archive/refs/tags/v<version>.tar.gz`.
+`HERMES_RUST_IMAGE` and `HERMES_MINIMAL_BASE_IMAGE` name the toolchain and base images (a mirror's, for
+instance). The build needs a Rust toolchain image and crates.io (see `docs/AIR_GAPPED.md`), and the first build
+compiles hsr, which takes several minutes. Checked: see the acceptance below.
+
 ## Upgrading Hermes Agent
 
 Upgrading Hermes Agent (the `hermes` variant, and the source of the bundled skills `hsr` seeds) is a deliberate change. Hermes ships no package (its wheel build

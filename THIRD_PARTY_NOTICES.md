@@ -59,8 +59,13 @@ LICENSE. In both variants the image installs Hermes Agent's dependencies from Py
 pinned by hash in `hermes-sandbox/requirements.txt`; their installed distributions
 carry their own license files. All of them are under permissive licenses (MIT, BSD,
 Apache-2.0, ISC, PSF) except `certifi` and `pathspec` (MPL-2.0).
+The variant built from `hermes-sandbox/Dockerfile.minimal` compiles `hsr` from its source
+archive with its embedded RustPython (MIT, with the other crates in hsr's `Cargo.lock` under
+their own licenses) and installs no Python, Node.js or browser; it holds Debian's `bash`, `curl`,
+`git` and CA certificates, and Hermes Agent's bundled skills and LICENSE as above.
 `hermes-sandbox/relay`, the Rust relay (AGPL-3.0-only, like the rest), links the crates
-in its `Cargo.lock` (base64, libc, serde_json, sha2 and what they need): MIT or
+in its `Cargo.lock` (base64, libc, rusqlite with its bundled SQLite (public domain), serde_json,
+sha2 and what they need): MIT or
 Apache-2.0 (also Zlib for foldhash, Unlicense for memchr, Unicode-3.0 for
 unicode-ident); each is built from crates.io, whose checksums `--locked` verifies.
 The data libraries in `hermes-sandbox/requirements-data.txt` (matplotlib,

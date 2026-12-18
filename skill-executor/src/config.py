@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     # in hermes_namespace behind the chart's NetworkPolicies.
     hermes_enabled: bool = False
     hermes_sandbox_image: str = "aurum-ai-hermes-sandbox:latest"
+    # What the image holds, which Hermes is told: "standard" (Python with its data
+    # libraries, Node.js, Chromium) or "minimal" (hsr with its embedded Python only).
+    hermes_sandbox_profile: Literal["standard", "minimal"] = "standard"
     hermes_guard_container: str = "aurum-ai-hermes-egress-guard"
     hermes_subnet_pool: str = "172.31.0.0/16"
     hermes_subnet_prefix: int = 28
