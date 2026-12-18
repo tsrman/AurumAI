@@ -48,18 +48,17 @@ dependencies. Sample skill ZIPs are reproducible source bundles, not an exceptio
 to license or secret review. AurumAI does not publish its private design-tool
 cache, internal review history, or operator recovery records.
 
-The `hermes-sandbox` image installs Hermes Agent (MIT, Nous Research) from its
-release's source archive on GitHub, verified by hash, with its LICENSE, and its
-dependencies from PyPI, pinned by hash in `hermes-sandbox/requirements.txt`; their
-installed distributions carry their own license files. All of them are under
-permissive licenses (MIT, BSD, Apache-2.0, ISC, PSF) except `certifi` and
-`pathspec` (MPL-2.0).
-Built with `HERMES_RUNTIME=hsr` (not published), the image installs instead of
-Hermes's source tree the `hsr` binary of
+The `hermes-sandbox` image installs the `hsr` binary of
 [tsrman/hermes-rs](https://github.com/tsrman/hermes-rs) (MIT, with Nous Research's
-copyright notice), from its release archive, verified by hash, with its LICENSE,
-and keeps Hermes's bundled skills and LICENSE. The binary statically links
-third-party Rust crates and other components under their own licenses.
+copyright notice), from its release archive, verified by hash, with its LICENSE, and
+keeps the bundled skills and LICENSE of Hermes Agent (MIT, Nous Research) from its
+release's source archive on GitHub, verified by hash. The binary statically links
+third-party Rust crates and other components under their own licenses. Built with
+`HERMES_RUNTIME=hermes`, the image runs instead Hermes Agent's source tree, with its
+LICENSE. In both variants the image installs Hermes Agent's dependencies from PyPI,
+pinned by hash in `hermes-sandbox/requirements.txt`; their installed distributions
+carry their own license files. All of them are under permissive licenses (MIT, BSD,
+Apache-2.0, ISC, PSF) except `certifi` and `pathspec` (MPL-2.0).
 The data libraries in `hermes-sandbox/requirements-data.txt` (matplotlib,
 pandas, openpyxl, python-pptx, python-docx, pypdf, numpy and what they need) are
 permissive as well: the Matplotlib license (PSF-based), BSD, MIT. lxml's wheels

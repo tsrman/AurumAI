@@ -2,9 +2,10 @@
 # skill-executor with no capabilities, a read-only root filesystem and a
 # per-sandbox internal network whose only way out is hermes-egress.
 #
-# HERMES_RUNTIME chooses the agent that runs as `hermes`: Hermes Agent (the
-# default, and the only published variant) or `hsr`, its Rust rewrite.
-ARG HERMES_RUNTIME=hermes
+# HERMES_RUNTIME chooses the agent that runs as `hermes`: `hsr`, the Rust
+# rewrite of Hermes Agent (the default, and the published variant), or `hermes`,
+# Hermes Agent itself.
+ARG HERMES_RUNTIME=hsr
 FROM python:3.14-slim AS base
 COPY LICENSE /app/LICENSE
 
@@ -73,9 +74,9 @@ RUN ln -s /opt/hermes/hermes /usr/local/bin/hermes
 # version and both hashes (see README.md).
 FROM base AS hsr-agent
 ARG TARGETARCH
-ARG HSR_VERSION=0.7.40
-ARG HSR_SHA256_AMD64=19774c47c2f408caa60e6f7d8509e0b1236e746975b44a5761aad7ebb810e725
-ARG HSR_SHA256_ARM64=e617808d927b62a7ae7adf48ba4364931f767413bff7319bd69e935eceaa12f5
+ARG HSR_VERSION=0.7.46
+ARG HSR_SHA256_AMD64=6c60385fa0ff07809e741a3f778cee0ac995165e14bac73cee37c9a0f32de20d
+ARG HSR_SHA256_ARM64=0d154395a0b882416fd30072417ba19692f697e15fe3c50dbd4c47c093ea2a83
 RUN case "${TARGETARCH:-amd64}" in \
         amd64) arch=x86_64 sha256="${HSR_SHA256_AMD64}" ;; \
         arm64) arch=aarch64 sha256="${HSR_SHA256_ARM64}" ;; \
