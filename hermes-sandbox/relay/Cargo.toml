@@ -1,0 +1,25 @@
+[package]
+name = "hermes-relay"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "AGPL-3.0-only"
+description = "The interface skill-executor uses to talk to Hermes in its sandbox (the Rust twin of hermes_relay.py)"
+publish = false
+
+[[bin]]
+name = "hermes-relay"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+libc = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -60,6 +60,10 @@ Hermes's source tree the `hsr` binary of
 copyright notice), from its release archive, verified by hash, with its LICENSE,
 and keeps Hermes's bundled skills and LICENSE. The binary statically links
 third-party Rust crates and other components under their own licenses.
+`hermes-sandbox/relay`, the Rust relay (AGPL-3.0-only, like the rest), links the crates
+in its `Cargo.lock` (base64, libc, serde_json, sha2 and what they need): MIT or
+Apache-2.0 (also Zlib for foldhash, Unlicense for memchr, Unicode-3.0 for
+unicode-ident); each is built from crates.io, whose checksums `--locked` verifies.
 The data libraries in `hermes-sandbox/requirements-data.txt` (matplotlib,
 pandas, openpyxl, python-pptx, python-docx, pypdf, numpy and what they need) are
 permissive as well: the Matplotlib license (PSF-based), BSD, MIT. lxml's wheels

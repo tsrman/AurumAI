@@ -44,8 +44,9 @@ jobs:
           # The E2E/smoke harness under scripts/ has no uv project of its own,
           # so it cannot join the python matrix; it gets its own job below.
           # business-backend is listed too because two of its tests import that
-          # service's app and migrations.
-          harness='scripts business-backend'
+          # service's app and migrations. hermes-sandbox is listed because the
+          # relay's tests (Python and Rust) live in that harness.
+          harness='scripts business-backend hermes-sandbox'
 
           if [ "$EVENT" = "pull_request" ]; then
             changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
@@ -302,6 +303,21 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
         working-directory: business-backend
+
+      # The Rust relay (hermes-sandbox/relay) answers to the same tests as the Python one;
+      # the tests build it.
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt --component clippy
+          rustup default "$RUST_VERSION"
+        env:
+          RUST_VERSION: '1.100.0'
+
+      - name: Check the Rust relay
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --release -- -D warnings
+        working-directory: hermes-sandbox/relay
 
       - name: Tests
         run: uv run pytest ../scripts/tests -q

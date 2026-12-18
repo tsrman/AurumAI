@@ -6,6 +6,7 @@ import http.server
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -274,6 +275,21 @@ class FakeHermes(http.server.BaseHTTPRequestHandler):
         if self.path.endswith("/events"):
             if FakeHermes.events_mode == "gone":
                 return self._send(404, b"{}")
+            if FakeHermes.events_mode in ("chunked", "long"):
+                # Hermes's own server streams with chunked transfer encoding, a chunk cutting a line.
+                huge = 'data: {"event": "tool.started", "pad": "' + "x" * 300_000 + '"}\n'
+                text = (huge if FakeHermes.events_mode == "long" else 'data: {"event": "tool.started", "tool": "terminal"}\n')
+                text += 'data: {"event": "run.completed", "output": "done"}\n'
+                data = text.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                for start in range(0, len(data), 7001):
+                    piece = data[start : start + 7001]
+                    self.wfile.write(f"{len(piece):x}\r\n".encode() + piece + b"\r\n")
+                self.wfile.write(b"0\r\n\r\n")
+                return
             if FakeHermes.events_mode == "stalled":
                 return self._send(200, b": keepalive\n\n: keepalive\n\n", "text/event-stream")
             events = [
@@ -291,8 +307,39 @@ class FakeHermes(http.server.BaseHTTPRequestHandler):
         self._send(200, json.dumps({"status": status, "output": "done", "usage": {"total_tokens": 3}}).encode())
 
 
+RELAY_CRATE = IMAGE / "relay"
+
+
+@pytest.fixture(scope="session")
+def rust_relay(tmp_path_factory: pytest.TempPathFactory) -> list[str]:
+    """The Rust relay's binary: HERMES_RELAY_BIN, else built from the crate. CI must have cargo."""
+    if os.environ.get("HERMES_RELAY_BIN"):
+        return [os.environ["HERMES_RELAY_BIN"]]
+    if shutil.which("cargo") is None:
+        if os.environ.get("CI"):
+            pytest.fail("cargo is needed to build the Rust relay")
+        pytest.skip("cargo is not installed")
+    target = tmp_path_factory.mktemp("relay-target")
+    subprocess.run(
+        ["cargo", "build", "--release", "--locked", "--quiet", "--manifest-path", str(RELAY_CRATE / "Cargo.toml")],
+        env={**os.environ, "CARGO_TARGET_DIR": str(target)},
+        check=True,
+        timeout=900,
+    )
+    return [str(target / "release" / "hermes-relay")]
+
+
+@pytest.fixture(params=["python", "rust"])
+def relay_command(request: pytest.FixtureRequest) -> list[str]:
+    """Both implementations answer to the same tests: the Rust one replaces the Python one in the
+    image without CPython, so they must not drift."""
+    if request.param == "python":
+        return [sys.executable, str(IMAGE / "hermes_relay.py")]
+    return request.getfixturevalue("rust_relay")
+
+
 @pytest.fixture
-def relay(tmp_path: Path):  # noqa: ANN201
+def relay(tmp_path: Path, relay_command: list[str]):  # noqa: ANN201
     FakeHermes.runs, FakeHermes.statuses, FakeHermes.events_mode, FakeHermes.polls = [], {}, "normal", []
     FakeHermes.clarified = []
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeHermes)
@@ -310,11 +357,10 @@ def relay(tmp_path: Path):  # noqa: ANN201
     }
 
     def run(*args: str) -> list[dict]:
-        result = subprocess.run(
-            [sys.executable, str(IMAGE / "hermes_relay.py"), *args], env=env, text=True, capture_output=True, timeout=30
-        )
+        result = subprocess.run([*relay_command, *args], env=env, text=True, capture_output=True, timeout=30)
         return [json.loads(line) for line in result.stdout.splitlines()]
 
+    run.command = relay_command  # type: ignore[attr-defined]
     yield run, tmp_path
     server.shutdown()
 
@@ -380,6 +426,15 @@ def test_a_stream_held_by_another_subscriber_ends_once_the_run_has(relay) -> Non
 
     assert [line["type"] for line in lines] == ["started", "result"]
     assert lines[-1]["status"] == "completed"
+
+
+def test_relay_reads_events_sent_in_chunks_and_drops_a_line_above_the_limit(relay) -> None:
+    run, tmp_path = relay
+    for mode, expected in (("chunked", ["tool.started", "run.completed"]), ("long", ["run.completed"])):
+        FakeHermes.events_mode = mode
+        lines = run("run", _request(tmp_path, mode))
+        assert [line["event"]["event"] for line in lines if line["type"] == "event"] == expected, mode
+        assert lines[-1]["type"] == "result" and lines[-1]["status"] == "completed"
 
 
 def test_clarify_answers_a_pending_question_from_a_file_it_removes(relay, tmp_path: Path) -> None:
@@ -645,6 +700,8 @@ def test_file_read_leaves_out_what_snapshots_leave_out() -> None:
     snapshots = excluded((ROOT / "skill-executor" / "src" / "hermes_snapshots.py").read_text())
     assert ".aurum" in snapshots and ".hermes/config.yaml" in snapshots
     assert excluded((IMAGE / "hermes_relay.py").read_text()) == snapshots
+    rust = (RELAY_CRATE / "src" / "files.rs").read_text()
+    assert excluded(rust.replace("pub const EXCLUDED: &[&str] = &[", "EXCLUDED = (").replace("\n];", "\n)")) == snapshots
 
 
 def test_inputs_are_moved_in_read_only_and_listed_with_their_hash(relay, tmp_path: Path) -> None:
@@ -704,6 +761,8 @@ def test_inputs_write_takes_only_its_staging_and_replaces_a_linked_folder(relay,
 def test_connect_streams_bytes_to_a_loopback_port_only(relay, tmp_path: Path) -> None:
     import socket
 
+    command = relay[0].command
+
     server = socket.socket()
     server.bind(("127.0.0.1", 0))
     server.listen(1)
@@ -717,7 +776,7 @@ def test_connect_streams_bytes_to_a_loopback_port_only(relay, tmp_path: Path) ->
 
     threading.Thread(target=echo, daemon=True).start()
     result = subprocess.run(
-        [sys.executable, str(IMAGE / "hermes_relay.py"), "connect", str(port)],
+        [*command, "connect", str(port)],
         input=b"hello", capture_output=True, timeout=30,
     )
     server.close()
@@ -725,7 +784,7 @@ def test_connect_streams_bytes_to_a_loopback_port_only(relay, tmp_path: Path) ->
 
     for refused, code in (("80", 2), ("70000", 2), ("x", 2), (str(port), 3)):
         result = subprocess.run(
-            [sys.executable, str(IMAGE / "hermes_relay.py"), "connect", refused], input=b"", capture_output=True, timeout=30
+            [*command, "connect", refused], input=b"", capture_output=True, timeout=30
         )
         assert result.returncode == code and result.stdout == b"", refused
 
