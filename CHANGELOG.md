@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (2026-12-19)
+
+The Hermes sandbox runs `hsr`, the Rust rewrite of Hermes Agent, by default and in the published image,
+and a second image runs it with no Python, Node.js or browser.
 
 ### Changed
 
