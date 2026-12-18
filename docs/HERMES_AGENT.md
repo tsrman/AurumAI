@@ -175,12 +175,12 @@ apply.
   without a wheel cannot be installed). It ships MIT attribution in
   `THIRD_PARTY_NOTICES`, and `AIR_GAPPED.md` lists it. `hermes update` cannot
   reach anything: the sandbox's only way out is hermes-egress.
-- **Experimental runtime.** A deployment that builds the image itself can set
-  `HERMES_SANDBOX_RUNTIME=hsr` to run [hsr](https://github.com/tsrman/hermes-rs),
-  a Rust rewrite of Hermes Agent, behind the same interface
-  ([differences and what is unverified](../hermes-sandbox/README.md)). The rest of
-  this document describes Hermes Agent, which stays the default and the only
-  published variant.
+- **Runtime.** The sandbox runs [hsr](https://github.com/tsrman/hermes-rs), a Rust
+  rewrite of Hermes Agent, by default and in the published image, behind the same
+  interface as Hermes Agent ([differences and what is unverified](../hermes-sandbox/README.md)).
+  A deployment that builds the image itself can set `HERMES_SANDBOX_RUNTIME=hermes`
+  to run Hermes Agent 0.22.5 instead. The rest of this document describes the
+  agent's behavior as Hermes Agent's; where `hsr` differs, the sandbox README says so.
 - **Resources.** CPU, memory and PIDs get their own settings, well above the
   code-skill defaults: initially 2 CPU, 2 GiB of memory and 512 processes. The
   workspace volume for `HERMES_HOME` and working files has no size limit with

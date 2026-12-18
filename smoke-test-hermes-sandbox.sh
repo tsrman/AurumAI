@@ -32,9 +32,9 @@
 # read-only, Hermes lists it and it is no draft; revoked, it is gone on the
 # next turn.
 #
-# HERMES_SANDBOX_RUNTIME=hsr runs the same acceptance on the image built around
-# hsr. It leaves that build tagged aurum-ai-hermes-sandbox:latest; run again
-# without the variable (or rebuild) before using the stack on this machine.
+# HERMES_SANDBOX_RUNTIME=hermes runs the same acceptance on the image built around
+# Hermes Agent. It leaves that build tagged aurum-ai-hermes-sandbox:latest; run
+# again without the variable (or rebuild) before using the stack on this machine.
 #
 # Prerequisites: Docker 28+, uv, free 55436/58000/58090, no other
 # aurum-ai-hermes-egress-guard container. Never point this at a shared stack.

@@ -90,15 +90,15 @@ def _stage(dockerfile: str, name: str) -> str:
     return next(stage for stage in stages if re.match(rf"FROM \S+ AS {name}\n", stage))
 
 
-def test_hermes_agent_is_the_default_runtime_and_hsr_an_explicit_choice() -> None:
+def test_hsr_is_the_default_runtime_and_hermes_agent_an_explicit_choice() -> None:
     dockerfile = (IMAGE / "Dockerfile").read_text()
     compose = (ROOT / "docker-compose.hermes.yml").read_text()
 
-    # CI and the published image build without arguments, so they stay Hermes Agent.
-    assert re.search(r"^ARG HERMES_RUNTIME=hermes$", dockerfile, re.M)
+    # CI and the published image build without arguments, so they are hsr.
+    assert re.search(r"^ARG HERMES_RUNTIME=hsr$", dockerfile, re.M)
     assert "\nFROM ${HERMES_RUNTIME}-agent\n" in dockerfile
     assert "ln -s /opt/hermes/hermes /usr/local/bin/hermes" in _stage(dockerfile, "hermes-agent")
-    assert 'HERMES_RUNTIME: "${HERMES_SANDBOX_RUNTIME:-hermes}"' in compose
+    assert 'HERMES_RUNTIME: "${HERMES_SANDBOX_RUNTIME:-hsr}"' in compose
     publish = (ROOT / ".github" / "workflows" / "publish-images.yml").read_text()
     assert "HERMES_RUNTIME" not in publish
 

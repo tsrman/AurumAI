@@ -167,8 +167,9 @@ test.describe("Hermes Agent: chat, questions, memory and skill drafts in the bro
         await expect(opened).toContainText("[redacted]");
         await expect(opened).not.toContainText(fakeKey);
         await expect(opened.getByText("Request")).toBeVisible();
-        // Hermes 0.22.5 ends a call with its error flag alone: no output and no time to show.
-        await expect(opened).toContainText("Hermes did not report what this call returned.");
+        // hsr reports the call's result summary and time; Hermes 0.22.5 ends a call with its error
+        // flag alone, so its card says it did not report a result.
+        await expect(opened).toContainText(/Result|Hermes did not report what this call returned\./);
       }
 
       // Files the member gives Hermes: two workbooks and a logo into its

@@ -4,7 +4,11 @@
 
 ### Changed
 
-- The experimental `hsr` sandbox image pins `hsr` 0.7.40 (was 0.7.36): upstream v1.0 security and gateway changes, a guard against merging, releasing or pushing to `main` from unattended turns, and OCR helpers in `execute_code`. The sandbox acceptance passes with it; the chat card check of 0.7.36 and the real-model checks of 0.7.31 were not repeated.
+- **The Hermes sandbox runs `hsr` by default.** The `hermes-sandbox` image, including the published one, is built around [hsr](https://github.com/tsrman/hermes-rs) 0.7.46, the Rust rewrite of Hermes Agent, instead of Hermes Agent 0.22.5 (`HERMES_RUNTIME=hsr` in the `Dockerfile`, `HERMES_SANDBOX_RUNTIME=hsr` in the compose file and `.env.example`). The platform, the relay and the cards are the same. To upgrade:
+  - A `.env` copied from an earlier `.env.example` has `HERMES_SANDBOX_RUNTIME=hermes` and keeps building Hermes Agent until you change or remove that line. Hermes Agent is no longer published: build it with `HERMES_SANDBOX_RUNTIME=hermes` (see `hermes-sandbox/README.md`).
+  - The first start of an existing workspace migrates its session database (`state.db`, schema 32) with `hsr sessions migrate`; the original stays as `state.db.v32` and counts toward the workspace size. Hermes Agent 0.22.5 read a migrated database in a test of switching back, not on long-lived workspaces.
+  - Not verified with `hsr`: `arm64`, long conversations through the UI, other models, `npm` through the egress proxy and Kubernetes (see the sandbox README). The chat card of a command shows its result summary and time with `hsr`; with Hermes Agent it says the result was not reported.
+- The `hsr` sandbox image pins `hsr` 0.7.46 (was 0.7.36): upstream v1.0 security and gateway changes, a guard against merging, releasing or pushing to `main` from unattended turns, OCR helpers in `execute_code`, and a refusal of `pip install` inside `execute_code`'s embedded Python (the agent's terminal is not affected). The sandbox acceptance passes with it; the chat card check of 0.7.36 and the real-model checks of 0.7.31 were not repeated.
 
 ### Added
 
