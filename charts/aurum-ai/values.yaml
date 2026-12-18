@@ -294,6 +294,10 @@ hermes:
     image:
       repository: aurum-ai-hermes-sandbox
       tag: ""
+    # What the image holds, which Hermes is told: standard (Python with its data libraries,
+    # Node.js, Chromium) or minimal (the aurum-ai-hermes-sandbox-minimal image: hsr with its
+    # embedded Python only). Set the repository to the image of the profile.
+    profile: standard
     cpus: 2
     memoryBytes: 2147483648
     cpuRequest: 250m

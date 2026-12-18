@@ -2,7 +2,7 @@
 
 Routing decisions are reconstructed from current messages, as a real gateway
 would see them. For Hermes Agent, which uses native function calling, a
-HERMES_MCP:<tool> marker makes it call that platform tool over the MCP bridge, HERMES_FILES makes it attach a chart and a CSV it made in its terminal, HERMES_INPUTS a pivot workbook and a deck made from the user's uploads, HERMES_WEBAPP a web app it checks in headless Chromium and packs as a ZIP, HERMES_DETAILS one terminal command with a fake key in it, for what a card opens to show, HERMES_INSTRUCTIONS_SHOW whether the sandbox notes reach the model, HERMES_VISION whether a picture reaches the model through vision_analyze, and HERMES_PREVIEW shares the web app running in the background. A test-only metadata barrier synchronizes admitted web turns.
+HERMES_MCP:<tool> marker makes it call that platform tool over the MCP bridge, HERMES_FILES makes it attach a chart and a CSV it made in its terminal, HERMES_INPUTS a pivot workbook and a deck made from the user's uploads, HERMES_WEBAPP a web app it checks in headless Chromium and packs as a ZIP, HERMES_DETAILS one terminal command with a fake key in it, for what a card opens to show, HERMES_EMBEDDED_PYTHON one execute_code call that reports which interpreter ran it, HERMES_INSTRUCTIONS_SHOW whether the sandbox notes reach the model, HERMES_VISION whether a picture reaches the model through vision_analyze, and HERMES_PREVIEW shares the web app running in the background. A test-only metadata barrier synchronizes admitted web turns.
 It never performs an outbound request and never stores prompts in barrier state.
 """
 
@@ -1066,6 +1066,29 @@ def _hermes_details_response(request: CompletionRequest) -> str | dict[str, Any]
     return {"name": "terminal", "arguments": json.dumps({"command": _HERMES_DETAILS_COMMAND})}
 
 
+# What the embedded interpreter is, and that no system Python is there, for the image without CPython.
+_HERMES_EMBEDDED_CODE = (
+    "import shutil, sys\n"
+    "from hermes_tools import xlsx_write\n"
+    "print('IMPL=' + sys.implementation.name)\n"
+    "print('PYTHON3=' + str(shutil.which('python3')))\n"
+)
+
+
+def _hermes_embedded_python_response(request: CompletionRequest) -> str | dict[str, Any] | None:
+    """HERMES_EMBEDDED_PYTHON: one execute_code call, then its output as text."""
+    if "HERMES_EMBEDDED_PYTHON" not in _last_user_message(request.messages):
+        return None
+    last_user = max((i for i, message in enumerate(request.messages) if message.role == "user"), default=-1)
+    results = [message.content for message in request.messages[last_user + 1 :] if message.role == "tool"]
+    if results:
+        return "HERMES_EMBEDDED_PYTHON_DONE: " + " ".join(str(results[0]).split())[:400]
+    offered = {str((item.get("function") or {}).get("name")) for item in request.tools}
+    if "execute_code" not in offered:
+        return "HERMES_EMBEDDED_PYTHON_NOT_OFFERED:execute_code"
+    return {"name": "execute_code", "arguments": json.dumps({"code": _HERMES_EMBEDDED_CODE})}
+
+
 _SANDBOX_NOTES = "You work in an isolated sandbox."
 
 
@@ -1278,6 +1301,7 @@ async def chat_completions(request: CompletionRequest) -> Response:
         or _hermes_inputs_response(request)
         or _hermes_webapp_response(request)
         or _hermes_details_response(request)
+        or _hermes_embedded_python_response(request)
         or _hermes_instructions_response(request)
         or _hermes_vision_response(request)
         or _hermes_preview_response(request)

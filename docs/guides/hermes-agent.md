@@ -57,6 +57,10 @@ instead of steps 1 and 2 below; steps 3 and 4 are the same.
      --profile hermes --profile skills-exec up -d --build
    ```
 
+   For a sandbox with no Python, Node.js or browser, build `hermes-sandbox-minimal` instead and
+   set `HERMES_SANDBOX_IMAGE` and `HERMES_SANDBOX_PROFILE=minimal` (see the
+   [sandbox README](../../hermes-sandbox/README.md#the-minimal-variant-no-python-nodejs-or-browser)).
+
 3. The model gateway must forward **native tool calls**, and the model you give Hermes
    needs tool calling.
 

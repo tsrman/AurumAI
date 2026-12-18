@@ -30,7 +30,10 @@ services:
   skill-executor:
     environment:
       SKILL_EXECUTOR_HERMES_ENABLED: "${HERMES_ENABLED:-false}"
-      SKILL_EXECUTOR_HERMES_SANDBOX_IMAGE: "aurum-ai-hermes-sandbox:latest"
+      # The minimal variant (no Python, Node.js or browser): HERMES_SANDBOX_IMAGE=aurum-ai-hermes-sandbox-minimal:latest
+      # with HERMES_SANDBOX_PROFILE=minimal, and build hermes-sandbox-minimal instead.
+      SKILL_EXECUTOR_HERMES_SANDBOX_IMAGE: "${HERMES_SANDBOX_IMAGE:-aurum-ai-hermes-sandbox:latest}"
+      SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE: "${HERMES_SANDBOX_PROFILE:-standard}"
       SKILL_EXECUTOR_HERMES_GUARD_CONTAINER: "aurum-ai-hermes-egress-guard"
       SKILL_EXECUTOR_HERMES_PREVIEW_SECRET: "${HERMES_PREVIEW_EXECUTOR_SECRET:-}"
       SKILL_EXECUTOR_HERMES_SUBNET_POOL: "${HERMES_SANDBOX_POOL:-172.31.0.0/16}"
@@ -43,6 +46,19 @@ services:
         # `hermes` builds the same image around Hermes Agent instead of hsr.
         HERMES_RUNTIME: "${HERMES_SANDBOX_RUNTIME:-hsr}"
     image: aurum-ai-hermes-sandbox:latest
+    profiles: ["build"]
+
+  # The same, with no Python, Node.js or browser: hsr with its embedded RustPython
+  # (hermes-sandbox/Dockerfile.minimal). Build-only as well.
+  hermes-sandbox-minimal:
+    build:
+      context: ./hermes-sandbox
+      dockerfile: Dockerfile.minimal
+      args:
+        # The toolchain and base images, for a registry mirror or an air-gapped build.
+        RUST_IMAGE: "${HERMES_RUST_IMAGE:-rust:1.100.0-slim-trixie}"
+        BASE_IMAGE: "${HERMES_MINIMAL_BASE_IMAGE:-debian:trixie-slim}"
+    image: aurum-ai-hermes-sandbox-minimal:latest
     profiles: ["build"]
 
   hermes-egress-guard:

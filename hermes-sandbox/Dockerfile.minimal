@@ -1,0 +1,88 @@
+# The Hermes sandbox with no CPython (docs/HERMES_AGENT.md): hsr built with its embedded
+# RustPython, on a base that holds a shell, curl and git and nothing of Python, Node.js
+# or a browser. The agent's tables, documents, PDFs and OCR are the embedded
+# interpreter's and the hermes_tools helpers'; pip and npm do not exist. The relay is
+# the Rust one (relay/), since the Python one needs an interpreter. Everything else is
+# the same as the Dockerfile's: the platform, start.sh, the workspace, the limits.
+#
+# Build it with `docker compose ... --profile build build hermes-sandbox-minimal`
+# (the image is aurum-ai-hermes-sandbox-minimal). skill-executor must be told which image
+# it runs: HERMES_SANDBOX_IMAGE and HERMES_SANDBOX_PROFILE=minimal (hermes-sandbox/README.md).
+ARG RUST_IMAGE=rust:1.100.0-slim-trixie
+ARG BASE_IMAGE=debian:trixie-slim
+
+# The Rust relay, from this repository, with its dependencies pinned by Cargo.lock.
+FROM ${RUST_IMAGE} AS relay-build
+WORKDIR /src
+COPY relay/Cargo.toml relay/Cargo.lock ./
+COPY relay/src ./src
+RUN cargo build --release --locked
+
+# hsr (tsrman/hermes-rs, MIT) from its release's source archive, verified by its hash,
+# with the embedded RustPython the release binaries leave out. Crates come from
+# crates.io, whose checksums --locked verifies against the archive's Cargo.lock.
+# Upgrading is a deliberate change of the version and both hashes (see README.md); the
+# version is the Dockerfile's.
+FROM ${RUST_IMAGE} AS hsr-build
+ARG HSR_VERSION=0.7.46
+ARG HSR_SOURCE_SHA256=a80501f6d89a3befff492a53deea893ac59da5f15865bb297091d4e95f951528
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/hsr.tar.gz \
+        "https://github.com/tsrman/hermes-rs/archive/refs/tags/v${HSR_VERSION}.tar.gz" \
+    && echo "${HSR_SOURCE_SHA256}  /tmp/hsr.tar.gz" | sha256sum -c - \
+    && mkdir /src && tar -xzf /tmp/hsr.tar.gz -C /src --strip-components=1 --no-same-owner
+WORKDIR /src
+RUN cargo build --release --locked -p hermes-cli --features embedded-python
+
+# The pinned Hermes release's bundled skills, which start.sh seeds because hsr does not.
+FROM ${BASE_IMAGE} AS hermes-source
+ARG HERMES_VERSION=0.22.5
+ARG HERMES_SHA256=a8f67e5ec14fea681acef6cc7ff1553f002bb6101fd2df22bfdd4b7eecc54eb2
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/hermes.tar.gz \
+        "https://github.com/NousResearch/hermes-agent/archive/refs/tags/v${HERMES_VERSION}.tar.gz" \
+    && echo "${HERMES_SHA256}  /tmp/hermes.tar.gz" | sha256sum -c - \
+    && mkdir /opt/hermes \
+    && tar -xzf /tmp/hermes.tar.gz -C /opt/hermes --strip-components=1 --no-same-owner \
+    && rm -rf /tmp/hermes.tar.gz /opt/hermes/tests /opt/hermes/.github
+
+FROM ${BASE_IMAGE}
+COPY LICENSE /app/LICENSE
+
+ARG AURUMAI_SOURCE_URL=""
+ARG AURUMAI_REVISION=""
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.source="${AURUMAI_SOURCE_URL}" \
+      org.opencontainers.image.revision="${AURUMAI_REVISION}"
+
+# A shell, curl, git and CA certificates (hsr's terminal needs bash, the HTTPS proxy
+# needs the certificates). Nothing else: no interpreter, no compiler.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends bash ca-certificates curl git \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=hsr-build /src/target/release/hsr /usr/local/bin/hermes
+COPY --from=hsr-build /src/LICENSE /usr/local/share/hsr/LICENSE
+COPY --from=relay-build /src/target/release/hermes-relay /usr/local/bin/hermes-relay
+COPY --from=hermes-source /opt/hermes/skills /opt/hermes/skills
+COPY --from=hermes-source /opt/hermes/LICENSE /opt/hermes/LICENSE
+COPY start.sh /usr/local/bin/hermes-sandbox-start
+RUN chmod 0555 /usr/local/bin/hermes /usr/local/bin/hermes-relay /usr/local/bin/hermes-sandbox-start \
+    && useradd --uid 10001 --create-home --home-dir /home/hermes hermes \
+    && mkdir -p /workspace && chown 10001:10001 /workspace \
+    && hermes --version
+
+# Everything the agent writes lives in the workspace volume. PATH leaves out the
+# workspace's own bin directory, so a python3 the agent downloads is never the one
+# execute_code picks: it runs the embedded interpreter.
+ENV AURUM_HERMES_SEED_SKILLS=1 \
+    HERMES_PYTHON_ENGINE=embedded \
+    HERMES_HOME=/workspace/.hermes \
+    HOME=/workspace/home \
+    PATH=/usr/local/bin:/usr/bin:/bin \
+    XDG_CACHE_HOME=/workspace/.cache
+USER 10001:10001
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/hermes-sandbox-start"]

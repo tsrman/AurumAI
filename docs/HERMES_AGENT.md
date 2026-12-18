@@ -179,7 +179,10 @@ apply.
   rewrite of Hermes Agent, by default and in the published image, behind the same
   interface as Hermes Agent ([differences and what is unverified](../hermes-sandbox/README.md)).
   A deployment that builds the image itself can set `HERMES_SANDBOX_RUNTIME=hermes`
-  to run Hermes Agent 0.22.5 instead. The rest of this document describes the
+  to run Hermes Agent 0.22.5 instead. A second image, `aurum-ai-hermes-sandbox-minimal`, runs
+  `hsr` built with its embedded RustPython on a base with no Python, Node.js or browser, with a
+  Rust relay (`hermes-sandbox/Dockerfile.minimal`); the platform tells Hermes what that image
+  holds through the sandbox profile. The rest of this document describes the
   agent's behavior as Hermes Agent's; where `hsr` differs, the sandbox README says so.
 - **Resources.** CPU, memory and PIDs get their own settings, well above the
   code-skill defaults: initially 2 CPU, 2 GiB of memory and 512 processes. The

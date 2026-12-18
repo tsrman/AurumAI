@@ -669,6 +669,33 @@ def connect(port: str) -> int:
     return 0
 
 
+def migrate_state(path: str) -> int:
+    """For hsr only. It opens the schema 32 database Hermes Agent wrote read-only, so every run of
+    such a workspace would fail: its own command writes a migrated copy, which takes the
+    database's place. The original stays as state.db.v32."""
+    import sqlite3
+    import subprocess
+
+    source = sqlite3.connect(path)
+    if source.execute("SELECT version FROM schema_version").fetchone()[0] != 32:
+        return 0
+    copy = path + ".migrated"
+    if os.path.exists(copy):
+        os.remove(copy)
+    if subprocess.run(["hermes", "sessions", "migrate", "--output", copy], stdout=subprocess.DEVNULL).returncode:
+        if os.path.exists(copy):
+            os.remove(copy)
+        return 1
+    original = sqlite3.connect(path + ".v32")
+    source.backup(original)
+    original.close()
+    # Leaves no write-ahead log that SQLite could apply to the new database.
+    source.execute("PRAGMA journal_mode=DELETE")
+    source.close()
+    os.replace(copy, path)
+    return 0
+
+
 def main(argv: list[str]) -> int:
     command = argv[0] if argv else ""
     if command == "health":
@@ -701,11 +728,13 @@ def main(argv: list[str]) -> int:
         return connect(argv[1])
     if command == "file-read" and len(argv) == 2:
         return file_read(argv[1])
+    if command == "migrate-state" and len(argv) == 2:
+        return migrate_state(argv[1])
     if command == "stop" and len(argv) == 2:
         with request("POST", f"/v1/runs/{argv[1]}/stop", {}) as response:
             emit("stopping", status=json.load(response).get("status"))
         return 0
-    print("usage: hermes-relay health|run FILE|events RUN|stop RUN|clarify RUN FILE|memory-write FILE|memory-read|skills-read|skills-hydrate DIR|inputs-list|inputs-write DIR|connect PORT|file-read PATH|active", file=sys.stderr)
+    print("usage: hermes-relay health|run FILE|events RUN|stop RUN|clarify RUN FILE|memory-write FILE|memory-read|skills-read|skills-hydrate DIR|inputs-list|inputs-write DIR|connect PORT|file-read PATH|migrate-state DB|active", file=sys.stderr)
     return 2
 
 

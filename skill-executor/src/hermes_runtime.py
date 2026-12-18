@@ -87,7 +87,7 @@ _CHUNK = 64 * 1024
 # its session worker runs reads the config's agent.system_prompt instead, so
 # both hold it and neither path sees it twice. Neutral about the network mode, which the
 # organization chooses.
-SANDBOX_INSTRUCTIONS = """\
+_SANDBOX_COMMON = """\
 You work in an isolated sandbox. Your working directory is /workspace, kept between turns.
 - Files the user gives you are in /workspace/inputs (read-only); the turn's message lists \
 the ones that came with it.
@@ -98,6 +98,8 @@ for download. Give a project as one ZIP with a README.md on how to install and r
 without node_modules, virtual environments or build output.
 - To look at a picture (one the user gave or one you made), call vision_analyze with its \
 path; whether you can see it depends on the organization's model.
+"""
+SANDBOX_INSTRUCTIONS = _SANDBOX_COMMON + """\
 - Installed: Python 3 (pandas, matplotlib, openpyxl, python-pptx, python-docx, pypdf, \
 Playwright) and Node.js 24 with npm. pip and npm may install packages; if an install \
 fails, the network does not allow it. Native modules that need a compiler cannot be built.
@@ -109,6 +111,22 @@ headless Chromium: \
 chromium.launch(executable_path="/usr/bin/chromium-headless-shell", \
 args=["--no-sandbox", "--disable-dev-shm-usage"]). Attach screenshots that show it works.
 """
+# The image without CPython (hermes-sandbox/Dockerfile.minimal): hsr's embedded Python only.
+MINIMAL_SANDBOX_INSTRUCTIONS = _SANDBOX_COMMON + """\
+- The sandbox has no Python 3, no Node.js and no browser; it holds a shell with curl and git. \
+The execute_code tool runs an embedded Python interpreter (RustPython): the standard library \
+and the hermes_tools helpers (xlsx_read, xlsx_write, docx_read, docx_write, pptx_read, \
+pptx_write, pdf_read, pdf_extract_images, vision_analyze, http_request) are there, and no \
+package can be installed, so no data-analysis or plotting library is. Charts cannot be \
+drawn; give figures as tables or spreadsheets. Do not run pip or npm.
+- A web app cannot be run or shown from this sandbox.
+"""
+
+
+def sandbox_instructions(profile: str) -> str:
+    """What the platform tells Hermes about the image its sandboxes run."""
+    return MINIMAL_SANDBOX_INSTRUCTIONS if profile == "minimal" else SANDBOX_INSTRUCTIONS
+
 # A file an agent attaches (business-backend's conversation_files bound).
 FILE_MAX_BYTES = 20 * 1024 * 1024
 # What the relay may answer for a file it refuses; anything else is a failure.
@@ -207,7 +225,7 @@ def hermes_config(settings: Settings, *, model: str, token: str, api_key: str) -
             "disabled_toolsets": list(DISABLED_TOOLSETS),
             "clarify_timeout": 4200,
             # A turn Hermes runs through its session worker reads the notes here.
-            "system_prompt": SANDBOX_INSTRUCTIONS,
+            "system_prompt": sandbox_instructions(settings.hermes_sandbox_profile),
             # Pictures go to the model as a vision request, never inside tool results.
             "image_input_mode": "text",
         },
@@ -587,9 +605,9 @@ class HermesSandboxes:
         # The platform's notes always lead; an agent's own instructions follow them and
         # cannot replace them.
         agent_instructions = request.pop("agent_instructions", None)
-        instructions = SANDBOX_INSTRUCTIONS
+        instructions = sandbox_instructions(self._settings.hermes_sandbox_profile)
         if isinstance(agent_instructions, str) and agent_instructions.strip():
-            instructions = f"{SANDBOX_INSTRUCTIONS}\n{agent_instructions.strip()}"
+            instructions = f"{instructions}\n{agent_instructions.strip()}"
         request = {**request, "instructions": instructions}
         await self._put_archive(sandbox, _tar({f".aurum/requests/{key}.json": json.dumps(request).encode()}))
         self.touch(session_id)

@@ -215,7 +215,8 @@ chart:
 - A CNI that enforces **egress** NetworkPolicy (k3s's built-in controller and Calico were
   checked, with the acceptance runs below; others need their own check).
   Without enforcement the boundary does not exist.
-- The `aurum-ai-hermes-sandbox` image (about 2.5 GB) in your registry, and its pull
+- The `aurum-ai-hermes-sandbox` image (about 2.5 GB; the variant without Python, Node.js or a
+  browser is `aurum-ai-hermes-sandbox-minimal` with `hermes.sandbox.profile: minimal`) in your registry, and its pull
   secret in the Hermes namespace (`skillSandbox.imagePullSecrets` names it).
 - One skill-executor replica, a `sandboxRuntime.type` of `kubernetes` and the
   `web.networkPolicy` exclusion lists intact: Hermes reuses them as its list of private

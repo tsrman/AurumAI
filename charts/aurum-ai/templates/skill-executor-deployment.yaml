@@ -74,6 +74,8 @@ spec:
               value: {{ .Values.hermes.namespace | quote }}
             - name: SKILL_EXECUTOR_HERMES_SANDBOX_IMAGE
               value: {{ include "aurum-ai.image" (dict "service" $sandbox "root" $) | quote }}
+            - name: SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE
+              value: {{ $sandbox.profile | default "standard" | quote }}
             - name: SKILL_EXECUTOR_HERMES_CPUS
               value: {{ $sandbox.cpus | quote }}
             - name: SKILL_EXECUTOR_HERMES_MEMORY_BYTES

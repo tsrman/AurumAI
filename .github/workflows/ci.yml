@@ -365,6 +365,17 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: ${{ matrix.image == 'rag-worker' && '' || format('type=gha,mode=max,scope={0}', matrix.image) }}
 
+      # The sandbox variant with no CPython builds hsr and the Rust relay from source.
+      - name: Build the minimal sandbox image
+        if: matrix.image == 'hermes-sandbox'
+        uses: docker/build-push-action@v7
+        with:
+          context: ./hermes-sandbox
+          file: ./hermes-sandbox/Dockerfile.minimal
+          push: false
+          cache-from: type=gha,scope=hermes-sandbox-minimal
+          cache-to: type=gha,mode=max,scope=hermes-sandbox-minimal
+
       # A plain Docker build did not catch mcp-server-fetch starting against
       # an incompatible, newly resolved mcp 2.x. This probe deliberately does
       # a fresh build, starts the real entrypoint, and requires HTTP 200 on SSE.
