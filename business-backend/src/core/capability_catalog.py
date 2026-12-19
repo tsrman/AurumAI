@@ -9,6 +9,7 @@ class Capability(StrEnum):
     AGENTS_HERMES = "agents.hermes"
     CHAT_SEND = "chat.send"
     CONVERSATIONS_SHARE = "conversations.share"
+    HERMES_SANDBOX_STANDARD = "hermes.sandbox.standard"
     IMAGES_GENERATE = "images.generate"
     SHARING_MANAGE = "sharing.manage"
     SPACES_CREATE = "spaces.create"
@@ -19,7 +20,7 @@ class Capability(StrEnum):
 
 
 CAPABILITY_VALUES_SQL = (
-    "'admin.users.read', 'admin.users.write', 'agents.hermes', 'chat.send', 'conversations.share', 'images.generate', "
+    "'admin.users.read', 'admin.users.write', 'agents.hermes', 'chat.send', 'conversations.share', 'hermes.sandbox.standard', 'images.generate', "
     "'sharing.manage', 'spaces.create', 'web.access', 'workspace.agents.create', "
     "'workspace.knowledge.create', 'workspace.skills.create'"
 )
@@ -87,6 +88,13 @@ CAPABILITY_CATALOG = CapabilityCatalog(
             Capability.CONVERSATIONS_SHARE,
             "Share conversations",
             "Let other users and groups of the organization read one's own conversations.",
+        ),
+        CapabilityDefinition(
+            Capability.HERMES_SANDBOX_STANDARD,
+            "Use the standard Hermes sandbox",
+            "Run Hermes Agent in the standard sandbox, with Python, Node.js and a browser. "
+            "Where the operator also offers the minimal sandbox, users without this capability "
+            "get that one; where it does not, the capability changes nothing.",
         ),
         CapabilityDefinition(
             Capability.IMAGES_GENERATE,

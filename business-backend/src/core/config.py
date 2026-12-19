@@ -271,6 +271,11 @@ class Settings(BaseSettings):
     # The most internet a Hermes sandbox may get through hermes-egress; the same
     # variable configures the egress guard. Organizations choose within it.
     HERMES_EGRESS_MAX_MODE: Literal["none", "packages", "public"] = "packages"
+    # The sandbox variants skill-executor has an image for, comma separated:
+    # "standard" (Python, Node.js, a browser) and "minimal" (hsr's embedded Python only).
+    # Organizations, agents and the hermes.sandbox.standard capability choose among
+    # them; with only one, there is nothing to choose.
+    HERMES_SANDBOX_VARIANTS: str = "standard"
     # hermes-egress authenticates its per-connection checks with this secret;
     # only the business API needs it (see hermes_egress.require_egress_secret).
     HERMES_EGRESS_SERVICE_SECRET: SecretStr = SecretStr("")

@@ -55,6 +55,7 @@ const DEFAULT_STATE: ConstructorState = {
   imagesEnabled: true,
   askUserEnabled: true,
     hermesEgressMode: null,
+    hermesSandboxVariant: null,
     useOrgHermesModel: true,
     hermesSkillsScope: "all" as const,
 };

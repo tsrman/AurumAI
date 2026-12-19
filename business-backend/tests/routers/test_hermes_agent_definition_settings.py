@@ -65,3 +65,28 @@ async def test_a_hermes_agent_may_name_skills_and_knowledge_bases(client: httpx.
     # Unknown dependencies are refused like for any agent, not because Hermes takes none.
     assert refused.status_code in (403, 404, 409, 422)
     assert "takes no skills" not in refused.text
+
+
+async def test_the_sandbox_variant_follows_the_organization_until_an_agent_lowers_it(
+    client: httpx.AsyncClient,  # noqa: F811
+) -> None:
+    created = await client.post("/v1/agent-definitions", json=HERMES)
+    agent_id = created.json()["data"]["id"]
+
+    lowered = await client.patch(f"/v1/agent-definitions/{agent_id}", json={"hermesSandboxVariant": "minimal"})
+    cleared = await client.patch(f"/v1/agent-definitions/{agent_id}", json={"hermesSandboxVariant": None})
+    unknown = await client.patch(f"/v1/agent-definitions/{agent_id}", json={"hermesSandboxVariant": "privileged"})
+
+    assert created.json()["data"]["hermesSandboxVariant"] is None
+    assert lowered.json()["data"]["hermesSandboxVariant"] == "minimal"
+    assert cleared.json()["data"]["hermesSandboxVariant"] is None
+    assert unknown.status_code == 422
+
+
+async def test_a_simple_agent_takes_no_sandbox_variant(client: httpx.AsyncClient) -> None:  # noqa: F811
+    created = await client.post("/v1/agent-definitions", json={**PAYLOAD, "hermesSandboxVariant": "minimal"})
+    agent_id = (await client.post("/v1/agent-definitions", json={**PAYLOAD, "name": "Plain"})).json()["data"]["id"]
+    patched = await client.patch(f"/v1/agent-definitions/{agent_id}", json={"hermesSandboxVariant": "minimal"})
+
+    assert created.status_code == 422
+    assert patched.status_code == 422

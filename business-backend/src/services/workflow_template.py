@@ -195,6 +195,7 @@ class WorkflowTemplateService:
                     images_enabled=config.images_enabled,
                     ask_user_enabled=config.ask_user_enabled,
                     hermes_egress_mode=config.hermes_egress_mode,
+                    hermes_sandbox_variant=config.hermes_sandbox_variant,
                     use_org_hermes_model=config.use_org_hermes_model,
                     hermes_skills_scope=config.hermes_skills_scope,
                 )

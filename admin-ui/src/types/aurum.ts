@@ -150,6 +150,8 @@ export interface ConstructorState {
   askUserEnabled: boolean;
   // Hermes only. null follows the organization's internet mode; a value can only lower it.
   hermesEgressMode: "none" | "packages" | "public" | null;
+  // Hermes only. null follows the organization's sandbox variant; a value can only lower it.
+  hermesSandboxVariant: "standard" | "minimal" | null;
   // Hermes only. Off: the agent uses `model` instead of the organization's Hermes model.
   useOrgHermesModel: boolean;
   // Hermes only. "all": every skill the user may run; "selected": only `tools`.

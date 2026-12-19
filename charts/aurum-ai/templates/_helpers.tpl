@@ -29,6 +29,12 @@ which in turn overrides .Chart.AppVersion).
 {{- end -}}
 {{- end }}
 
+{{/* The Hermes sandbox variants skill-executor has an image for: the profile's and, when named, the minimal one. */}}
+{{- define "aurum-ai.hermesSandboxVariants" -}}
+{{- $sandbox := .Values.hermes.sandbox -}}
+{{- if $sandbox.minimalImage.repository }}minimal,{{ end }}{{ $sandbox.profile | default "standard" }}
+{{- end }}
+
 {{/* Service override for permanent workload pull policy, then chart default. */}}
 {{- define "aurum-ai.imagePullPolicy" -}}
 {{- .service.image.pullPolicy | default .root.Values.image.pullPolicy -}}

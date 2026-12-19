@@ -8,6 +8,7 @@ from pydantic.alias_generators import to_camel
 
 
 HermesEgressMode = Literal["none", "packages", "public"]
+HermesSandboxVariant = Literal["standard", "minimal"]
 HermesSkillsScope = Literal["all", "selected"]
 
 
@@ -61,6 +62,7 @@ class AgentDefinitionCreate(_AgentDefinitionFields):
     ask_user_enabled: bool = True
 
     hermes_egress_mode: HermesEgressMode | None = None
+    hermes_sandbox_variant: HermesSandboxVariant | None = None
     use_org_hermes_model: bool = True
     hermes_skills_scope: HermesSkillsScope = "all"
 
@@ -68,6 +70,7 @@ class AgentDefinitionCreate(_AgentDefinitionFields):
     def hermes_settings_only_for_hermes(self) -> "AgentDefinitionCreate":
         if self.kind != "hermes" and (
             self.hermes_egress_mode is not None
+            or self.hermes_sandbox_variant is not None
             or not self.use_org_hermes_model
             or self.hermes_skills_scope != "all"
         ):
@@ -88,6 +91,8 @@ class AgentDefinitionUpdate(_AgentDefinitionFields):
     ask_user_enabled: bool | None = None
     # null clears the egress mode back to the organization's.
     hermes_egress_mode: HermesEgressMode | None = None
+    # null clears the variant back to the organization's.
+    hermes_sandbox_variant: HermesSandboxVariant | None = None
     use_org_hermes_model: bool | None = None
     hermes_skills_scope: HermesSkillsScope | None = None
 
@@ -116,6 +121,7 @@ class AgentDefinitionResponse(BaseModel):
     imagesEnabled: bool = True
     askUserEnabled: bool = True
     hermesEgressMode: HermesEgressMode | None = None
+    hermesSandboxVariant: HermesSandboxVariant | None = None
     useOrgHermesModel: bool = True
     hermesSkillsScope: HermesSkillsScope = "all"
     archivedAt: datetime | None = None

@@ -13,6 +13,10 @@ services:
       APP_HERMES_ENABLED: "${HERMES_ENABLED:-false}"
       # One variable for the backend's clamp and the guard's public ports.
       APP_HERMES_EGRESS_MAX_MODE: "${HERMES_EGRESS_MAX_MODE:-packages}"
+      # The sandbox variants skill-executor has an image for: the profile's, and the minimal one
+      # when HERMES_SANDBOX_MINIMAL_IMAGE names it. Organizations, agents and the
+      # hermes.sandbox.standard capability choose among them.
+      APP_HERMES_SANDBOX_VARIANTS: "${HERMES_SANDBOX_MINIMAL_IMAGE:+minimal,}${HERMES_SANDBOX_PROFILE:-standard}"
       APP_HERMES_EGRESS_SERVICE_SECRET: "${HERMES_EGRESS_SERVICE_SECRET:?HERMES_EGRESS_SERVICE_SECRET must be set}"
       # Previews of apps Hermes runs, at origins of their own (profile hermes-preview).
       APP_HERMES_PREVIEW_ENABLED: "${HERMES_PREVIEW_ENABLED:-false}"
@@ -26,6 +30,7 @@ services:
     environment:
       APP_HERMES_ENABLED: "${HERMES_ENABLED:-false}"
       APP_HERMES_EGRESS_MAX_MODE: "${HERMES_EGRESS_MAX_MODE:-packages}"
+      APP_HERMES_SANDBOX_VARIANTS: "${HERMES_SANDBOX_MINIMAL_IMAGE:+minimal,}${HERMES_SANDBOX_PROFILE:-standard}"
 
   skill-executor:
     environment:
@@ -34,6 +39,9 @@ services:
       # with HERMES_SANDBOX_PROFILE=minimal, and build hermes-sandbox-minimal instead.
       SKILL_EXECUTOR_HERMES_SANDBOX_IMAGE: "${HERMES_SANDBOX_IMAGE:-aurum-ai-hermes-sandbox:latest}"
       SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE: "${HERMES_SANDBOX_PROFILE:-standard}"
+      # Beside the standard image, the minimal variant for the users and agents the platform
+      # allows it to; empty leaves it off (build hermes-sandbox-minimal, set the image).
+      SKILL_EXECUTOR_HERMES_SANDBOX_MINIMAL_IMAGE: "${HERMES_SANDBOX_MINIMAL_IMAGE:-}"
       SKILL_EXECUTOR_HERMES_GUARD_CONTAINER: "aurum-ai-hermes-egress-guard"
       SKILL_EXECUTOR_HERMES_PREVIEW_SECRET: "${HERMES_PREVIEW_EXECUTOR_SECRET:-}"
       SKILL_EXECUTOR_HERMES_SUBNET_POOL: "${HERMES_SANDBOX_POOL:-172.31.0.0/16}"

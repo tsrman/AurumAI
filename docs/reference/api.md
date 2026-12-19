@@ -141,7 +141,7 @@ Refusals carry `error.code`: `space_not_found` and `space_member_not_found` (404
 | `GET /v1/agent-definitions`, `POST /v1/agent-definitions` | List (`includeArchived=true` adds archived agents) and create agents | `workspace.agents.create` to create |
 | `GET/PATCH/DELETE /v1/agent-definitions/{id}`, `GET .../{id}/execution` | Read, edit, delete an agent; its execution settings | grant / owner |
 | `POST /v1/admin/settings/hermes/model-check` body `{model}` | Whether the model answers with native tool calls (`toolCalls`: true, false, or null when the gateway did not answer); 403 for a model the organization does not grant | organization admin |
-| `POST/PATCH /v1/agent-definitions` Hermes-kind fields `hermesEgressMode` (`none`/`packages`/`public`, null follows the organization), `useOrgHermesModel`, `hermesSkillsScope` (`all`/`selected`); a Hermes agent may also carry `skillIds` and `knowledgeBaseIds` | Lowers, never raises, the organization's internet mode; refused on an ordinary agent (400 on create, 422 on update) | `workspace.agents.create` / write grant |
+| `POST/PATCH /v1/agent-definitions` Hermes-kind fields `hermesEgressMode` (`none`/`packages`/`public`, null follows the organization), `hermesSandboxVariant` (`standard`/`minimal`, null follows the organization; can only lower it), `useOrgHermesModel`, `hermesSkillsScope` (`all`/`selected`); a Hermes agent may also carry `skillIds` and `knowledgeBaseIds` | Lowers, never raises, the organization's internet mode; refused on an ordinary agent (400 on create, 422 on update) | `workspace.agents.create` / write grant |
 | `POST/PATCH /v1/agent-definitions` fields `webEnabled`, `imagesEnabled`, `askUserEnabled` | Built-in capabilities of the agent in chat (default true); they narrow, never widen, the platform's switches and the user's rights | `workspace.agents.create` / write grant |
 | `POST /v1/agent-definitions/{id}/archive`, `POST .../{id}/unarchive` | Archive or restore an agent (idempotent); an archived agent is hidden from lists, refused for new use and keeps its history | write grant |
 | `GET /v1/skills/`, `GET /v1/skills/{id}` | Skills the user may use | grant |
@@ -188,7 +188,7 @@ Every route needs the `org_admin` role unless noted.
 | `GET /v1/admin/spaces/{id}/members`, `DELETE .../members/{memberId}`, `POST .../managers` with `{userId}` | Members; remove one (not the last manager); name a manager, adding the person if needed |
 | `GET /v1/admin/models`, `PUT /v1/admin/settings/models` | Model catalog and defaults |
 | `GET/PUT /v1/admin/settings/images` | Image models and vision models |
-| `GET/PUT /v1/admin/settings/hermes` | Hermes model and egress mode |
+| `GET/PUT /v1/admin/settings/hermes` | Hermes model, egress mode and sandbox variant (`sandboxVariant`: `standard`, `minimal` or null for the default; `sandboxVariants` lists what the operator offers; a variant that is not offered is 422) |
 | `GET /v1/admin/hermes/skill-drafts`, `GET .../{id}`, `POST .../{id}/approve`, `POST .../{id}/reject` | Review skills Hermes wrote |
 | `GET /v1/skills/`, `POST /v1/skills/`, `PATCH/DELETE /v1/skills/{id}` | Manage skills |
 | `POST /v1/skills/discover-mcp-tools`, `POST /v1/skills/code`, `PUT /v1/skills/code/{id}/bundle` | Discover MCP tools; create and replace code skills |

@@ -84,6 +84,10 @@ class Settings(BaseSettings):
     # What the image holds, which Hermes is told: "standard" (Python with its data
     # libraries, Node.js, Chromium) or "minimal" (hsr with its embedded Python only).
     hermes_sandbox_profile: Literal["standard", "minimal"] = "standard"
+    # The minimal variant's image when `hermes_sandbox_image` holds the standard
+    # one; empty leaves the minimal variant off. Which variant a session gets is
+    # decided by the platform per user; a variant with no image is refused.
+    hermes_sandbox_minimal_image: str = ""
     hermes_guard_container: str = "aurum-ai-hermes-egress-guard"
     hermes_subnet_pool: str = "172.31.0.0/16"
     hermes_subnet_prefix: int = 28

@@ -233,6 +233,8 @@ export interface AgentDefinition {
   askUserEnabled?: boolean;
   // Hermes only: null follows the organization's internet mode; a value can only lower it.
   hermesEgressMode?: "none" | "packages" | "public" | null;
+  // Hermes only: null follows the organization's sandbox variant; a value can only lower it.
+  hermesSandboxVariant?: HermesSandboxVariant | null;
   useOrgHermesModel?: boolean;
   hermesSkillsScope?: "all" | "selected";
   // Set when archived: hidden from pickers and refused for new use; history stays.
@@ -258,6 +260,8 @@ export interface AgentDefinitionCreate {
   imagesEnabled?: boolean;
   askUserEnabled?: boolean;
   hermesEgressMode?: "none" | "packages" | "public" | null;
+  // Hermes only: null follows the organization's sandbox variant; a value can only lower it.
+  hermesSandboxVariant?: HermesSandboxVariant | null;
   useOrgHermesModel?: boolean;
   hermesSkillsScope?: "all" | "selected";
 }
@@ -693,6 +697,8 @@ export async function putOrganizationImageModels(settings: {
 }
 
 export type HermesEgressMode = "none" | "packages" | "public";
+/** standard: Python, Node.js and a browser; minimal: hsr's embedded Python only. */
+export type HermesSandboxVariant = "standard" | "minimal";
 
 export interface OrganizationHermesSettings {
   // The operator switch (APP_HERMES_ENABLED).
@@ -700,6 +706,9 @@ export interface OrganizationHermesSettings {
   egressMode: HermesEgressMode;
   egressMaxMode: HermesEgressMode;
   model: string | null;
+  // The organization's own choice (null: the default), and the variants the operator offers.
+  sandboxVariant: HermesSandboxVariant | null;
+  sandboxVariants: HermesSandboxVariant[];
 }
 
 /** Whether a model answers with native tool calls, which Hermes Agent needs; null: unknown. */
@@ -718,6 +727,7 @@ export async function getOrganizationHermesSettings() {
 export async function putOrganizationHermesSettings(settings: {
   egressMode?: HermesEgressMode;
   model?: string | null;
+  sandboxVariant?: HermesSandboxVariant | null;
 }) {
   return (await api.put("admin/settings/hermes", { json: settings })).json<
     ApiResponse<OrganizationHermesSettings>

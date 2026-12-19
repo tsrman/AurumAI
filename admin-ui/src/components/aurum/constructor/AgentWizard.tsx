@@ -26,6 +26,8 @@ export interface AgentWizardProps {
   knowledgeBases: KnowledgeBase[];
   /** The organization's Hermes model; null when Hermes has none. */
   hermesModel?: string | null;
+  /** The sandbox variants the operator offers; the choice is shown only for more than one. */
+  sandboxVariants?: string[];
   /** Whether a model answers with native tool calls (null: unknown); offered for a Hermes agent's own model. */
   checkModel?: (model: string) => Promise<boolean | null>;
   /** The type is fixed once the agent exists. */
@@ -62,6 +64,7 @@ export function AgentWizard({
   skills,
   knowledgeBases,
   hermesModel = null,
+  sandboxVariants = [],
   checkModel,
   kindLocked = false,
   isValid,
@@ -308,6 +311,26 @@ export function AgentWizard({
                   </span>
                 </label>
               ))}
+              {sandboxVariants.length > 1 ? (
+                <div className="mt-4 border-t border-aurum-border pt-4">
+                  <p className="text-sm font-medium text-aurum-text">{w("sandbox")}</p>
+                  <p className="mb-3 text-xs text-aurum-text-3">{w("sandboxHint")}</p>
+                  {([null, "minimal", "standard"] as const).map((variant) => (
+                    <label key={variant ?? "org"} className="mb-2 flex cursor-pointer items-start gap-3 text-sm text-aurum-text">
+                      <input
+                        type="radio"
+                        name="sandbox-variant"
+                        checked={state.hermesSandboxVariant === variant}
+                        onChange={() => setField("hermesSandboxVariant", variant)}
+                      />
+                      <span>
+                        <span className="font-medium">{w(`sandbox_${variant ?? "org"}`)}</span>
+                        <span className="block text-xs text-aurum-text-3">{w(`sandbox_${variant ?? "org"}_hint`)}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </section>
@@ -328,6 +351,9 @@ export function AgentWizard({
                 <div><dt className="text-xs text-aurum-text-3">{t("knowledgeBases")}</dt><dd>{Object.values(state.bases).filter(Boolean).length}</dd></div>
                 {hermes ? (
                   <div><dt className="text-xs text-aurum-text-3">{w("egress")}</dt><dd>{w(`egress_${state.hermesEgressMode ?? "org"}`)}</dd></div>
+                ) : null}
+                {hermes && sandboxVariants.length > 1 ? (
+                  <div><dt className="text-xs text-aurum-text-3">{w("sandbox")}</dt><dd>{w(`sandbox_${state.hermesSandboxVariant ?? "org"}`)}</dd></div>
                 ) : null}
                 <div>
                   <dt className="text-xs text-aurum-text-3">{w("capabilities")}</dt>

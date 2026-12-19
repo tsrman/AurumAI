@@ -173,3 +173,6 @@ class HermesSessionTokenResponse(BaseModel):
     token: str
     sessionId: str
     expiresAt: str
+    # The sandbox variant this user's session runs in, read live; skill-executor
+    # creates the sandbox from it.
+    sandboxVariant: Literal["standard", "minimal"]

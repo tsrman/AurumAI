@@ -15,6 +15,13 @@
 # needs native tool calling; E2E_HERMES_VISION=true, for a model that takes
 # images, also has Hermes look at a picture.
 #
+# With HERMES_E2E_REAL_LLM=true and HERMES_E2E_VARIANTS=true it offers both
+# sandbox images (HERMES_SANDBOX_MINIMAL_IMAGE, default the one built from
+# hermes-sandbox/Dockerfile.minimal) and runs e2e/hermes.variant.real-llm.spec.ts
+# instead: the member's right to the standard sandbox decides the sandbox of
+# their next turn (no python3 without it, python3 and the same workspace with
+# it, the minimal sandbox again once it is withdrawn).
+#
 # Prerequisites: a built Compose stack (`docker compose up -d`), the current
 # APP_SECRET_KEY exported, Docker 28+, and no other aurum-ai-hermes-egress-guard
 # container (./smoke-test-hermes-sandbox.sh must not run at the same time).
@@ -45,6 +52,14 @@ if [[ "$REAL_LLM" == true ]]; then
 else
   E2E=(docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f docker-compose.hermes.yml --profile hermes --profile hermes-preview --profile skills-exec)
   GATEWAY=(test-gateway)
+fi
+VARIANTS="${HERMES_E2E_VARIANTS:-false}"
+if [[ "$VARIANTS" == true ]]; then
+  if [[ "$REAL_LLM" != true ]]; then
+    log "ERROR: HERMES_E2E_VARIANTS=true needs HERMES_E2E_REAL_LLM=true" >&2
+    exit 1
+  fi
+  export HERMES_SANDBOX_MINIMAL_IMAGE="${HERMES_SANDBOX_MINIMAL_IMAGE:-aurum-ai-hermes-sandbox-minimal:latest}"
 fi
 # Images on: the member's pictures reach a model marked as taking them.
 export HERMES_ENABLED=true USER_QUESTIONS_ENABLED=true HERMES_EGRESS_MAX_MODE=packages IMAGES_ENABLED=true
@@ -98,6 +113,10 @@ wait_for() {
 
 log "building the runner, the Hermes sandbox, the services and both UIs from this checkout"
 "${E2E[@]}" --profile build build runner hermes-sandbox
+if [[ "$VARIANTS" == true ]]; then
+  log "building the minimal sandbox too (the first build compiles hsr and takes several minutes)"
+  "${E2E[@]}" --profile build build hermes-sandbox-minimal
+fi
 "${E2E[@]}" build backend backend-admin "${GATEWAY[@]}" frontend admin-ui tool-worker skill-executor hermes-egress-guard hermes-preview
 # Unbound pool runners outlive a backend restart and would keep serving the
 # previous runner image; only unbound ones are removed, bound conversations
@@ -122,9 +141,11 @@ log "running the browser acceptance"
 (
   cd business-ui
   if [[ "$REAL_LLM" == true ]]; then
+    spec=e2e/hermes.real-llm.spec.ts
+    [[ "$VARIANTS" == true ]] && spec=e2e/hermes.variant.real-llm.spec.ts
     E2E_USE_REAL_LLM=true E2E_HERMES_MODEL="${E2E_HERMES_MODEL:-deepseek-flash-free}" \
       E2E_HERMES_VISION="${E2E_HERMES_VISION:-false}" \
-      npx playwright test e2e/hermes.real-llm.spec.ts --workers=1 --trace=off
+      npx playwright test "$spec" --workers=1 --trace=off
   else
     E2E_HERMES_UI=true npx playwright test e2e/hermes.real.spec.ts --workers=1 --trace=off
   fi

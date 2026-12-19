@@ -30,6 +30,7 @@ class HermesAgentSettings:
     images_enabled: bool
     ask_user_enabled: bool
     egress_mode: str | None
+    sandbox_variant: str | None
     model_id: str | None
     skills_scope: str
     skill_ids: tuple[UUID, ...]
@@ -88,6 +89,7 @@ async def agent_settings_of_session(
         images_enabled=agent.images_enabled,
         ask_user_enabled=agent.ask_user_enabled,
         egress_mode=agent.hermes_egress_mode,
+        sandbox_variant=agent.hermes_sandbox_variant,
         model_id=None if agent.use_org_hermes_model else agent.model_id,
         skills_scope=agent.hermes_skills_scope,
         skill_ids=tuple(agent.skill_ids),

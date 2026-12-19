@@ -207,6 +207,7 @@ def test_snapshot_serializes_only_camel_case_configuration(template_snapshot) ->
                 "imagesEnabled": True,
                 "askUserEnabled": True,
                 "hermesEgressMode": None,
+                "hermesSandboxVariant": None,
                 "useOrgHermesModel": True,
                 "hermesSkillsScope": "all",
             }

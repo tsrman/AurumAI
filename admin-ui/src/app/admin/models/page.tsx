@@ -30,7 +30,7 @@ import {
   useUpdateOrganizationModelSettings,
 } from "@/hooks/useAdminModels";
 import { useErrorMessage } from "@/lib/errors";
-import type { AdminModelSettings, HermesEgressMode } from "@/lib/api";
+import type { AdminModelSettings, HermesEgressMode, HermesSandboxVariant } from "@/lib/api";
 
 const DEFAULT_TEMPERATURE_IF_ENABLED = 0.7;
 
@@ -353,8 +353,13 @@ function HermesSection({ settings, canWrite }: { settings: AdminModelSettings; c
   const query = useOrganizationHermesSettings();
   const update = useUpdateOrganizationHermesSettings();
   const saved = query.data?.data;
-  const baseline = `${saved?.model ?? ""}\u0000${saved?.egressMode ?? ""}`;
-  const [draft, setDraft] = useState<{ baseline: string; model: string; egressMode: HermesEgressMode } | null>(null);
+  const baseline = `${saved?.model ?? ""}\u0000${saved?.egressMode ?? ""}\u0000${saved?.sandboxVariant ?? ""}`;
+  const [draft, setDraft] = useState<{
+    baseline: string;
+    model: string;
+    egressMode: HermesEgressMode;
+    sandboxVariant: HermesSandboxVariant | "";
+  } | null>(null);
 
   if (query.isLoading) return null;
   if (query.error || !saved) {
@@ -367,9 +372,18 @@ function HermesSection({ settings, canWrite }: { settings: AdminModelSettings; c
   const current = draft?.baseline === baseline ? draft : null;
   const model = current ? current.model : (saved.model ?? "");
   const egressMode = current ? current.egressMode : saved.egressMode;
-  const change = (next: { model?: string; egressMode?: HermesEgressMode }) =>
-    setDraft({ baseline, model: next.model ?? model, egressMode: next.egressMode ?? egressMode });
-  const changed = model !== (saved.model ?? "") || egressMode !== saved.egressMode;
+  const sandboxVariant = current ? current.sandboxVariant : (saved.sandboxVariant ?? "");
+  const change = (next: { model?: string; egressMode?: HermesEgressMode; sandboxVariant?: HermesSandboxVariant | "" }) =>
+    setDraft({
+      baseline,
+      model: next.model ?? model,
+      egressMode: next.egressMode ?? egressMode,
+      sandboxVariant: next.sandboxVariant ?? sandboxVariant,
+    });
+  const changed =
+    model !== (saved.model ?? "") ||
+    egressMode !== saved.egressMode ||
+    sandboxVariant !== (saved.sandboxVariant ?? "");
   const readable = settings.models.filter((entry) => entry.organizationReadable).map((entry) => entry.id);
   const maximum = EGRESS_MODES.indexOf(saved.egressMaxMode);
 
@@ -408,6 +422,22 @@ function HermesSection({ settings, canWrite }: { settings: AdminModelSettings; c
           ))}
         </select>
       </SettingRow>
+      {saved.sandboxVariants.length > 1 ? (
+        <SettingRow label={t("sandbox")} description={t("sandboxHint")} htmlFor="hermes-sandbox">
+          <select
+            id="hermes-sandbox"
+            value={sandboxVariant}
+            disabled={!canWrite}
+            onChange={(event) => change({ sandboxVariant: event.target.value as HermesSandboxVariant | "" })}
+            className={controlClass}
+          >
+            <option value="">{t("sandboxVariants.default")}</option>
+            {saved.sandboxVariants.map((variant) => (
+              <option key={variant} value={variant}>{t(`sandboxVariants.${variant}`)}</option>
+            ))}
+          </select>
+        </SettingRow>
+      ) : null}
       <p className="mt-4 text-xs leading-5 text-aurum-text-3">{t("capabilityHint")}</p>
       {update.isError ? <Notice tone="error" className="mt-4">{errorMessage(update.error)}</Notice> : null}
       {canWrite ? (
@@ -415,7 +445,14 @@ function HermesSection({ settings, canWrite }: { settings: AdminModelSettings; c
           <Button
             disabled={!changed || update.isPending}
             onClick={() =>
-              update.mutate({ model: model || null, egressMode }, { onSuccess: () => setDraft(null) })
+              update.mutate(
+                {
+                  model: model || null,
+                  egressMode,
+                  ...(saved.sandboxVariants.length > 1 ? { sandboxVariant: sandboxVariant || null } : {}),
+                },
+                { onSuccess: () => setDraft(null) },
+              )
             }
           >
             {update.isPending ? t("saving") : t("save")}

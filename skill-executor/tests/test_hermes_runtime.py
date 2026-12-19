@@ -536,3 +536,118 @@ def test_a_run_request_may_carry_an_agents_instructions_and_nothing_else_unknown
         RunRequest(key="k", input="i", session_id="c", unknown="x")
     with pytest.raises(ValidationError):
         RunRequest(key="k", input="i", session_id="c", agent_instructions="x" * 50_001)
+
+
+# Variants of the sandbox image, chosen per session -------------------------
+
+STANDARD_IMAGE = "aurum-ai-hermes-sandbox:latest"
+MINIMAL_IMAGE = "aurum-ai-hermes-sandbox-minimal:latest"
+
+
+async def _create_variant(sandboxes: DockerHermesSandboxes, variant: str | None, session: str = SESSION) -> Any:
+    return await sandboxes.create(
+        session_id=session, org_id="org-1", conversation_id="conv-1", token=TOKEN, model="m", variant=variant
+    )
+
+
+def _both_images(sandboxes: DockerHermesSandboxes) -> None:
+    sandboxes._settings = Settings(hermes_enabled=True, hermes_sandbox_minimal_image=MINIMAL_IMAGE)
+
+
+@pytest.mark.asyncio
+async def test_a_sandbox_without_a_requested_variant_runs_the_operators_image(runtime) -> None:
+    sandboxes, daemon = runtime
+    sandbox, _ = await _create_variant(sandboxes, None)
+
+    container = daemon.container_map[resource_name(SESSION)]
+    assert sandbox.variant == "standard"
+    assert container.config["Image"] == STANDARD_IMAGE
+    assert container.config["Labels"]["aurum-ai.hermes-variant"] == "standard"
+
+
+@pytest.mark.asyncio
+async def test_the_minimal_variant_runs_its_own_image_and_tells_hermes_what_it_holds(runtime) -> None:
+    from src.hermes_runtime import MINIMAL_SANDBOX_INSTRUCTIONS
+
+    sandboxes, daemon = runtime
+    _both_images(sandboxes)
+    sandbox, _ = await _create_variant(sandboxes, "minimal")
+
+    container = daemon.container_map[resource_name(SESSION)]
+    assert sandbox.variant == "minimal"
+    assert container.config["Image"] == MINIMAL_IMAGE
+    assert container.config["Labels"]["aurum-ai.hermes-variant"] == "minimal"
+    [(_, archive)] = container.archives
+    config = json.loads(_files(archive)[".hermes/config.yaml"])  # type: ignore[arg-type]
+    assert config["agent"]["system_prompt"] == MINIMAL_SANDBOX_INSTRUCTIONS
+
+
+@pytest.mark.asyncio
+async def test_the_standard_variant_stays_standard_beside_a_minimal_image(runtime) -> None:
+    from src.hermes_runtime import SANDBOX_INSTRUCTIONS
+
+    sandboxes, daemon = runtime
+    _both_images(sandboxes)
+    await _create_variant(sandboxes, "standard")
+
+    container = daemon.container_map[resource_name(SESSION)]
+    assert container.config["Image"] == STANDARD_IMAGE
+    [(_, archive)] = container.archives
+    config = json.loads(_files(archive)[".hermes/config.yaml"])  # type: ignore[arg-type]
+    assert config["agent"]["system_prompt"] == SANDBOX_INSTRUCTIONS
+
+
+@pytest.mark.asyncio
+async def test_a_variant_the_operator_did_not_enable_is_refused_before_anything_is_created(runtime) -> None:
+    sandboxes, daemon = runtime
+    with pytest.raises(HermesSandboxError, match="hermes_sandbox_variant_unavailable"):
+        await _create_variant(sandboxes, "minimal")
+
+    # With only the minimal image, the standard variant is just as absent.
+    sandboxes._settings = Settings(hermes_enabled=True, hermes_sandbox_profile="minimal", hermes_sandbox_image=MINIMAL_IMAGE)
+    with pytest.raises(HermesSandboxError, match="hermes_sandbox_variant_unavailable"):
+        await _create_variant(sandboxes, "standard")
+    assert resource_name(SESSION) not in daemon.container_map and not daemon.network_map and not daemon.volume_map
+
+
+@pytest.mark.asyncio
+async def test_a_sandbox_of_another_variant_is_replaced_never_given_a_new_image(runtime) -> None:
+    sandboxes, daemon = runtime
+    _both_images(sandboxes)
+    first, _ = await _create_variant(sandboxes, "standard")
+    old = daemon.container_map[resource_name(SESSION)]
+
+    same, outcome = await _create_variant(sandboxes, "standard")
+    assert (same, outcome) == (first, "existing")
+    again, outcome = await _create_variant(sandboxes, "minimal")
+
+    assert outcome != "existing" and again.variant == "minimal"
+    assert old.deleted
+    assert daemon.container_map[resource_name(SESSION)].config["Image"] == MINIMAL_IMAGE
+
+
+@pytest.mark.asyncio
+async def test_an_adopted_sandbox_keeps_its_variant_and_an_old_one_takes_the_operators_profile(runtime) -> None:
+    sandboxes, daemon = runtime
+    _both_images(sandboxes)
+    await _create_variant(sandboxes, "minimal")
+    await _create_variant(sandboxes, "standard", session="b" * 32)
+    # A sandbox that predates the variants has no variant label.
+    del daemon.container_map[resource_name("b" * 32)].config["Labels"]["aurum-ai.hermes-variant"]
+    fresh = DockerHermesSandboxes(Settings(hermes_enabled=True, hermes_sandbox_minimal_image=MINIMAL_IMAGE))
+    fresh._docker = daemon  # type: ignore[assignment]
+
+    await fresh.adopt()
+
+    assert fresh.get(SESSION).variant == "minimal"
+    assert fresh.get("b" * 32).variant == "standard"
+
+
+def test_the_create_request_takes_only_the_two_variants() -> None:
+    from src.hermes_routes import CreateSandboxRequest
+
+    base = {"session_id": SESSION, "org_id": "o", "conversation_id": "c", "token": TOKEN, "model": "m"}
+    assert CreateSandboxRequest(**base).variant is None
+    assert CreateSandboxRequest(**base, variant="minimal").variant == "minimal"
+    with pytest.raises(ValueError):
+        CreateSandboxRequest(**base, variant="privileged")

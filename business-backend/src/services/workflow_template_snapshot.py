@@ -45,6 +45,7 @@ def build_template_snapshot(
                 images_enabled=agent.images_enabled is not False,
                 ask_user_enabled=agent.ask_user_enabled is not False,
                 hermes_egress_mode=cast(Any, agent.hermes_egress_mode),
+                hermes_sandbox_variant=cast(Any, agent.hermes_sandbox_variant),
                 use_org_hermes_model=agent.use_org_hermes_model is not False,
                 hermes_skills_scope=cast(Any, agent.hermes_skills_scope or "all"),
             )
