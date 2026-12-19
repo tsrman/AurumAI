@@ -30,6 +30,7 @@ function stateFromAgent(agent: AgentDefinition): ConstructorState {
     imagesEnabled: agent.imagesEnabled ?? true,
     askUserEnabled: agent.askUserEnabled ?? true,
     hermesEgressMode: agent.hermesEgressMode ?? null,
+    hermesSandboxVariant: agent.hermesSandboxVariant ?? null,
     useOrgHermesModel: agent.useOrgHermesModel ?? true,
     hermesSkillsScope: agent.hermesSkillsScope ?? "all",
   };
@@ -71,7 +72,10 @@ export function useAgentConstructor(agent?: AgentDefinition) {
   const router = useRouter();
   const skillsQuery = useSkills();
   // A Hermes node runs on the organization's Hermes model, not its own.
-  const hermesModel = useOrganizationHermesSettings().data?.data.model ?? null;
+  const organizationHermes = useOrganizationHermesSettings().data?.data;
+  const hermesModel = organizationHermes?.model ?? null;
+  // Only where the operator offers both is there a variant to choose.
+  const sandboxVariants = organizationHermes?.sandboxVariants ?? [];
   const knowledgeQuery = useQuery({
     queryKey: ["knowledge-bases"],
     queryFn: getKnowledgeBases,
@@ -171,6 +175,7 @@ export function useAgentConstructor(agent?: AgentDefinition) {
       const hermesSettings = hermes
         ? {
             hermesEgressMode: state.hermesEgressMode,
+            hermesSandboxVariant: state.hermesSandboxVariant,
             useOrgHermesModel: state.useOrgHermesModel,
             hermesSkillsScope: state.hermesSkillsScope,
           }
@@ -199,6 +204,7 @@ export function useAgentConstructor(agent?: AgentDefinition) {
     skills,
     knowledgeBases,
     hermesModel,
+    sandboxVariants,
     isSaving,
     saveError,
   };

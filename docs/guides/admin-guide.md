@@ -40,6 +40,7 @@ Access is **default-deny** and has two layers.
    | `web.access` | Use web search and read |
    | `images.generate` | Create and edit images |
    | `agents.hermes` | Use Hermes Agent |
+   | `hermes.sandbox.standard` | Use the standard Hermes sandbox (Python, Node.js, a browser). It matters only where the operator also offers the minimal sandbox: people without it get the minimal one. Given on upgrade to everyone who holds `agents.hermes` |
    | `admin.users.read`, `admin.users.write` | View and manage users |
 
 2. **Resource grants** say which models, skills, knowledge bases, agents and workflows
@@ -173,7 +174,8 @@ saved from any of them):
 5. **Capabilities.** Three built-in capabilities, each on its own switch: **web search and
    reading pages**, **image generation and editing** and **questions to the user**. All are on
    for a new agent. A Hermes Agent also sets the internet access of its workspace here, which
-   can only lower the organization's mode.
+   can only lower the organization's mode, and, where the operator offers two sandboxes, its
+   sandbox, which can only lower the organization's choice too.
 6. **Review** and create.
 
 The capability switches only narrow what a chat turn on the agent may use. The platform's

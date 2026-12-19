@@ -53,6 +53,8 @@ class AgentDefinition(BaseModel):
     # only lower it. The agent's own model applies only when use_org_hermes_model
     # is off. Skills are all the user may run, or only skill_ids.
     hermes_egress_mode: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # NULL follows the organization's sandbox variant; a value can only lower it.
+    hermes_sandbox_variant: Mapped[str | None] = mapped_column(String(16), nullable=True)
     use_org_hermes_model: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     hermes_skills_scope: Mapped[str] = mapped_column(String(16), nullable=False, default="all", server_default="all")
     # An archived agent is hidden and refused for new use; what refers to it
@@ -85,6 +87,10 @@ class AgentDefinition(BaseModel):
         CheckConstraint(
             "hermes_egress_mode IS NULL OR hermes_egress_mode IN ('none', 'packages', 'public')",
             name="ck_agent_definitions_hermes_egress_mode",
+        ),
+        CheckConstraint(
+            "hermes_sandbox_variant IS NULL OR hermes_sandbox_variant IN ('standard', 'minimal')",
+            name="ck_agent_definitions_hermes_sandbox_variant",
         ),
         CheckConstraint(
             "hermes_skills_scope IN ('all', 'selected')",

@@ -689,3 +689,43 @@ async def test_an_agents_instructions_travel_with_its_run_and_only_then(http) ->
 
     assert router.requests[0][2]["agent_instructions"] == "You are the finance analyst."
     assert "agent_instructions" not in router.requests[1][2]
+
+
+def _sessions(variant: str | None, sandbox: dict[str, Any]) -> dict[tuple[str, str], Any]:
+    current = {"sessionId": SESSION_UUID} | ({"sandboxVariant": variant} if variant else {})
+    opened = {"sessionId": SESSION_UUID, "token": "new-token"} | ({"sandboxVariant": variant} if variant else {})
+    return {
+        ("GET", "/v1/internal/hermes/sessions/current"): httpx.Response(200, json=current),
+        ("GET", f"/hermes/sandboxes/{SESSION}"): httpx.Response(200, json=sandbox),
+        ("POST", "/v1/internal/hermes/sessions"): httpx.Response(201, json=opened),
+        ("POST", "/hermes/sandboxes"): _created(),
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_variant_the_platform_chose_reaches_the_new_sandbox(http) -> None:
+    router = http(_sessions("minimal", {"state": "stopped", "variant": "standard"}))
+
+    await ActivityEnvironment().run(hermes_activities.hermes_prepare_sandbox, "t", "org", "conv", "m")
+
+    assert router.requests[-1][2]["variant"] == "minimal"
+
+
+@pytest.mark.asyncio
+async def test_a_running_sandbox_of_the_variant_the_user_still_has_is_reused(http) -> None:
+    router = http(_sessions("minimal", {"state": "running", "variant": "minimal"}))
+
+    assert await ActivityEnvironment().run(hermes_activities.hermes_prepare_sandbox, "t", "org", "conv", "m") == SESSION
+    assert [method for method, *_ in router.requests] == ["GET", "GET"]
+
+
+@pytest.mark.asyncio
+async def test_a_running_sandbox_of_a_variant_the_user_no_longer_has_is_replaced(http) -> None:
+    # A right withdrawn takes effect at the next turn: skill-executor retires the old
+    # sandbox with a snapshot when it is asked for the other variant.
+    router = http(_sessions("minimal", {"state": "running", "variant": "standard"}))
+
+    await ActivityEnvironment().run(hermes_activities.hermes_prepare_sandbox, "t", "org", "conv", "m")
+
+    assert [method for method, *_ in router.requests] == ["GET", "GET", "POST", "POST"]
+    assert router.requests[-1][2]["variant"] == "minimal"

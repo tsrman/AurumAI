@@ -118,6 +118,15 @@ On Kubernetes set `hermes.sandbox.image.repository=aurum-ai-hermes-sandbox-minim
 `hermes.sandbox.profile=minimal`. Workspaces of the other image work in it: the first start migrates a
 Hermes Agent session database as the `hsr` variant above does (through `hermes-relay migrate-state`).
 
+To offer both images and let administrators choose who gets which, keep the standard one as
+`HERMES_SANDBOX_IMAGE` and name the minimal one in `HERMES_SANDBOX_MINIMAL_IMAGE` (on Kubernetes
+`hermes.sandbox.minimalImage.repository`), leaving the profile `standard`. Each sandbox then runs the image
+of its variant and is told what that image holds: the organization, the agent and the user's
+`hermes.sandbox.standard` capability decide (`docs/guides/hermes-agent.md#which-sandbox-people-get`).
+A sandbox keeps its variant for its life; a session whose variant changed gets a new sandbox from the
+snapshot of the old one. Not run with a real model or on Kubernetes; the variant choice is covered by the
+executor's, tool-worker's and backend's tests and the chart's rendering.
+
 The `hsr` version is the `Dockerfile`'s: upgrade it there, and set `HSR_SOURCE_SHA256` in
 `Dockerfile.minimal` to the `sha256sum` of `https://github.com/tsrman/hermes-rs/archive/refs/tags/v<version>.tar.gz`.
 `HERMES_RUST_IMAGE` and `HERMES_MINIMAL_BASE_IMAGE` name the toolchain and base images (a mirror's, for

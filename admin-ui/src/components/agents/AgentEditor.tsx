@@ -44,6 +44,7 @@ export function AgentEditor({ agent }: { agent?: AgentDefinition }) {
               skills={editor.skills}
               knowledgeBases={editor.knowledgeBases}
               hermesModel={editor.hermesModel}
+              sandboxVariants={editor.sandboxVariants}
               checkModel={async (model) => (await checkHermesModel(model)).data.toolCalls}
               kindLocked={agent !== undefined}
               isValid={editor.isValid}

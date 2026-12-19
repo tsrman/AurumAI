@@ -298,6 +298,11 @@ hermes:
     # Node.js, Chromium) or minimal (the aurum-ai-hermes-sandbox-minimal image: hsr with its
     # embedded Python only). Set the repository to the image of the profile.
     profile: standard
+    # The minimal variant's image beside the standard one above, so the platform can give
+    # it to the users and agents it allows. Empty repository leaves it off.
+    minimalImage:
+      repository: ""
+      tag: ""
     cpus: 2
     memoryBytes: 2147483648
     cpuRequest: 250m

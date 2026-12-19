@@ -16,6 +16,7 @@ def test_default_catalog_exposes_the_approved_capabilities_in_stable_order() -> 
         "agents.hermes",
         "chat.send",
         "conversations.share",
+        "hermes.sandbox.standard",
         "images.generate",
         "sharing.manage",
         "spaces.create",

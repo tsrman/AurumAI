@@ -35,9 +35,16 @@ from src.services.hermes_egress import (
     set_organization_egress_mode,
     set_organization_hermes_model,
 )
+from src.services.hermes_sandbox import (
+    SandboxVariantNotOffered,
+    offered_sandbox_variants,
+    organization_sandbox_variant,
+    set_organization_sandbox_variant,
+)
 
 router = APIRouter()
 Mode = Literal["none", "packages", "public"]
+Variant = Literal["standard", "minimal"]
 
 
 class HermesSettingsResponse(BaseModel):
@@ -47,6 +54,9 @@ class HermesSettingsResponse(BaseModel):
     egress_mode: Mode = Field(serialization_alias="egressMode")
     egress_max_mode: Mode = Field(serialization_alias="egressMaxMode")
     model: str | None
+    # The organization's own choice (None: the default), and what the operator offers.
+    sandbox_variant: Variant | None = Field(serialization_alias="sandboxVariant")
+    sandbox_variants: list[Variant] = Field(serialization_alias="sandboxVariants")
 
 
 class HermesSettingsUpdate(BaseModel):
@@ -56,6 +66,8 @@ class HermesSettingsUpdate(BaseModel):
 
     egress_mode: Mode | None = Field(default=None, alias="egressMode")
     model: str | None = Field(default=None, min_length=1, max_length=255)
+    # null goes back to the default.
+    sandbox_variant: Variant | None = Field(default=None, alias="sandboxVariant")
 
 
 class ModelCheckRequest(BaseModel):
@@ -85,6 +97,8 @@ async def _response(session: AsyncSession, org_id: UUID) -> HermesSettingsRespon
         egress_mode=await organization_egress_mode(session, org_id),
         egress_max_mode=settings.HERMES_EGRESS_MAX_MODE,
         model=await organization_hermes_model(session, org_id),
+        sandbox_variant=await organization_sandbox_variant(session, org_id),
+        sandbox_variants=list(offered_sandbox_variants()),
     )
 
 
@@ -118,6 +132,14 @@ async def update_hermes_settings(
                 session, str(org_id), data.model, user_id=user.user_id, role=user.role
             )
         await set_organization_hermes_model(session, org_id, data.model)
+    if "sandbox_variant" in data.model_fields_set:
+        try:
+            await set_organization_sandbox_variant(session, org_id, data.sandbox_variant)
+        except SandboxVariantNotOffered:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Sandbox variant is not offered by the operator",
+            ) from None
     await session.commit()
     return ApiResponse(data=await _response(session, org_id), meta=_meta())
 

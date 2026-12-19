@@ -279,6 +279,20 @@ rules are in place).
      outcome and byte counts. Paths and bodies of HTTPS traffic are never seen or
      recorded.
 
+**Sandbox variants.** Beside the internet mode, the platform chooses which image a session runs:
+`standard` (Python, Node.js, a browser) or `minimal` (hsr's embedded Python only, no browser).
+The operator says which have an image (`APP_HERMES_SANDBOX_VARIANTS`, derived by the compose overlay
+and the chart from `HERMES_SANDBOX_MINIMAL_IMAGE` and `HERMES_SANDBOX_PROFILE`; skill-executor needs
+the images). The organization's choice (`sandboxVariant`, default standard where offered) can be
+lowered by a Hermes agent (`hermesSandboxVariant`) and never raised. Where more than one is offered the
+standard variant also needs the user's `hermes.sandbox.standard` capability, and without it the user
+gets the minimal one. Backend decides when a session opens and again at every turn (`sandboxVariant`
+in the session's answer); tool-worker passes it to skill-executor, which retires a running sandbox
+of another variant with a snapshot (an image is never swapped under a workspace) and creates the
+next from the snapshot. A variant that is not offered, or a user who may have none of the
+offered ones, is refused. Sandboxes record their variant as a label and keep it across an
+executor restart.
+
 Search and reading pages stay platform tools: `web.search` and `web.read` through
 the MCP bridge keep their SSRF policy, deadlines and citations whatever the mode.
 Hermes's own web and browser toolsets stay disabled, since they would need provider

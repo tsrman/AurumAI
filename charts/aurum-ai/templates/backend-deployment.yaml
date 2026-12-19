@@ -221,6 +221,8 @@ spec:
             {{- if .Values.hermes.enabled }}
             - name: APP_HERMES_EGRESS_MAX_MODE
               value: {{ .Values.hermes.egress.maxMode | quote }}
+            - name: APP_HERMES_SANDBOX_VARIANTS
+              value: {{ include "aurum-ai.hermesSandboxVariants" . | quote }}
             - name: APP_HERMES_EGRESS_SERVICE_SECRET
               valueFrom:
                 secretKeyRef:

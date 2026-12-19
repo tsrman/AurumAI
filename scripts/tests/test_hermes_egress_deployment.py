@@ -85,6 +85,21 @@ def test_one_variable_sets_the_maximum_for_backend_guard_and_proxy(mode: str) ->
     assert services["hermes-egress"]["environment"]["HERMES_EGRESS_MAX_MODE"] == mode
 
 
+@pytest.mark.parametrize(
+    ("values", "variants"),
+    [
+        ({}, "standard"),
+        ({"HERMES_SANDBOX_MINIMAL_IMAGE": "aurum-ai-hermes-sandbox-minimal:latest"}, "minimal,standard"),
+        ({"HERMES_SANDBOX_PROFILE": "minimal"}, "minimal"),
+    ],
+)
+def test_the_backend_offers_the_sandbox_variants_the_executor_has_images_for(values, variants: str) -> None:
+    services = _render(**values)["services"]
+
+    assert services["backend"]["environment"]["APP_HERMES_SANDBOX_VARIANTS"] == variants
+    assert services["backend-admin"]["environment"]["APP_HERMES_SANDBOX_VARIANTS"] == variants
+
+
 def test_defaults_are_off_and_packages() -> None:
     services = _render()["services"]
 

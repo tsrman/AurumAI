@@ -65,6 +65,7 @@ SESSION_LABEL = "aurum-ai.hermes-session"
 ORG_LABEL = "aurum-ai.hermes-org"
 CONVERSATION_LABEL = "aurum-ai.hermes-conversation"
 CREATED_LABEL = "aurum-ai.hermes-created"
+VARIANT_LABEL = "aurum-ai.hermes-variant"
 SANDBOX_UID = 10001
 # Isolated gateway mode for internal bridge networks arrived in Docker 28.
 MIN_DOCKER_API = (1, 48)
@@ -165,6 +166,8 @@ class HermesSandbox:
     snapshot_attempt_at: float = 0.0
     # Over the soft workspace limit: no new runs until it is back under.
     workspace_full: bool = False
+    # Which image it runs ("standard" or "minimal"): decided when it is created.
+    variant: str = "standard"
 
 
 # hermes-relay's skills-read returns at most this many.
@@ -201,11 +204,26 @@ SANDBOX_ENVIRONMENT = (
 )
 
 
+def sandbox_image(settings: Settings, variant: str) -> str:
+    """The image of a sandbox variant.
+
+    `hermes_sandbox_image` serves the variant named by `hermes_sandbox_profile`;
+    the minimal one may have an image of its own beside a standard primary.
+    """
+    if variant == settings.hermes_sandbox_profile:
+        return settings.hermes_sandbox_image
+    if variant == "minimal" and settings.hermes_sandbox_minimal_image:
+        return settings.hermes_sandbox_minimal_image
+    raise HermesSandboxError("hermes_sandbox_variant_unavailable")
+
+
 def resource_name(session_id: str) -> str:
     return f"aurum-ai-hermes-{session_id}"
 
 
-def hermes_config(settings: Settings, *, model: str, token: str, api_key: str) -> dict[str, Any]:
+def hermes_config(
+    settings: Settings, *, model: str, token: str, api_key: str, variant: str | None = None
+) -> dict[str, Any]:
     """Hermes config.yaml, as JSON (which YAML reads). The agent can edit the
     file, so no platform control depends on its contents."""
     return {
@@ -225,7 +243,7 @@ def hermes_config(settings: Settings, *, model: str, token: str, api_key: str) -
             "disabled_toolsets": list(DISABLED_TOOLSETS),
             "clarify_timeout": 4200,
             # A turn Hermes runs through its session worker reads the notes here.
-            "system_prompt": sandbox_instructions(settings.hermes_sandbox_profile),
+            "system_prompt": sandbox_instructions(variant or settings.hermes_sandbox_profile),
             # Pictures go to the model as a vision request, never inside tool results.
             "image_input_mode": "text",
         },
@@ -392,6 +410,8 @@ class HermesSandboxes:
             network=resource_name(session_id),
             volume=resource_name(session_id),
             created_at=float(labels.get(CREATED_LABEL, "0") or 0),
+            # A sandbox from before the variants ran the one image, of this profile.
+            variant=labels.get(VARIANT_LABEL) or self._settings.hermes_sandbox_profile,
             state="running" if running else "stopped",
             # Counted from adoption: a restart extends a stopped sandbox's retention.
             stopped_at=None if running else time.time(),
@@ -416,8 +436,11 @@ class HermesSandboxes:
 
     # Creation ---------------------------------------------------------------
 
-    def _labels(self, session_id: str, org_id: str, conversation_id: str, created: float) -> dict[str, str]:
+    def _labels(
+        self, session_id: str, org_id: str, conversation_id: str, created: float, variant: str
+    ) -> dict[str, str]:
         return {
+            VARIANT_LABEL: variant,
             LABEL: "1",
             SESSION_LABEL: session_id,
             ORG_LABEL: org_id,
@@ -435,9 +458,16 @@ class HermesSandboxes:
         model: str,
         snapshot_sha256: str | None = None,
         restore: bool = True,
+        variant: str | None = None,
     ) -> tuple[HermesSandbox, Outcome]:
         """The session's sandbox: the running one, a stopped one resumed, or a
-        new one, restored from `snapshot_sha256` or else the latest snapshot."""
+        new one, restored from `snapshot_sha256` or else the latest snapshot.
+
+        `variant` ("standard" or "minimal"; the operator's profile if unset) is
+        the image a new sandbox runs. An existing sandbox of another variant is
+        retired with a snapshot first: its image is never swapped under it."""
+        variant = variant or self._settings.hermes_sandbox_profile
+        sandbox_image(self._settings, variant)
         if not self._ready:
             await self.ready()
         async with self._lock(session_id):
@@ -452,6 +482,12 @@ class HermesSandboxes:
                     self._sandboxes.pop(session_id, None)
                     await self._discard(existing)
                     existing = None
+            if existing is not None and existing.variant != variant:
+                try:
+                    await self._retire(existing)
+                except HermesSandboxDropped:
+                    pass
+                existing = None
             if existing is not None:
                 if existing.state == "running":
                     return existing, "existing"
@@ -486,6 +522,7 @@ class HermesSandboxes:
                     token=token,
                     model=model,
                     snapshot_sha256=sha,
+                    variant=variant,
                 )
             finally:
                 self._release(org_id)
@@ -559,9 +596,9 @@ class HermesSandboxes:
                 return [run_id for run_id in run_ids if isinstance(run_id, str) and len(run_id) <= 128]
         return []
 
-    def _secrets_archive(self, *, token: str, model: str) -> bytes:
+    def _secrets_archive(self, *, token: str, model: str, variant: str) -> bytes:
         api_key = secrets.token_urlsafe(32)
-        config = hermes_config(self._settings, model=model, token=token, api_key=api_key)
+        config = hermes_config(self._settings, model=model, token=token, api_key=api_key, variant=variant)
         proxy = f"http://hermes:{token}@{self._settings.hermes_proxy_address}"
         return _tar(
             {
@@ -605,7 +642,7 @@ class HermesSandboxes:
         # The platform's notes always lead; an agent's own instructions follow them and
         # cannot replace them.
         agent_instructions = request.pop("agent_instructions", None)
-        instructions = sandbox_instructions(self._settings.hermes_sandbox_profile)
+        instructions = sandbox_instructions(sandbox.variant)
         if isinstance(agent_instructions, str) and agent_instructions.strip():
             instructions = f"{instructions}\n{agent_instructions.strip()}"
         request = {**request, "instructions": instructions}
@@ -981,6 +1018,7 @@ class HermesSandboxes:
         token: str,
         model: str,
         snapshot_sha256: str | None,
+        variant: str,
     ) -> tuple[HermesSandbox, bool]:
         """Create the sandbox, restore the snapshot if given and write the platform's files."""
         raise NotImplementedError
@@ -1137,13 +1175,13 @@ class DockerHermesSandboxes(HermesSandboxes):
             }
         return config
 
-    def _container_config(self, name: str, labels: dict[str, str]) -> dict[str, Any]:
+    def _container_config(self, name: str, labels: dict[str, str], variant: str) -> dict[str, Any]:
         memory = self._settings.hermes_memory_bytes
         if self._tmpfs:
             # tmpfs pages are charged to the container that writes them.
             memory += self._settings.hermes_workspace_max_bytes
         return {
-            "Image": self._settings.hermes_sandbox_image,
+            "Image": sandbox_image(self._settings, variant),
             "User": f"{SANDBOX_UID}:{SANDBOX_UID}",
             "Labels": labels,
             "HostConfig": {
@@ -1161,8 +1199,8 @@ class DockerHermesSandboxes(HermesSandboxes):
             },
         }
 
-    async def _secrets(self, container: Any, *, token: str, model: str) -> None:
-        await container.put_archive("/workspace", self._secrets_archive(token=token, model=model))
+    async def _secrets(self, container: Any, *, token: str, model: str, variant: str) -> None:
+        await container.put_archive("/workspace", self._secrets_archive(token=token, model=model, variant=variant))
 
     async def _provision(
         self,
@@ -1173,17 +1211,18 @@ class DockerHermesSandboxes(HermesSandboxes):
         token: str,
         model: str,
         snapshot_sha256: str | None,
+        variant: str,
     ) -> tuple[HermesSandbox, bool]:
         name = resource_name(session_id)
         created = time.time()
-        labels = self._labels(session_id, org_id, conversation_id, created)
+        labels = self._labels(session_id, org_id, conversation_id, created, variant)
         restored = False
         try:
             await self._create_network(name, labels)
             await self._connect_guard(name)
             await self.docker.volumes.create(self._volume_config(name, labels))  # type: ignore[no-untyped-call]
             container = await self.docker.containers.create(
-                config=self._container_config(name, labels), name=name
+                config=self._container_config(name, labels, variant), name=name
             )
             sha = snapshot_sha256
             # A tmpfs volume is mounted only while the container runs, so its
@@ -1194,7 +1233,7 @@ class DockerHermesSandboxes(HermesSandboxes):
                 await self._restore(container, org_id, conversation_id, sha)
                 restored = True
             # After the restore, so the platform's files are always the current ones.
-            await self._secrets(container, token=token, model=model)
+            await self._secrets(container, token=token, model=model, variant=variant)
             if not self._tmpfs:
                 await container.start()
         except SnapshotError as exc:
@@ -1214,6 +1253,7 @@ class DockerHermesSandboxes(HermesSandboxes):
             network=name,
             volume=name,
             created_at=created,
+            variant=variant,
         )
         self._sandboxes[session_id] = sandbox
         return sandbox, restored
@@ -1223,7 +1263,7 @@ class DockerHermesSandboxes(HermesSandboxes):
         try:
             container = await self.docker.containers.get(sandbox.container_id)
             await self._connect_guard(sandbox.network)
-            await self._secrets(container, token=token, model=model)
+            await self._secrets(container, token=token, model=model, variant=sandbox.variant)
             await container.start()
         except DockerError:
             raise HermesSandboxError("hermes_resume_failed") from None

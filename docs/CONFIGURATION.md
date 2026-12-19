@@ -364,6 +364,7 @@ build build hermes-sandbox`. skill-executor settings (`SKILL_EXECUTOR_` prefix):
 | `HERMES_CPUS`, `HERMES_MEMORY_BYTES`, `HERMES_PIDS_LIMIT`, `HERMES_TMP_MB` | 2, 2 GiB, 512, 256 |
 | `HERMES_IDLE_TTL_SECONDS`, `HERMES_MAX_LIFETIME_SECONDS` | 1800, 86400 |
 | `HERMES_START_TIMEOUT_SECONDS` | 60 |
+| `HERMES_SANDBOX_MINIMAL_IMAGE` | empty; names the minimal sandbox image beside the standard one, so administrators can choose per organization, agent and user (backend: `APP_HERMES_SANDBOX_VARIANTS`, set by the overlay and the chart from this and the profile) |
 | `HERMES_SANDBOX_IMAGE`, `HERMES_SANDBOX_PROFILE` | `aurum-ai-hermes-sandbox:latest`, `standard`; `aurum-ai-hermes-sandbox-minimal:latest` with `minimal` runs the image without Python, Node.js or a browser (`hermes-sandbox/README.md`; the profile is what Hermes is told it holds) |
 | `HERMES_SNAPSHOT_ENABLED` | `true` (needs `S3_ENDPOINT`) |
 | `HERMES_SNAPSHOT_MAX_BYTES`, `HERMES_SNAPSHOT_MAX_ENTRIES` | 1 GiB, 200000 |

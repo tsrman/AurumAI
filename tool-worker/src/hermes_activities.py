@@ -104,7 +104,11 @@ async def _prepare(token: str, org_id: str, conversation_id: str, model: str) ->
         session_id = str(current.json()["sessionId"]).replace("-", "")
         sandbox = await _executor("GET", f"/sandboxes/{session_id}")
         if sandbox.status_code == 200 and sandbox.json().get("state") == "running":
-            return session_id
+            # The variant the user may have now, read live: a sandbox of another one
+            # (a right was withdrawn, or the organization changed it) is replaced below.
+            wanted = current.json().get("sandboxVariant")
+            if wanted is None or sandbox.json().get("variant") == wanted:
+                return session_id
     elif current.status_code != 404:
         raise _failure(_code(current, "hermes_backend_unavailable"))
     opened = await _backend("POST", "/sessions", token)
@@ -112,16 +116,19 @@ async def _prepare(token: str, org_id: str, conversation_id: str, model: str) ->
         raise _failure(_code(opened, "hermes_backend_unavailable"))
     issued = opened.json()
     session_id = str(issued["sessionId"]).replace("-", "")
+    body = {
+        "session_id": session_id,
+        "org_id": org_id,
+        "conversation_id": conversation_id,
+        "token": issued["token"],
+        "model": model,
+    }
+    if issued.get("sandboxVariant") is not None:
+        body["variant"] = issued["sandboxVariant"]
     created = await _executor(
         "POST",
         "/sandboxes",
-        {
-            "session_id": session_id,
-            "org_id": org_id,
-            "conversation_id": conversation_id,
-            "token": issued["token"],
-            "model": model,
-        },
+        body,
         # Restoring a snapshot and waiting for Hermes to start take a while.
         timeout=1200.0,
     )

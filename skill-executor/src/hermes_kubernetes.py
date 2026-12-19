@@ -50,6 +50,7 @@ from src.hermes_runtime import (
     HermesSandboxError,
     HermesSandboxes,
     resource_name,
+    sandbox_image,
 )
 from src.hermes_snapshots import SnapshotError, SnapshotStore, to_thread_sanitize
 from src.sandbox_runtime.base import SandboxExecError
@@ -163,9 +164,11 @@ class KubernetesHermesSandboxes(HermesSandboxes):
 
     # Pod construction -------------------------------------------------------
 
-    def _pod_labels(self, session_id: str, org_id: str, conversation_id: str, created: float) -> dict[str, str]:
+    def _pod_labels(
+        self, session_id: str, org_id: str, conversation_id: str, created: float, variant: str
+    ) -> dict[str, str]:
         return {
-            **self._labels(session_id, org_id, conversation_id, created),
+            **self._labels(session_id, org_id, conversation_id, created, variant),
             RELEASE_LABEL: self._settings.kubernetes_release_name,
             COMPONENT_LABEL: COMPONENT_VALUE,
         }
@@ -194,9 +197,17 @@ class KubernetesHermesSandboxes(HermesSandboxes):
         return PodIdentity(metadata.name, metadata.uid, session_id, org_id, conversation_id)
 
     def build_pod(
-        self, *, session_id: str, org_id: str, conversation_id: str, created: float, guard_address: str
+        self,
+        *,
+        session_id: str,
+        org_id: str,
+        conversation_id: str,
+        created: float,
+        guard_address: str,
+        variant: str | None = None,
     ) -> k8s_client.V1Pod:
         settings = self._settings
+        variant = variant or settings.hermes_sandbox_profile
         name = resource_name(session_id)
         workspace_limit = settings.hermes_workspace_max_bytes
         if self._tmpfs:
@@ -210,7 +221,7 @@ class KubernetesHermesSandboxes(HermesSandboxes):
             )
         container = k8s_client.V1Container(
             name=CONTAINER,
-            image=settings.hermes_sandbox_image,
+            image=sandbox_image(settings, variant),
             image_pull_policy=settings.kubernetes_image_pull_policy,
             security_context=k8s_client.V1SecurityContext(
                 allow_privilege_escalation=False,
@@ -230,7 +241,7 @@ class KubernetesHermesSandboxes(HermesSandboxes):
             metadata=k8s_client.V1ObjectMeta(
                 name=name,
                 namespace=self.namespace,
-                labels=self._pod_labels(session_id, org_id, conversation_id, created),
+                labels=self._pod_labels(session_id, org_id, conversation_id, created, variant),
             ),
             spec=k8s_client.V1PodSpec(
                 # In place of Docker's init: orphaned processes (apps the agent
@@ -349,12 +360,18 @@ class KubernetesHermesSandboxes(HermesSandboxes):
         token: str,
         model: str,
         snapshot_sha256: str | None,
+        variant: str,
     ) -> tuple[HermesSandbox, bool]:
         name = resource_name(session_id)
         created = time.time()
         guard = await self._guard_address()
         pod = self.build_pod(
-            session_id=session_id, org_id=org_id, conversation_id=conversation_id, created=created, guard_address=guard
+            session_id=session_id,
+            org_id=org_id,
+            conversation_id=conversation_id,
+            created=created,
+            guard_address=guard,
+            variant=variant,
         )
         sandbox = HermesSandbox(
             session_id=session_id,
@@ -364,6 +381,7 @@ class KubernetesHermesSandboxes(HermesSandboxes):
             network=name,
             volume=name,
             created_at=created,
+            variant=variant,
         )
         restored = False
         core = await self._api()
@@ -377,7 +395,7 @@ class KubernetesHermesSandboxes(HermesSandboxes):
                 restored = True
             # After the restore, so the platform's files are always the current
             # ones; start.sh waits for them.
-            await self._put_archive(sandbox, self._secrets_archive(token=token, model=model))
+            await self._put_archive(sandbox, self._secrets_archive(token=token, model=model, variant=variant))
         except SnapshotError as exc:
             await self._remove(name)
             raise HermesSandboxError(exc.code) from None

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import AdminModelsPage from "@/app/admin/models/page";
@@ -50,6 +50,8 @@ let hermesQuery: {
       enabled: boolean;
       egressMode: "none" | "packages" | "public";
       egressMaxMode: "none" | "packages" | "public";
+      sandboxVariant: "standard" | "minimal" | null;
+      sandboxVariants: ("standard" | "minimal")[];
       model: string | null;
     };
   };
@@ -100,7 +102,16 @@ beforeEach(() => {
   imageMutate.mockClear();
   hermesMutate.mockClear();
   hermesQuery = {
-    data: { data: { enabled: true, egressMode: "none", egressMaxMode: "packages", model: null } },
+    data: {
+      data: {
+        enabled: true,
+        egressMode: "none",
+        egressMaxMode: "packages",
+        model: null,
+        sandboxVariant: null,
+        sandboxVariants: ["standard"],
+      },
+    },
     isLoading: false,
     error: null,
   };
@@ -330,6 +341,33 @@ test("Hermes Agent runs on a model the organization can read, within the egress 
 
   expect(hermesMutate).toHaveBeenCalledWith(
     { model: "provider/readable", egressMode: "packages" },
+    expect.anything()
+  );
+});
+
+test("the organization chooses its Hermes sandbox only where the operator offers two", () => {
+  render(<AdminModelsPage />);
+  expect(screen.queryByLabelText("Sandbox")).not.toBeInTheDocument();
+  cleanup();
+
+  hermesQuery = {
+    ...hermesQuery,
+    data: { data: { ...hermesQuery.data!.data, sandboxVariants: ["standard", "minimal"] } },
+  };
+  render(<AdminModelsPage />);
+  const hermes = screen.getByRole("heading", { name: "Hermes Agent" }).closest("section")!;
+  const sandbox = within(hermes).getByLabelText("Sandbox");
+  expect(within(sandbox).getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "Standard where the user may have it",
+    "Standard",
+    "Minimal for everyone",
+  ]);
+
+  fireEvent.change(sandbox, { target: { value: "minimal" } });
+  fireEvent.click(within(hermes).getByRole("button", { name: "Save Hermes Agent settings" }));
+
+  expect(hermesMutate).toHaveBeenCalledWith(
+    { model: null, egressMode: "none", sandboxVariant: "minimal" },
     expect.anything()
   );
 });

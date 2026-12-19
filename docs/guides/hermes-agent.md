@@ -60,6 +60,8 @@ instead of steps 1 and 2 below; steps 3 and 4 are the same.
    For a sandbox with no Python, Node.js or browser, build `hermes-sandbox-minimal` instead and
    set `HERMES_SANDBOX_IMAGE` and `HERMES_SANDBOX_PROFILE=minimal` (see the
    [sandbox README](../../hermes-sandbox/README.md#the-minimal-variant-no-python-nodejs-or-browser)).
+   To offer both and let administrators decide who gets which, build both and name the minimal
+   image in `HERMES_SANDBOX_MINIMAL_IMAGE` (see [Which sandbox people get](#which-sandbox-people-get)).
 
 3. The model gateway must forward **native tool calls**, and the model you give Hermes
    needs tool calling.
@@ -106,6 +108,8 @@ Everything is in the Admin app.
     must be one the organization may use.
   - *Internet access*: **None**, **Package registries only** or **Public internet**,
     within the deployment's maximum; a mode above the maximum is shown as such and refused.
+  - *Sandbox* (only where the operator offers both, see below): the standard sandbox where the
+    user may have it, or the minimal one for everyone.
 - **Users → Groups.** Grant `agents.hermes` to the people who should have it. Nobody
   has it by default.
 - **Workflows and Agents.** An administrator can create **Hermes Agents** of their own
@@ -116,6 +120,8 @@ Everything is in the Admin app.
   `agents.hermes`) and can be a workflow node.
   - A conversation's workspace belongs to the first Hermes Agent that ran in it; choosing
     another Hermes Agent in the same conversation is refused, start a new conversation.
+  - It follows the organization's sandbox unless the wizard picks the minimal one (never the
+    standard one when the organization's is minimal), where two are offered.
   - It follows the organization's internet mode unless the wizard lowers it (**None**,
     **Package registries only**); an agent can never raise it above the organization's mode or
     the operator's maximum. **Public internet** still needs the person's web access right.
@@ -157,6 +163,28 @@ others as for any skill. **Decline** rejects it. Read every file: it is code.
 
 Limits are settings of the deployment; the names are in the
 [configuration reference](../CONFIGURATION.md#hermes-sandboxes).
+
+### Which sandbox people get
+
+Where the operator offers both sandboxes (`HERMES_SANDBOX_MINIMAL_IMAGE` is set, or on Kubernetes
+`hermes.sandbox.minimalImage`), a session runs in the **standard** sandbox (Python with its data
+libraries, Node.js, a browser) or the **minimal** one (no Python, Node.js or browser; see the
+[sandbox README](../../hermes-sandbox/README.md#the-minimal-variant-no-python-nodejs-or-browser)):
+
+- The organization chooses in **Models → Hermes Agent → Sandbox**: the standard sandbox where the
+  user may have it (the default), or the minimal one for everyone.
+- A Hermes Agent may lower that to the minimal one; it can never raise it.
+- The standard sandbox also needs the person's `hermes.sandbox.standard` capability, given on
+  upgrade to everyone who holds `agents.hermes`. People without it get the minimal sandbox.
+- It is read live: a withdrawn capability, or a changed choice, takes effect at the person's
+  next message. The running sandbox is stopped with a snapshot of its workspace and the next turn
+  starts the other variant from it, so files stay (what the standard sandbox installed, such as
+  Python packages, is there but unusable in the minimal one). Without workspace snapshots
+  (`HERMES_SNAPSHOT_ENABLED=false`) the old workspace is not kept.
+- A variant the operator does not offer is refused, never widened: if the organization chose the
+  minimal sandbox and the operator removes that image, Hermes stops for the organization until the
+  choice is changed. With one sandbox offered there is nothing to choose and the capability changes
+  nothing.
 
 ## Using it
 

@@ -256,6 +256,7 @@ def test_hermes_secret_exists_in_both_namespaces_and_backend_reads_it() -> None:
         env = _env(backend)
         assert env["APP_HERMES_ENABLED"]["value"] == "true"
         assert env["APP_HERMES_EGRESS_MAX_MODE"]["value"] == "packages"
+        assert env["APP_HERMES_SANDBOX_VARIANTS"]["value"] == "standard"
         assert "secretKeyRef" in env["APP_HERMES_EGRESS_SERVICE_SECRET"]["valueFrom"]
     admin = _pod(resources[("Deployment", NAMESPACE, f"{RELEASE}-backend-admin")])["containers"][0]
     admin_env = _env(admin)
@@ -477,6 +478,35 @@ def test_the_minimal_sandbox_profile_comes_from_values_with_its_image() -> None:
     )
     assert env["SKILL_EXECUTOR_HERMES_SANDBOX_IMAGE"]["value"] == "aurum-ai-hermes-sandbox-minimal:latest"
     assert env["SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE"]["value"] == "minimal"
+
+
+def test_the_minimal_image_beside_the_standard_one_is_offered_only_when_named() -> None:
+    assert "SKILL_EXECUTOR_HERMES_SANDBOX_MINIMAL_IMAGE" not in _executor_env(*ENABLE)
+    env = _executor_env(
+        *ENABLE,
+        "image.registry=registry.example.test/team",
+        "hermes.sandbox.minimalImage.repository=aurum-ai-hermes-sandbox-minimal",
+        "hermes.sandbox.minimalImage.tag=v2",
+    )
+    assert (
+        env["SKILL_EXECUTOR_HERMES_SANDBOX_MINIMAL_IMAGE"]["value"]
+        == "registry.example.test/team/aurum-ai-hermes-sandbox-minimal:v2"
+    )
+    assert env["SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE"]["value"] == "standard"
+
+
+def test_the_backend_offers_the_variants_the_executor_has_images_for() -> None:
+    def variants(*values: str) -> list[str]:
+        resources = _render(*ENABLE, *values)
+        names = []
+        for deployment in ("backend", "backend-admin"):
+            env = _env(_pod(resources[("Deployment", NAMESPACE, f"{RELEASE}-{deployment}")])["containers"][0])
+            names.append(env["APP_HERMES_SANDBOX_VARIANTS"]["value"])
+        return names
+
+    assert variants() == ["standard", "standard"]
+    assert variants("hermes.sandbox.minimalImage.repository=aurum-ai-hermes-sandbox-minimal") == ["minimal,standard"] * 2
+    assert variants("hermes.sandbox.profile=minimal") == ["minimal", "minimal"]
 
 
 def test_the_sandbox_image_and_limits_come_from_values() -> None:

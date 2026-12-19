@@ -200,6 +200,7 @@ def test_the_minimal_image_is_built_wired_and_published_apart_from_the_standard_
     assert "image: aurum-ai-hermes-sandbox-minimal:latest" in compose
     assert '${HERMES_SANDBOX_IMAGE:-aurum-ai-hermes-sandbox:latest}' in compose
     assert 'SKILL_EXECUTOR_HERMES_SANDBOX_PROFILE: "${HERMES_SANDBOX_PROFILE:-standard}"' in compose
+    assert 'SKILL_EXECUTOR_HERMES_SANDBOX_MINIMAL_IMAGE: "${HERMES_SANDBOX_MINIMAL_IMAGE:-}"' in compose
     assert "{ name: aurum-ai-hermes-sandbox-minimal, context: hermes-sandbox, file: Dockerfile.minimal }" in publish
     assert "file: ./${{ matrix.context }}/${{ matrix.file || 'Dockerfile' }}" in publish
     assert "file: ./hermes-sandbox/Dockerfile.minimal" in ci

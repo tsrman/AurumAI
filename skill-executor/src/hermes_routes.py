@@ -11,7 +11,7 @@ import hmac
 import json
 import re
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, WebSocket
 from fastapi.responses import StreamingResponse
@@ -54,6 +54,7 @@ _STATUS = {
     "hermes_kubernetes_unavailable": 503,
     "hermes_kubernetes_failed": 502,
     "hermes_image_unavailable": 503,
+    "hermes_sandbox_variant_unavailable": 409,
     "hermes_start_failed": 502,
     "hermes_sandbox_exists": 409,
     "hermes_upload_failed": 502,
@@ -95,6 +96,9 @@ class CreateSandboxRequest(BaseModel):
     # its own workspace.
     snapshot_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     restore: bool = True
+    # The image a new sandbox runs; the operator's profile if unset. A sandbox of
+    # another variant is retired with a snapshot first.
+    variant: Literal["standard", "minimal"] | None = None
 
 
 class RunRequest(BaseModel):
@@ -158,6 +162,7 @@ def _view(sandbox: HermesSandbox) -> dict[str, Any]:
         "expires_at": sandbox.created_at + settings.hermes_max_lifetime_seconds,
         "state": sandbox.state,
         "workspace_full": sandbox.workspace_full,
+        "variant": sandbox.variant,
     }
 
 
@@ -187,6 +192,7 @@ async def create_sandbox(data: CreateSandboxRequest, response: Response) -> dict
             model=data.model,
             snapshot_sha256=data.snapshot_sha256,
             restore=data.restore,
+            variant=data.variant,
         )
     except HermesSandboxError as exc:
         raise _error(exc) from None

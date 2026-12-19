@@ -35,7 +35,14 @@ async def test_default_mode_and_bounded_updates(db, test_org, monkeypatch) -> No
         lowered = (await client.put("/v1/admin/settings/hermes", json={"egressMode": "none"})).json()["data"]
         unknown = await client.put("/v1/admin/settings/hermes", json={"egressMode": "everything"})
 
-    assert initial == {"enabled": False, "egressMode": "packages", "egressMaxMode": "packages", "model": None}
+    assert initial == {
+        "enabled": False,
+        "egressMode": "packages",
+        "egressMaxMode": "packages",
+        "model": None,
+        "sandboxVariant": None,
+        "sandboxVariants": ["standard"],
+    }
     assert above.status_code == 422
     assert lowered["egressMode"] == "none"
     assert unknown.status_code == 400
@@ -102,3 +109,22 @@ async def test_a_model_is_checked_for_native_tool_calls(db, test_org, monkeypatc
     assert without.json()["data"]["toolCalls"] is False
     assert unreachable.json()["data"]["toolCalls"] is None
     assert refused.status_code == 403
+
+
+async def test_the_sandbox_variant_is_chosen_among_those_the_operator_offers(db, test_org, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "HERMES_SANDBOX_VARIANTS", "standard")
+    async with httpx.AsyncClient(transport=ASGITransport(app=_app(db, test_org.id)), base_url="http://t") as client:
+        refused = await client.put("/v1/admin/settings/hermes", json={"sandboxVariant": "minimal"})
+        monkeypatch.setattr(settings, "HERMES_SANDBOX_VARIANTS", "standard,minimal")
+        offered = (await client.get("/v1/admin/settings/hermes")).json()["data"]
+        chosen = (await client.put("/v1/admin/settings/hermes", json={"sandboxVariant": "minimal"})).json()["data"]
+        kept = (await client.put("/v1/admin/settings/hermes", json={"egressMode": "none"})).json()["data"]
+        cleared = (await client.put("/v1/admin/settings/hermes", json={"sandboxVariant": None})).json()["data"]
+        unknown = await client.put("/v1/admin/settings/hermes", json={"sandboxVariant": "privileged"})
+
+    assert refused.status_code == 422
+    assert offered["sandboxVariants"] == ["minimal", "standard"] and offered["sandboxVariant"] is None
+    assert chosen["sandboxVariant"] == "minimal"
+    assert kept["sandboxVariant"] == "minimal"  # a field left out is kept
+    assert cleared["sandboxVariant"] is None
+    assert unknown.status_code == 400

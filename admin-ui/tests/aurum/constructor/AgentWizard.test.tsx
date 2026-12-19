@@ -22,6 +22,7 @@ const STATE: ConstructorState = {
   imagesEnabled: true,
   askUserEnabled: true,
     hermesEgressMode: null,
+    hermesSandboxVariant: null,
     useOrgHermesModel: true,
     hermesSkillsScope: "all" as const,
 };
@@ -149,6 +150,29 @@ describe("AgentWizard", () => {
     next();
     fireEvent.click(screen.getByRole("radio", { name: /^None/ }));
     expect(setField).toHaveBeenCalledWith("hermesEgressMode", "none");
+  });
+
+  it("a Hermes Agent can lower the sandbox only where the operator offers a choice", () => {
+    const { unmount } = renderWizard({ ...STATE, kind: "hermes" }, { hermesModel: "hermes-model", sandboxVariants: ["standard"] });
+    for (let i = 0; i < 4; i++) next();
+    expect(screen.queryByRole("radio", { name: /^Minimal/ })).not.toBeInTheDocument();
+    unmount();
+
+    renderWizard({ ...STATE, kind: "hermes" }, { hermesModel: "hermes-model", sandboxVariants: ["standard", "minimal"] });
+    for (let i = 0; i < 4; i++) next();
+    fireEvent.click(screen.getByRole("radio", { name: /^Minimal/ }));
+    expect(setField).toHaveBeenCalledWith("hermesSandboxVariant", "minimal");
+  });
+
+  it("a Hermes Agent goes back to the organization's sandbox", () => {
+    renderWizard(
+      { ...STATE, kind: "hermes", hermesSandboxVariant: "minimal" },
+      { hermesModel: "hermes-model", sandboxVariants: ["standard", "minimal"] },
+    );
+    for (let i = 0; i < 4; i++) next();
+    // The internet mode has its own "As the organization"; the sandbox's is the last.
+    fireEvent.click(screen.getAllByRole("radio", { name: /^As the organization/ }).at(-1)!);
+    expect(setField).toHaveBeenCalledWith("hermesSandboxVariant", null);
   });
 
   it("an existing agent skips the type step and can be saved from any step", () => {

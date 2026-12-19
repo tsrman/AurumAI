@@ -61,6 +61,7 @@ class AgentDefinitionRepository:
             images_enabled=data.images_enabled,
             ask_user_enabled=data.ask_user_enabled,
             hermes_egress_mode=data.hermes_egress_mode,
+            hermes_sandbox_variant=data.hermes_sandbox_variant,
             use_org_hermes_model=data.use_org_hermes_model,
             hermes_skills_scope=data.hermes_skills_scope,
         )
@@ -175,6 +176,7 @@ class AgentDefinitionRepository:
             "images_enabled",
             "ask_user_enabled",
             "hermes_egress_mode",
+            "hermes_sandbox_variant",
             "use_org_hermes_model",
             "hermes_skills_scope",
         ):

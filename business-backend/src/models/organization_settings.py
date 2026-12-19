@@ -16,6 +16,10 @@ class OrganizationSettings(Base):
             "hermes_egress_mode IS NULL OR hermes_egress_mode IN ('none','packages','public')",
             name="ck_organization_settings_hermes_egress_mode",
         ),
+        CheckConstraint(
+            "hermes_sandbox_variant IS NULL OR hermes_sandbox_variant IN ('standard','minimal')",
+            name="ck_organization_settings_hermes_sandbox_variant",
+        ),
     )
 
     org_id: Mapped[uuid.UUID] = mapped_column(
@@ -33,6 +37,8 @@ class OrganizationSettings(Base):
     )
     # Internet a Hermes sandbox may reach; NULL means the default, packages.
     hermes_egress_mode: Mapped[str | None] = mapped_column(Text)
+    # The sandbox variant of its Hermes sessions; NULL means the default (standard where offered).
+    hermes_sandbox_variant: Mapped[str | None] = mapped_column(Text)
     # The chat model Hermes runs on; NULL means Hermes is not set up.
     hermes_model: Mapped[str | None] = mapped_column(String(255))
     allowed_models: Mapped[list[str] | None] = mapped_column(

@@ -25,7 +25,9 @@ from src.services.hermes_access import (
     active_hermes_turn,
     require_hermes_capabilities,
 )
+from src.models.hermes_session import HermesSession
 from src.services.hermes_agent_settings import agent_settings_of_session
+from src.services.hermes_sandbox import SandboxVariant, effective_sandbox_variant, offered_sandbox_variants
 from src.services import file_uploads, hermes_files, hermes_memory, hermes_skill_drafts, hermes_skills, tool_details
 from src.services.object_storage import object_storage
 from src.services.conversation_files import MAX_FILE_BYTES
@@ -111,6 +113,19 @@ def _fail(exc: HermesAccessDenied | HermesSessionError) -> NoReturn:
     ) from None
 
 
+async def _sandbox_variant(
+    session: AsyncSession, subject: AuthorizationSubject, row: HermesSession
+) -> SandboxVariant:
+    """The variant the user may have now: the agent's can only lower the organization's."""
+    try:
+        agent = await agent_settings_of_session(session, subject, row)
+    except HermesAccessDenied:
+        # A gone or archived agent stops its session's calls (they are refused one by
+        # one); the session itself still opens, in the narrowest sandbox on offer.
+        return offered_sandbox_variants()[0]
+    return await effective_sandbox_variant(session, subject, agent.sandbox_variant if agent else None)
+
+
 @router.post(
     "/hermes/sessions",
     status_code=status.HTTP_201_CREATED,
@@ -129,6 +144,7 @@ async def open_hermes_session(
             conversation_id,
             generation=session.info["conversation_fence"][2],
         )
+        variant = await _sandbox_variant(session, subject, row)
     except (HermesAccessDenied, HermesSessionError) as exc:
         _fail(exc)
     await session.commit()
@@ -136,6 +152,7 @@ async def open_hermes_session(
         token=issued.token,
         sessionId=str(row.id),
         expiresAt=issued.expires_at.isoformat(),
+        sandboxVariant=variant,
     )
 
 
@@ -144,6 +161,7 @@ class CurrentSessionResponse(BaseModel):
 
     session_id: str = Field(serialization_alias="sessionId")
     expires_at: str = Field(serialization_alias="expiresAt")
+    sandbox_variant: Literal["standard", "minimal"] = Field(serialization_alias="sandboxVariant")
 
 
 @router.get("/hermes/sessions/current", dependencies=[Depends(require_hermes_enabled)])
@@ -156,7 +174,13 @@ async def current_hermes_session(
     row = await current_session(session, subject, conversation_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "hermes_session_not_found"})
-    return CurrentSessionResponse(session_id=str(row.id), expires_at=row.expires_at.isoformat())
+    try:
+        variant = await _sandbox_variant(session, subject, row)
+    except HermesAccessDenied as exc:
+        _fail(exc)
+    return CurrentSessionResponse(
+        session_id=str(row.id), expires_at=row.expires_at.isoformat(), sandbox_variant=variant
+    )
 
 
 @router.post("/hermes/turns/{turn_id}/touch", status_code=status.HTTP_204_NO_CONTENT)

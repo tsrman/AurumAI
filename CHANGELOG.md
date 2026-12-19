@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Which Hermes sandbox people get.** Where the operator offers both the standard sandbox and the
+  minimal one (`HERMES_SANDBOX_MINIMAL_IMAGE`, or `hermes.sandbox.minimalImage` in the chart), an
+  organization chooses between "standard where the user may have it" and "minimal for everyone"
+  (Models → Hermes Agent → Sandbox), a Hermes agent may lower that to the minimal one, and the new
+  `hermes.sandbox.standard` capability gates the standard sandbox: people without it get the minimal
+  one. The choice is read at every turn: a withdrawn capability retires the running sandbox with a
+  snapshot and the next turn starts the other variant from it. The capability is given to everyone
+  who holds `agents.hermes` when you upgrade (migration `20261219_sandbox_variant`), and with one
+  sandbox on offer, as before, nothing changes. A variant that is not offered is refused, never widened.
+  Not verified: a real model or Kubernetes with both images.
+
 ## v0.2.0 (2026-12-19)
 
 The Hermes sandbox runs `hsr`, the Rust rewrite of Hermes Agent, by default and in the published image,

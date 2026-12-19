@@ -1000,3 +1000,40 @@ async def test_the_reaper_force_deletes_pods_terminating_for_long(cluster) -> No
         core.pods[pod.metadata.name] = pod
     await sandboxes._reap_leftovers(time.time())
     assert core.forced == [resource_name("3" * 32)]
+
+
+def test_the_pod_runs_the_image_of_its_variant_and_is_labeled_with_it(cluster) -> None:
+    sandboxes, *_ = cluster
+    sandboxes._settings = sandboxes._settings.model_copy(
+        update={"hermes_sandbox_minimal_image": "registry.example/hermes-minimal:1"}
+    )
+
+    def pod(variant: str | None):
+        return sandboxes.build_pod(
+            session_id=SESSION,
+            org_id=ORG,
+            conversation_id=CONVERSATION,
+            created=1_700_000_000.0,
+            guard_address=GUARD,
+            variant=variant,
+        )
+
+    default, standard, minimal = pod(None), pod("standard"), pod("minimal")
+
+    assert default.spec.containers[0].image == standard.spec.containers[0].image == "aurum-ai-hermes-sandbox:latest"
+    assert default.metadata.labels["aurum-ai.hermes-variant"] == "standard"
+    assert minimal.spec.containers[0].image == "registry.example/hermes-minimal:1"
+    assert minimal.metadata.labels["aurum-ai.hermes-variant"] == "minimal"
+
+
+def test_a_pod_of_a_variant_the_operator_did_not_enable_is_not_built(cluster) -> None:
+    sandboxes, *_ = cluster
+    with pytest.raises(HermesSandboxError, match="hermes_sandbox_variant_unavailable"):
+        sandboxes.build_pod(
+            session_id=SESSION,
+            org_id=ORG,
+            conversation_id=CONVERSATION,
+            created=1_700_000_000.0,
+            guard_address=GUARD,
+            variant="minimal",
+        )

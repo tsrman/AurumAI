@@ -108,6 +108,8 @@ spec:
               value: {{ .Values.hermes.enabled | quote }}
             - name: APP_HERMES_EGRESS_MAX_MODE
               value: {{ .Values.hermes.egress.maxMode | quote }}
+            - name: APP_HERMES_SANDBOX_VARIANTS
+              value: {{ include "aurum-ai.hermesSandboxVariants" . | quote }}
             # Write side of code-skill bundle upload (skill_bundles.py) lives
             # only on this plane.
             - name: APP_S3_ENDPOINT

@@ -69,6 +69,7 @@ def _response(agent: AgentDefinition, *, can_write: bool) -> AgentDefinitionResp
         imagesEnabled=agent.images_enabled,
         askUserEnabled=agent.ask_user_enabled,
         hermesEgressMode=cast(Any, agent.hermes_egress_mode),
+        hermesSandboxVariant=cast(Any, agent.hermes_sandbox_variant),
         useOrgHermesModel=agent.use_org_hermes_model,
         hermesSkillsScope=cast(Any, agent.hermes_skills_scope),
         archivedAt=agent.archived_at,
@@ -280,7 +281,12 @@ async def update_agent_definition(
     assert knowledge_base_ids is not None
     if agent.kind != "hermes" and any(
         field in data.model_fields_set
-        for field in ("hermes_egress_mode", "use_org_hermes_model", "hermes_skills_scope")
+        for field in (
+            "hermes_egress_mode",
+            "hermes_sandbox_variant",
+            "use_org_hermes_model",
+            "hermes_skills_scope",
+        )
     ):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

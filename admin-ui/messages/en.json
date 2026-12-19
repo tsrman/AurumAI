@@ -140,7 +140,15 @@
       "checkModel": "Check tool calling",
       "checkModelOk": "The model answers with native tool calls.",
       "checkModelNo": "This model did not call a tool. Hermes cannot use its tools with it; choose another model.",
-      "checkModelUnknown": "The check could not be completed (the gateway did not answer). Try again later."
+      "checkModelUnknown": "The check could not be completed (the gateway did not answer). Try again later.",
+      "sandbox": "Sandbox",
+      "sandboxHint": "Can only lower the organization's choice. Users without the right to the standard sandbox get the minimal one either way.",
+      "sandbox_org": "As the organization",
+      "sandbox_org_hint": "Follow the organization's sandbox.",
+      "sandbox_minimal": "Minimal",
+      "sandbox_minimal_hint": "No Python, Node.js or browser: shell, curl, git and the embedded interpreter.",
+      "sandbox_standard": "Standard",
+      "sandbox_standard_hint": "Python with its libraries, Node.js and a browser. Needs the right to the standard sandbox."
     }
   },
   "access": {
@@ -610,7 +618,14 @@
       "capabilityHint": "People also need the “Use Hermes Agent” capability, given on the Groups page.",
       "loadFailed": "Could not load Hermes Agent settings",
       "saving": "Saving...",
-      "save": "Save Hermes Agent settings"
+      "save": "Save Hermes Agent settings",
+      "sandbox": "Sandbox",
+      "sandboxHint": "Which sandbox Hermes Agent runs in. The minimal one has no Python, Node.js or browser. People also need the “Use the standard Hermes sandbox” capability for the standard one; without it they get the minimal one.",
+      "sandboxVariants": {
+        "default": "Standard where the user may have it",
+        "standard": "Standard",
+        "minimal": "Minimal for everyone"
+      }
     }
   },
   "skills": {
