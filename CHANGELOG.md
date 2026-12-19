@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 (2026-12-19)
+
+Who gets which Hermes sandbox is now decided per organization, agent and user: where the operator
+offers both the standard and the minimal sandbox, the new `hermes.sandbox.standard` capability gates
+the standard one. Upgrading gives the capability to everyone who holds `agents.hermes`, so nothing
+changes until an administrator withdraws it.
 
 ### Added
 
