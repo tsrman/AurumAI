@@ -41,6 +41,9 @@ async def list_gateway_models() -> list[dict[str, Any]]:
     """Return chat-capable models from the configured LLM gateway."""
     if settings.DEBUG and not settings.GATEWAY_API_KEY:
         return _mock_models()
+    if not settings.gateway_configured:
+        # No gateway in the environment: providers added in the Admin GUI are the source.
+        return []
 
     try:
         async with httpx.AsyncClient(
@@ -70,8 +73,6 @@ async def list_gateway_models() -> list[dict[str, Any]]:
 
 async def _default_snapshot() -> GatewayCatalogSnapshot:
     """The environment's gateway as models; an unreachable one lists nothing."""
-    if not settings.gateway_configured and not settings.DEBUG:
-        return GatewayCatalogSnapshot(GatewayCatalogStatus.AVAILABLE, ())
     models = await list_gateway_models()
     return GatewayCatalogSnapshot(GatewayCatalogStatus.AVAILABLE, tuple(models))
 
