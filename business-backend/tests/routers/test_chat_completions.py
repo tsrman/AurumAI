@@ -209,6 +209,7 @@ async def test_internal_completion_callers_require_and_accept_live_v2_model_gran
     async def fake_stream_chat(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         if on_accepted is not None:
@@ -260,6 +261,7 @@ async def test_chat_completions_forwards_gateway_chunks_as_sse(db):
     async def fake_stream_chat(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         if on_accepted is not None:
@@ -299,6 +301,7 @@ async def test_chat_completions_always_requests_stream_true_upstream(db):
     async def fake_stream_chat(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         if on_accepted is not None:
@@ -342,6 +345,7 @@ async def test_chat_completions_gateway_error_mid_stream_yields_clean_error_even
     async def failing_stream_chat(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         if on_accepted is not None:
@@ -382,6 +386,7 @@ async def test_chat_completions_accounts_the_last_valid_provider_usage(db) -> No
     async def accepted_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         captured_request.update(request)
@@ -443,6 +448,7 @@ async def test_chat_completions_correlates_workflow_usage_without_forwarding_fie
     async def accepted_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         captured_request.update(request)
@@ -511,6 +517,7 @@ async def test_chat_completions_keeps_an_accepted_request_without_valid_usage(db
     async def accepted_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         assert on_accepted is not None
@@ -548,6 +555,7 @@ async def test_chat_completions_cancels_a_reservation_before_gateway_acceptance(
     async def rejected_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         response = httpx.Response(502, request=httpx.Request("POST", "http://gateway/x"))
@@ -589,6 +597,7 @@ async def test_chat_completions_returns_real_429_before_opening_the_stream(db) -
     async def must_not_start(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         nonlocal stream_started
@@ -634,6 +643,7 @@ async def test_provider_acceptance_failure_never_refunds_the_request(db) -> None
     async def accepted_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         assert on_accepted is not None
@@ -666,6 +676,7 @@ async def test_client_cancellation_before_acceptance_runs_shielded_cleanup(db) -
     async def cancelled_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         raise asyncio.CancelledError
@@ -699,6 +710,7 @@ async def test_null_usage_chunks_are_not_reported_as_invalid(db, caplog) -> None
     async def accepted_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         assert on_accepted is not None
@@ -746,6 +758,7 @@ async def test_completion_failure_does_not_truncate_a_delivered_stream(db, caplo
     async def accepted_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         assert on_accepted is not None
@@ -793,6 +806,7 @@ async def test_accepted_stream_without_any_usage_is_logged_as_unaccounted(db, ca
     async def accepted_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         assert on_accepted is not None
@@ -834,6 +848,7 @@ async def test_stream_that_never_reached_the_gateway_logs_nothing_unaccounted(db
     async def mock_like_stream(
         request: dict[str, object],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):
         yield '{"choices":[{"delta":{"content":"Hi"}}]}'
@@ -882,7 +897,7 @@ async def test_a_participants_model_call_is_billed_to_the_participant_not_the_ow
         )
     quota.reserve_error = None
 
-    async def stream(request, *, on_accepted=None):  # noqa: ANN001, ANN202
+    async def stream(request, *, org_id=None, on_accepted=None):  # noqa: ANN001, ANN202
         yield "data: [DONE]\n\n"
 
     with patch("src.routers.chat.llm_client.stream_chat", side_effect=stream):

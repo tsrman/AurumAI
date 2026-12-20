@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     GATEWAY_API_KEY: str = ""
     GATEWAY_VERIFY_SSL: bool = True
     GATEWAY_CA_CERT: Optional[str] = None
+    # Providers an administrator adds in the Admin GUI (services/llm_provider_url.py): plain http is
+    # off unless the operator allows it, and a host that resolves to a private address must be listed.
+    LLM_PROVIDER_ALLOW_HTTP: bool = False
+    LLM_PROVIDER_ALLOWED_HOSTS: str = ""
 
     SECRET_KEY: str = _INSECURE_SECRET_KEY
 
@@ -121,6 +125,15 @@ class Settings(BaseSettings):
                 "when APP_WEB_ENABLED is true"
             )
         return self
+
+    @property
+    def gateway_configured(self) -> bool:
+        """Whether the environment's gateway is a provider at all (it needs a key)."""
+        return bool(self.GATEWAY_API_KEY)
+
+    @property
+    def llm_provider_allowed_hosts(self) -> tuple[str, ...]:
+        return tuple(h.strip() for h in self.LLM_PROVIDER_ALLOWED_HOSTS.split(",") if h.strip())
 
     @property
     def gateway_verify(self) -> bool | str:

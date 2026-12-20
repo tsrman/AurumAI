@@ -600,7 +600,7 @@ async def _maybe_classify_workflow(
         await quota.accept(org_id, quota_request_id)
 
     try:
-        async for chunk_json in llm_client.stream_chat(llm_request, on_accepted=on_accepted):
+        async for chunk_json in llm_client.stream_chat(llm_request, org_id=org_id, on_accepted=on_accepted):
             if not chunk_json:
                 continue
             usage = _parse_provider_usage(

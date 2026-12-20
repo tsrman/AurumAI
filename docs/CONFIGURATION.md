@@ -45,6 +45,20 @@ final `/v1`. `GATEWAY_API_KEY` is supplied by the operator. TLS verification is 
 corporate CA configuration uses the existing gateway CA/verification settings.
 The runner uses the API proxy, not direct provider credentials.
 
+The gateway is optional: without `GATEWAY_API_KEY` the platform starts and works, the
+gateway lists no models, and organization administrators add providers in Admin → Models
+(any OpenAI-compatible API; keys are stored encrypted with `APP_SECRET_KEY`, so rotating
+that secret makes stored provider keys unreadable until they are entered again). A
+gateway that needs no key still needs any non-empty `GATEWAY_API_KEY`.
+
+Addresses typed into the GUI are called from the backend, so they are checked at every
+use: `https` only, no credentials in the URL, every address the host resolves to must be
+public, and redirects are not followed. For a provider on a private network set
+`APP_LLM_PROVIDER_ALLOWED_HOSTS` to its comma-separated host names (only listed hosts may
+resolve to private addresses); `APP_LLM_PROVIDER_ALLOW_HTTP=true` also permits plain `http`.
+A resolver that answers with special-use addresses for public names (a proxy's fake-IP DNS mode answers
+from `198.18.0.0/15`) is refused the same way; list the provider's host to use it.
+
 In Admin UI, select a default model under Models. A model marked as requiring
 organization access can be selected for configuration; use the grant editor below
 to give the organization read access, apply the grants, then save the default.

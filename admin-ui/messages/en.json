@@ -574,7 +574,8 @@
     "columns": {
       "model": "Model",
       "availability": "Availability",
-      "actions": "Actions"
+      "actions": "Actions",
+      "shown": "Shown"
     },
     "defaultBadge": "Default",
     "orgReadable": "Whole organization",
@@ -626,7 +627,62 @@
         "standard": "Standard",
         "minimal": "Minimal for everyone"
       }
-    }
+    },
+    "providers": {
+      "title": "Providers",
+      "hint": "OpenAI-compatible APIs next to the gateway of this installation. The models of a provider appear as prefix/model-id and are granted like any other.",
+      "empty": "No providers added. Models come from the gateway of this installation, if it has one.",
+      "add": "Add provider",
+      "addTitle": "Add a provider",
+      "addHint": "Any API with /models and /chat/completions: OpenAI, OpenRouter, vLLM, Ollama, LiteLLM.",
+      "columns": {
+        "name": "Name",
+        "address": "Address",
+        "key": "API key",
+        "enabled": "Enabled",
+        "actions": "Actions"
+      },
+      "keySet": "Set",
+      "keyNone": "None",
+      "enabledAria": "Use {name}",
+      "check": "Check",
+      "checkAria": "Check {name}",
+      "checking": "Checking...",
+      "checkOk": "Answers, {count} models",
+      "checkFailed": "Does not answer",
+      "remove": "Remove",
+      "removeAria": "Remove {name}",
+      "removeTitle": "Remove {name}?",
+      "removeBody": "Its models disappear from pickers. Access grants and conversations keep their ids, so adding the provider again restores them.",
+      "fields": {
+        "name": "Name",
+        "slug": "Prefix",
+        "baseUrl": "Address (base URL)",
+        "apiKey": "API key"
+      },
+      "slugHint": "Models are named {slug}/model-id. The prefix cannot be changed later.",
+      "keyHint": "The key is stored encrypted and is never shown again.",
+      "cancel": "Cancel",
+      "save": "Add"
+    },
+    "settings": {
+      "title": "Settings of {model}",
+      "hint": "Empty fields are not set. Parameters apply when a request does not set them itself.",
+      "displayName": "Display name",
+      "displayNameHint": "Shown to people instead of the id. Access and agents keep using the id.",
+      "temperature": "Temperature",
+      "topP": "Top P",
+      "maxTokens": "Max tokens",
+      "reasoningEffort": "Reasoning effort",
+      "notSet": "Not set",
+      "parametersHint": "Temperature set by a conversation, an agent or the organization default is used before this one.",
+      "systemPrompt": "System prompt",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "shownAria": "Show {model} in pickers",
+    "configure": "Settings",
+    "configureAria": "Settings of {model}"
   },
   "skills": {
     "table": {

@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Cpu, KeyRound } from "lucide-react";
+import { Cpu, KeyRound, Settings2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, Slider, Toggle } from "@/components/primitives";
 import { AccessDialog, type AccessTarget } from "@/components/authorization/AccessDialog";
+import { ModelSettingsDialog } from "@/components/models/ModelSettingsDialog";
+import { ProvidersSection } from "@/components/models/ProvidersSection";
 import {
   AdminGate,
   EmptyState,
@@ -27,6 +29,7 @@ import {
   useOrganizationImageModels,
   useUpdateOrganizationHermesSettings,
   useUpdateOrganizationImageModels,
+  useUpdateModelSettings,
   useUpdateOrganizationModelSettings,
 } from "@/hooks/useAdminModels";
 import { useErrorMessage } from "@/lib/errors";
@@ -49,6 +52,7 @@ function ModelsContent({ canWrite }: { canWrite: boolean }) {
   const errorMessage = useErrorMessage();
   const models = useAdminModels();
   const [access, setAccess] = useState<AccessTarget | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
 
   if (models.isLoading) return <p role="status" className="p-6 text-sm text-aurum-text-3">{t("loading")}</p>;
   if (models.error || !models.data) {
@@ -64,11 +68,13 @@ function ModelsContent({ canWrite }: { canWrite: boolean }) {
   return (
     <PageBody>
       <GatewayNotice settings={settings} />
+      <ProvidersSection canWrite={canWrite} />
       <DefaultsSection settings={settings} canWrite={canWrite} onGrantAccess={openAccess} />
       <ImageModelsSection canWrite={canWrite} />
       <HermesSection settings={settings} canWrite={canWrite} />
-      <CatalogSection settings={settings} canWrite={canWrite} onAccess={openAccess} />
+      <CatalogSection settings={settings} canWrite={canWrite} onAccess={openAccess} onEdit={setEditing} />
       <AccessDialog target={access} onClose={() => setAccess(null)} />
+      <ModelSettingsDialog modelId={editing} onClose={() => setEditing(null)} />
     </PageBody>
   );
 }
@@ -467,16 +473,23 @@ function CatalogSection({
   settings,
   canWrite,
   onAccess,
+  onEdit,
 }: {
   settings: AdminModelSettings;
   canWrite: boolean;
   onAccess: (id: string) => void;
+  onEdit: (id: string) => void;
 }) {
   const t = useTranslations("models");
+  const hide = useUpdateModelSettings();
   const [search, setSearch] = useState("");
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    return query ? settings.models.filter((model) => model.id.toLocaleLowerCase().includes(query)) : settings.models;
+    return query
+      ? settings.models.filter((model) =>
+          `${model.id} ${model.displayName ?? ""}`.toLocaleLowerCase().includes(query),
+        )
+      : settings.models;
   }, [settings.models, search]);
 
   return (
@@ -490,6 +503,7 @@ function CatalogSection({
             <tr>
               <Th>{t("columns.model")}</Th>
               <Th>{t("columns.availability")}</Th>
+              <Th>{t("columns.shown")}</Th>
               <Th className="text-right">{t("columns.actions")}</Th>
             </tr>
           </thead>
@@ -497,6 +511,7 @@ function CatalogSection({
             {filtered.map((model) => (
               <Tr key={model.id}>
                 <Td>
+                  {model.displayName ? <span className="mr-2 text-sm text-aurum-text">{model.displayName}</span> : null}
                   <span className="font-mono text-xs text-aurum-text">{model.id}</span>
                   {model.isDefault ? <Badge color="amber" className="ml-2">{t("defaultBadge")}</Badge> : null}
                 </Td>
@@ -507,7 +522,23 @@ function CatalogSection({
                     <Badge color="rose">{t("restricted")}</Badge>
                   )}
                 </Td>
+                <Td>
+                  <Toggle
+                    checked={!model.hidden}
+                    disabled={!canWrite || hide.isPending}
+                    aria-label={t("shownAria", { model: model.id })}
+                    onChange={(shown) => hide.mutate({ modelId: model.id, changes: { hidden: !shown } })}
+                  />
+                </Td>
                 <Td className="text-right">
+                  {canWrite ? (
+                    <RowAction
+                      icon={<Settings2 className="h-4 w-4" aria-hidden="true" />}
+                      label={t("configure")}
+                      ariaLabel={t("configureAria", { model: model.id })}
+                      onClick={() => onEdit(model.id)}
+                    />
+                  ) : null}
                   {canWrite ? (
                     <RowAction
                       icon={<KeyRound className="h-4 w-4" aria-hidden="true" />}

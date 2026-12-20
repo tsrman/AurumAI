@@ -10,6 +10,7 @@ from src.core.authorization_types import (
     ResourceType,
 )
 from src.services.authorization import authorization_service
+from src.services.llm_providers import hidden_model_ids
 
 
 def _subject(
@@ -59,12 +60,19 @@ async def allowed_model_ids(
     user_id: str | None = None,
     role: str = "member",
 ) -> list[str]:
-    """Filter gateway model IDs through the authoritative resource grants."""
-    return await _allowed_model_ids(
+    """Filter model IDs through the authoritative resource grants.
+
+    A model the organization hid (Admin → Models) is allowed to nobody; its grants stay.
+    """
+    allowed = await _allowed_model_ids(
         session,
         _subject(org_id, user_id, role),
         model_ids,
     )
+    if not org_id or not allowed:
+        return allowed
+    hidden = await hidden_model_ids(session, UUID(org_id))
+    return [model_id for model_id in allowed if model_id not in hidden]
 
 
 async def ensure_model_allowed(

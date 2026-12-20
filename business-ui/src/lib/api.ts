@@ -25,6 +25,8 @@ export interface Model {
   id: string;
   object?: string;
   vision?: boolean;
+  // What an administrator named the model; the id is kept for access and agents.
+  displayName?: string | null;
 }
 
 export const api = ky.create({

@@ -453,7 +453,7 @@ async def test_an_unstreamed_request_gets_one_json_completion(hermes_env) -> Non
 
 
 async def test_an_unstreamed_request_reports_upstream_failure(hermes_env) -> None:
-    async def failing(request, *, on_accepted=None):  # noqa: ANN001, ANN202
+    async def failing(request, *, org_id=None, on_accepted=None):  # noqa: ANN001, ANN202
         response = httpx.Response(500, request=httpx.Request("POST", "http://gateway/v1/chat/completions"), text="boom")
         raise httpx.HTTPStatusError("gateway failed", request=response.request, response=response)
         yield ""  # pragma: no cover
@@ -469,7 +469,7 @@ async def test_an_unstreamed_request_reports_upstream_failure(hermes_env) -> Non
 
 
 async def test_an_upstream_failure_reaches_the_sandbox_as_status_and_type_only(hermes_env) -> None:
-    async def refused(request, *, on_accepted=None):  # noqa: ANN001, ANN202
+    async def refused(request, *, org_id=None, on_accepted=None):  # noqa: ANN001, ANN202
         response = httpx.Response(
             402,
             request=httpx.Request("POST", "https://provider.example/v1/chat/completions"),

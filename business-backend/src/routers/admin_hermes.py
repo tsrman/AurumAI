@@ -156,7 +156,7 @@ async def check_hermes_model(
     # Release the transaction before the gateway call.
     await session.commit()
     return ApiResponse(
-        data=ModelCheckResponse(model=data.model, tool_calls=await supports_tool_calls(data.model)),
+        data=ModelCheckResponse(model=data.model, tool_calls=await supports_tool_calls(data.model, str(org_id))),
         meta=_meta(),
     )
 

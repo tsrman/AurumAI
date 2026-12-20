@@ -104,6 +104,10 @@ spec:
                   key: APP_GATEWAY_API_KEY
             - name: APP_GATEWAY_VERIFY_SSL
               value: {{ .Values.external.llmGateway.verifySsl | quote }}
+            - name: APP_LLM_PROVIDER_ALLOWED_HOSTS
+              value: {{ join "," .Values.llmProviders.allowedHosts | quote }}
+            - name: APP_LLM_PROVIDER_ALLOW_HTTP
+              value: {{ .Values.llmProviders.allowHttp | quote }}
             # app_factory.py makes this the single exact CORS allow_origins
             # entry, so it must carry the port the browser actually connects
             # to (ingress.externalPort) — see the helper.

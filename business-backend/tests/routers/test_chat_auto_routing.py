@@ -78,7 +78,7 @@ async def test_classifier_cancellation_refunds_only_unaccepted_calls(accepted, c
     quota = RoutingQuota()
     entered = asyncio.Event()
 
-    async def stream(request, *, on_accepted=None):
+    async def stream(request, *, org_id=None, on_accepted=None):
         if accepted:
             await on_accepted()
         entered.set()
@@ -133,7 +133,7 @@ def _fixture():
 
 
 def _fake_stream_chat(content: str):
-    async def stream(request, *, on_accepted=None):  # noqa: ANN001
+    async def stream(request, *, org_id=None, on_accepted=None):  # noqa: ANN001
         if on_accepted is not None:
             await on_accepted()
         yield json.dumps({"choices": [{"delta": {"content": content}}]})

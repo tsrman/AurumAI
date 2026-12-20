@@ -184,8 +184,8 @@ export function AppShellProvider({
     if (!isAuthenticated) return mockModels;
     return (modelsData?.data ?? []).map((m) => ({
       id: m.id,
-      name: m.id,
-      shortName: m.id,
+      name: m.displayName || m.id,
+      shortName: m.displayName || m.id,
       description: "",
       vision: m.vision === true,
     }));

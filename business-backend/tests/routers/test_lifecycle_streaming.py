@@ -14,6 +14,7 @@ from sqlalchemy.pool import NullPool
 from src.core import dependencies
 from src.core.auth import UserInfo, get_current_user, get_current_user_or_session
 from src.core.config import settings
+from src.services.llm_providers import ResolvedModel
 from src.core.database import _AppSession
 from src.core.dependencies import get_org_db_session
 from src.models.interaction import InteractionTurn
@@ -62,6 +63,13 @@ async def test_live_llm_stream_allows_parallel_internal_request_and_persisted_ca
     monkeypatch.setattr(chat.interaction_service, "signal_turn_cancel", AsyncMock())
     monkeypatch.setattr(chat, "get_langfuse", lambda: None)
     monkeypatch.setattr(chat.llm_client, "api_key", "isolated-test-credential")
+    monkeypatch.setattr(settings, "GATEWAY_API_KEY", "isolated-test-credential")
+
+    async def default_gateway(org_id: object, model_id: str) -> ResolvedModel:
+        # The provider lookup has its own database session, which this test does not exercise.
+        return ResolvedModel(model_id, model_id, settings.LLM_GATEWAY_URL, "isolated-test-credential", None)
+
+    monkeypatch.setattr(chat.llm_client, "_resolve", default_gateway)
     entered, release = asyncio.Event(), asyncio.Event()
     calls = 0
 

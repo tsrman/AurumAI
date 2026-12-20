@@ -83,6 +83,10 @@ spec:
                   key: APP_GATEWAY_API_KEY
             - name: APP_GATEWAY_VERIFY_SSL
               value: {{ .Values.external.llmGateway.verifySsl | quote }}
+            - name: APP_LLM_PROVIDER_ALLOWED_HOSTS
+              value: {{ join "," .Values.llmProviders.allowedHosts | quote }}
+            - name: APP_LLM_PROVIDER_ALLOW_HTTP
+              value: {{ .Values.llmProviders.allowHttp | quote }}
             # Single exact CORS allow_origins entry — admin-ui's own origin,
             # port included. See backend-deployment.yaml.
             - name: APP_FRONTEND_URL
