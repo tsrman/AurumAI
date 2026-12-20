@@ -237,3 +237,49 @@ async def test_models_route_marks_vision_models_only_with_images_enabled(
 
     assert {m["id"]: m["vision"] for m in off} == {vision_id: False, text_id: False}
     assert {m["id"]: m["vision"] for m in on} == {vision_id: True, text_id: False}
+
+
+@pytest.mark.asyncio
+async def test_the_development_mock_does_not_join_a_real_provider(
+    db, test_org: Organization, test_user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no gateway key, DEBUG lists three sample models; once a provider is added they go."""
+    from src.core.config import settings
+    from src.services import llm_providers
+
+    monkeypatch.setattr(settings, "DEBUG", True)
+    monkeypatch.setattr(settings, "GATEWAY_API_KEY", "")
+
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    async def listed(provider, resolver=None):  # noqa: ANN001, ANN202
+        return [{"id": "gpt-4o-mini"}]
+
+    monkeypatch.setattr(llm_providers, "_provider_models", listed)
+    await llm_providers.create_provider(
+        db, test_org.id, slug="demo", name="Demo", base_url="https://llm.example.com/v1",
+        api_key=None, resolve=resolve,
+    )
+    await db.commit()
+    app = FastAPI()
+    app.include_router(models_router.router, prefix="/v1")
+    app.dependency_overrides[get_current_user] = lambda: UserInfo(
+        user_id=str(test_user.id), org_id=str(test_org.id), role="org_admin"
+    )
+
+    async def session_override():  # noqa: ANN202
+        yield db
+
+    app.dependency_overrides[get_org_db_session] = session_override
+    monkeypatch.setattr(
+        "src.routers.models.allowed_model_ids",
+        lambda session, org, ids, **kw: _echo(ids),
+    )
+    async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/v1/models")
+    assert [m["id"] for m in response.json()["data"]] == ["demo/gpt-4o-mini"]
+
+
+async def _echo(ids):  # noqa: ANN001, ANN202
+    return list(ids)

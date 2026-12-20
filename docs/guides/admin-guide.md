@@ -132,7 +132,7 @@ conversations are never shown, and the administrator role is not a way to read t
 
 ## Models
 
-![Models page: defaults and image settings](../assets/screenshots/admin-models.png)
+![Models page: providers and defaults](../assets/screenshots/admin-models.png)
 
 **Models** lists the models of the gateway of this installation (when the operator set
 one) and of the providers you added. The status bar says whether the gateway is
@@ -153,6 +153,7 @@ reachable. When a provider adds, renames or removes a model, follow
   (temperature, top P, max tokens, reasoning effort) and a system prompt added before the
   conversation. A parameter applies when the request does not set it; a temperature set by a
   conversation, an agent or the organization default is used instead.
+  ![The settings of a model: display name, parameters and system prompt](../assets/screenshots/admin-model-settings.png)
 - **Hide.** The *Shown* switch removes a model of any provider, including the
   gateway's, from every picker and refuses new requests to it. Grants and stored ids stay,
   so showing it again restores it.
@@ -277,7 +278,7 @@ against the quota too. In addition each user is rate-limited
 
 ## A first-day checklist
 
-1. Sign in to the Admin app. Check **Models** shows *Gateway available*.
+1. Sign in to the Admin app. Check **Models** shows *Models available*.
 2. Choose a default model and decide which groups may use which models.
 3. In **Groups → Default permissions** keep `chat.send` and add only what everyone
    should have.

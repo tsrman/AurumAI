@@ -187,7 +187,7 @@ test.describe("Organization models and analytics: full UI lifecycle", () => {
         .toBe("business-ui");
 
       await adminPage.goto(`${ADMIN_URL}/admin/models`);
-      await expect(adminPage.getByText("Gateway available")).toBeVisible();
+      await expect(adminPage.getByText("Models available")).toBeVisible();
       await adminPage.getByLabel("Default model").selectOption(MODEL);
       const saved = adminPage.waitForResponse(
         (response) =>

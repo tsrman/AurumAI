@@ -10,7 +10,7 @@ from src.core.auth import get_current_user, UserInfo
 from src.core.config import settings
 from src.core.dependencies import get_org_db_session
 from src.schemas.common import ApiResponse, Meta
-from src.services.llm_providers import organization_catalog
+from src.services.llm_providers import list_providers, organization_catalog
 from src.services.model_access import allowed_model_ids
 from src.services.model_catalog import GatewayCatalogSnapshot, GatewayCatalogStatus
 from src.services.organization_model_settings import organization_model_settings_service
@@ -71,8 +71,11 @@ async def list_gateway_models() -> list[dict[str, Any]]:
     ]
 
 
-async def _default_snapshot() -> GatewayCatalogSnapshot:
+async def _default_snapshot(*, has_providers: bool) -> GatewayCatalogSnapshot:
     """The environment's gateway as models; an unreachable one lists nothing."""
+    if has_providers and not settings.gateway_configured:
+        # The development mock stands in for a missing gateway only while nothing real is added.
+        return GatewayCatalogSnapshot(GatewayCatalogStatus.AVAILABLE, ())
     models = await list_gateway_models()
     return GatewayCatalogSnapshot(GatewayCatalogStatus.AVAILABLE, tuple(models))
 
@@ -84,7 +87,10 @@ async def list_models(
 ) -> ApiResponse[list[dict[str, Any]]]:
     """Return the organization's models readable through Authorization v2 grants."""
     org_uuid = UUID(user.org_id)
-    catalog = await organization_catalog(session, org_uuid, default_snapshot=await _default_snapshot())
+    has_providers = any(p.enabled for p in await list_providers(session, org_uuid))
+    catalog = await organization_catalog(
+        session, org_uuid, default_snapshot=await _default_snapshot(has_providers=has_providers)
+    )
     models = [dict(m) for m in catalog.snapshot.models if isinstance(m, dict)]
     model_ids = {m.get("id") for m in models if isinstance(m, dict)}
     visible_ids = set(
