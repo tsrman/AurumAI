@@ -540,15 +540,15 @@
   },
   "models": {
     "gateway": {
-      "available": "Gateway available",
+      "available": "Models available",
       "mock": "Test catalog",
-      "unavailable": "Gateway catalog unavailable"
+      "unavailable": "Model catalog unavailable"
     },
     "loading": "Loading models...",
     "loadFailed": "Could not load models",
     "title": "Models",
-    "subtitle": "Organization defaults and who may use each model from the gateway.",
-    "gatewayUnavailableHint": "The gateway catalog is unavailable. You can clear the saved setting but cannot choose a new model.",
+    "subtitle": "Providers, organization defaults and who may use each model.",
+    "gatewayUnavailableHint": "The model catalog is unavailable. You can clear the saved setting but cannot choose a new model.",
     "defaultModel": "Default model",
     "noDefault": "No default model",
     "unavailable": "{model} — unavailable",

@@ -102,6 +102,9 @@ LLM_GATEWAY_URL=https://gateway.example.org
 GATEWAY_API_KEY=operator-supplied-key
 ```
 
+The gateway is optional: with both empty, administrators add providers (name, base URL, API
+key) in Admin → Models → Providers, and can rename or hide any model there.
+
 The gateway base URL excludes the final `/v1`; the backend constructs the API path.
 Recreate both API planes after changing gateway settings. The runner always calls
 the backend proxy with its own session token, preserving authorization and quota.

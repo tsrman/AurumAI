@@ -63,12 +63,19 @@ runner.
 
 ### Connect a real model
 
-Any OpenAI-compatible gateway works. In `.env`:
+Any OpenAI-compatible API works, and there are two ways to connect it. Either set a gateway
+for the whole installation in `.env`:
 
 ```dotenv
 LLM_GATEWAY_URL=https://gateway.example.org   # base URL without the final /v1
 GATEWAY_API_KEY=operator-supplied-key
 ```
+
+or leave both empty and let an organization administrator add providers in **Admin → Models →
+Providers** (name, prefix, base URL, API key). The two combine: the gateway's models keep their
+ids and a provider's are named `prefix/model-id`. The platform starts and runs without a gateway.
+A provider on a private network must be listed in `APP_LLM_PROVIDER_ALLOWED_HOSTS`, see
+[configuration](../CONFIGURATION.md#gateway-and-evaluation).
 
 Recreate both API planes afterwards (`docker compose up -d --force-recreate backend backend-admin`).
 Then open **Models** in the Admin app: the gateway's models appear there and you decide

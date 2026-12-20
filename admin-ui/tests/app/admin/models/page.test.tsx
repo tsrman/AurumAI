@@ -179,7 +179,7 @@ test("shows access loading, denial, and query errors", () => {
 test("renders catalog and saves a cleared default", () => {
   render(<AdminModelsPage />);
 
-  expect(screen.getByText("Gateway available")).toBeInTheDocument();
+  expect(screen.getByText("Models available")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   const catalog = screen.getByRole("table", { name: "Catalog" });
   expect(within(catalog).getByText("provider/private").closest("tr")).toHaveTextContent("Restricted");
@@ -265,7 +265,7 @@ test("during an outage only clearing the saved default remains available", () =>
   };
   render(<AdminModelsPage />);
 
-  expect(screen.getByText("Gateway catalog unavailable")).toBeInTheDocument();
+  expect(screen.getByText("Model catalog unavailable")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Default model"), {
     target: { value: "" },

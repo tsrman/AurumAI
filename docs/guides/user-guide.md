@@ -61,7 +61,8 @@ to try again.
 
 The model picker lists the models your administrator has made available to you.
 Your choice applies to the conversation. Without a choice, your default from
-[Settings](#settings) is used, then the organization's default.
+[Settings](#settings) is used, then the organization's default. A model may carry a name
+your administrator gave it instead of its id.
 
 ![The model picker](../assets/screenshots/chat-model-picker.png)
 
