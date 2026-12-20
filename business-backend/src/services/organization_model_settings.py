@@ -32,11 +32,18 @@ class ModelNotOrganizationReadable(Exception):
     pass
 
 
+def _text(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
 @dataclass(frozen=True, slots=True)
 class OrganizationModelEntry:
     id: str
     organization_readable: bool
     is_default: bool
+    provider: str | None = None
+    display_name: str | None = None
+    hidden: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,11 +109,17 @@ class OrganizationModelSettingsService:
         default_temperature = await self.default_temperature(session, org_id)
         readable_ids = await self._organization_readable_ids(session, org_id)
         model_ids = self._chat_model_ids(snapshot)
+        described = {
+            str(model["id"]): model for model in snapshot.models if isinstance(model.get("id"), str)
+        }
         entries = tuple(
             OrganizationModelEntry(
                 id=model_id,
                 organization_readable=model_id in readable_ids,
                 is_default=model_id == default_model,
+                provider=_text(described[model_id].get("provider")),
+                display_name=_text(described[model_id].get("display_name")),
+                hidden=bool(described[model_id].get("hidden")),
             )
             for model_id in model_ids
         )

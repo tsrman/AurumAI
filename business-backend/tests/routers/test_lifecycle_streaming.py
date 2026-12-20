@@ -62,6 +62,7 @@ async def test_live_llm_stream_allows_parallel_internal_request_and_persisted_ca
     monkeypatch.setattr(chat.interaction_service, "signal_turn_cancel", AsyncMock())
     monkeypatch.setattr(chat, "get_langfuse", lambda: None)
     monkeypatch.setattr(chat.llm_client, "api_key", "isolated-test-credential")
+    monkeypatch.setattr(settings, "GATEWAY_API_KEY", "isolated-test-credential")
     entered, release = asyncio.Event(), asyncio.Event()
     calls = 0
 

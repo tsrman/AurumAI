@@ -270,6 +270,8 @@ services:
       APP_GATEWAY_API_KEY: "${GATEWAY_API_KEY:-}"
       APP_GATEWAY_VERIFY_SSL: "${GATEWAY_VERIFY_SSL:-true}"
       APP_GATEWAY_CA_CERT: "${GATEWAY_CA_CERT:-}"
+      APP_LLM_PROVIDER_ALLOWED_HOSTS: "${APP_LLM_PROVIDER_ALLOWED_HOSTS:-}"
+      APP_LLM_PROVIDER_ALLOW_HTTP: "${APP_LLM_PROVIDER_ALLOW_HTTP:-false}"
       APP_FRONTEND_URL: "http://localhost:3000"
       # Environment-overridable limits support exclusive E2E bursts with many
       # requests from one user in seconds; ordinary defaults can otherwise
@@ -392,6 +394,8 @@ services:
       APP_GATEWAY_API_KEY: "${GATEWAY_API_KEY:-}"
       APP_GATEWAY_VERIFY_SSL: "${GATEWAY_VERIFY_SSL:-true}"
       APP_GATEWAY_CA_CERT: "${GATEWAY_CA_CERT:-}"
+      APP_LLM_PROVIDER_ALLOWED_HOSTS: "${APP_LLM_PROVIDER_ALLOWED_HOSTS:-}"
+      APP_LLM_PROVIDER_ALLOW_HTTP: "${APP_LLM_PROVIDER_ALLOW_HTTP:-false}"
       APP_FRONTEND_URL: "http://localhost:3100"
       # Environment-overridable limits support exclusive E2E bursts with many
       # requests from one user in seconds; ordinary defaults can otherwise

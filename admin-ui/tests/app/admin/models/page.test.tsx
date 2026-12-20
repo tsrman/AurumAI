@@ -60,7 +60,24 @@ let hermesQuery: {
 } = { data: undefined, isLoading: false, error: null };
 const hermesMutate = vi.fn();
 
+const providerRows = vi.hoisted(() => ({
+  value: [] as { id: string; slug: string; name: string; baseUrl: string; hasApiKey: boolean; enabled: boolean }[],
+}));
+const providerCreate = vi.fn((_input: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.());
+const providerUpdate = vi.fn();
+const providerDelete = vi.fn();
+const providerCheck = vi.fn();
+const modelSettingsUpdate = vi.fn((_input: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.());
+const savedModelSettings = vi.hoisted(() => ({ value: [] as unknown[] }));
+
 vi.mock("@/hooks/useAdminModels", () => ({
+  useLlmProviders: () => ({ data: { data: providerRows.value }, isLoading: false, error: null }),
+  useCreateLlmProvider: () => ({ mutate: providerCreate, isPending: false, error: null, reset: vi.fn() }),
+  useUpdateLlmProvider: () => ({ mutate: providerUpdate, isPending: false, error: null }),
+  useDeleteLlmProvider: () => ({ mutate: providerDelete, isPending: false, error: null }),
+  useCheckLlmProvider: () => ({ mutateAsync: providerCheck, isPending: false, error: null }),
+  useModelSettings: () => ({ data: { data: savedModelSettings.value }, isLoading: false, error: null }),
+  useUpdateModelSettings: () => ({ mutate: modelSettingsUpdate, isPending: false, error: null }),
   useOrganizationHermesSettings: () => hermesQuery,
   useUpdateOrganizationHermesSettings: () => ({
     mutate: hermesMutate,
@@ -99,6 +116,13 @@ beforeEach(() => {
   access = { allowed: true, canWrite: true, error: null, isLoading: false };
   query = { data: { data: available }, isLoading: false, error: null };
   mutate.mockClear();
+  providerRows.value = [];
+  savedModelSettings.value = [];
+  providerCreate.mockClear();
+  providerUpdate.mockClear();
+  providerDelete.mockClear();
+  providerCheck.mockReset();
+  modelSettingsUpdate.mockClear();
   imageMutate.mockClear();
   hermesMutate.mockClear();
   hermesQuery = {
@@ -387,4 +411,145 @@ test("a Hermes model the organization lost stays visible until it is cleared", (
   fireEvent.change(within(hermes).getByLabelText("Model"), { target: { value: "" } });
   fireEvent.click(within(hermes).getByRole("button", { name: "Save Hermes Agent settings" }));
   expect(hermesMutate).toHaveBeenCalledWith({ model: null, egressMode: "none" }, expect.anything());
+});
+
+test("without any provider the page says so and offers adding one", () => {
+  render(<AdminModelsPage />);
+  const providers = screen.getByRole("heading", { name: "Providers" }).closest("section")!;
+
+  expect(within(providers).getByText(/No providers added/)).toBeInTheDocument();
+  expect(within(providers).getByRole("button", { name: "Add provider" })).toBeEnabled();
+});
+
+test("a provider is added with a prefix made from its name and a key that is never shown back", () => {
+  render(<AdminModelsPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
+  const dialog = screen.getByRole("dialog");
+
+  fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Open Router" } });
+  expect(within(dialog).getByLabelText("Prefix")).toHaveValue("open-router");
+  fireEvent.change(within(dialog).getByLabelText("Address (base URL)"), {
+    target: { value: "https://openrouter.ai/api/v1" },
+  });
+  fireEvent.change(within(dialog).getByLabelText("API key"), { target: { value: "sk-secret" } });
+  expect(within(dialog).getByLabelText("API key")).toHaveAttribute("type", "password");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+
+  expect(providerCreate).toHaveBeenCalledWith(
+    { slug: "open-router", name: "Open Router", baseUrl: "https://openrouter.ai/api/v1", apiKey: "sk-secret" },
+    expect.anything()
+  );
+});
+
+test("a prefix the API would refuse keeps the form from being saved", () => {
+  render(<AdminModelsPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Router" } });
+  fireEvent.change(within(dialog).getByLabelText("Address (base URL)"), { target: { value: "https://r.example/v1" } });
+  fireEvent.change(within(dialog).getByLabelText("Prefix"), { target: { value: "Bad Prefix!" } });
+
+  expect(within(dialog).getByRole("button", { name: "Add" })).toBeDisabled();
+});
+
+test("a provider shows whether it has a key, can be switched off, checked and removed", async () => {
+  providerRows.value = [
+    { id: "p1", slug: "router", name: "Router", baseUrl: "https://r.example/v1", hasApiKey: true, enabled: true },
+  ];
+  providerCheck.mockResolvedValue({ data: { status: "available", models: 12 } });
+  render(<AdminModelsPage />);
+  const providers = screen.getByRole("heading", { name: "Providers" }).closest("section")!;
+
+  expect(within(providers).getByText("Set")).toBeInTheDocument();
+  expect(within(providers).queryByText(/sk-/)).not.toBeInTheDocument();
+  fireEvent.click(within(providers).getByRole("checkbox", { name: "Use Router" }));
+  expect(providerUpdate).toHaveBeenCalledWith({ id: "p1", changes: { enabled: false } });
+
+  fireEvent.click(within(providers).getByRole("button", { name: "Check Router" }));
+  expect(await within(providers).findByText("Answers, 12 models")).toBeInTheDocument();
+
+  fireEvent.click(within(providers).getByRole("button", { name: "Remove Router" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
+  expect(providerDelete).toHaveBeenCalledWith("p1");
+});
+
+test("a model of any provider can be hidden from the catalog", () => {
+  render(<AdminModelsPage />);
+  const catalog = screen.getByRole("heading", { name: "Catalog" }).closest("section")!;
+
+  fireEvent.click(within(catalog).getByRole("checkbox", { name: "Show provider/private in pickers" }));
+  expect(modelSettingsUpdate).toHaveBeenCalledWith({ modelId: "provider/private", changes: { hidden: true } });
+});
+
+test("a hidden model shows as hidden and the display name is searchable", () => {
+  query = {
+    data: {
+      data: {
+        ...available,
+        models: [
+          { id: "router/gpt", organizationReadable: true, isDefault: false, provider: "router", displayName: "Fast one", hidden: true },
+        ],
+      },
+    },
+    isLoading: false,
+    error: null,
+  };
+  render(<AdminModelsPage />);
+  const catalog = screen.getByRole("heading", { name: "Catalog" }).closest("section")!;
+
+  expect(within(catalog).getByText("Fast one")).toBeInTheDocument();
+  expect(within(catalog).getByRole("checkbox", { name: "Show router/gpt in pickers" })).not.toBeChecked();
+  fireEvent.change(within(catalog).getByRole("searchbox"), { target: { value: "fast" } });
+  expect(within(catalog).getByText("router/gpt")).toBeInTheDocument();
+});
+
+test("the settings of a model are saved as set fields and cleared ones", () => {
+  render(<AdminModelsPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Settings of provider/readable" }));
+  const dialog = screen.getByRole("dialog");
+
+  fireEvent.change(within(dialog).getByLabelText("Display name"), { target: { value: "  Fast  " } });
+  fireEvent.change(within(dialog).getByLabelText("Temperature"), { target: { value: "0.3" } });
+  fireEvent.change(within(dialog).getByLabelText("Reasoning effort"), { target: { value: "low" } });
+  fireEvent.change(within(dialog).getByLabelText("System prompt"), { target: { value: "Be brief." } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+  expect(modelSettingsUpdate).toHaveBeenCalledWith(
+    {
+      modelId: "provider/readable",
+      changes: {
+        displayName: "Fast",
+        temperature: 0.3,
+        topP: null,
+        maxTokens: null,
+        reasoningEffort: "low",
+        systemPrompt: "Be brief.",
+      },
+    },
+    expect.anything()
+  );
+});
+
+test("parameters outside their range cannot be saved", () => {
+  render(<AdminModelsPage />);
+  fireEvent.click(screen.getByRole("button", { name: "Settings of provider/readable" }));
+  const dialog = screen.getByRole("dialog");
+
+  fireEvent.change(within(dialog).getByLabelText("Temperature"), { target: { value: "3" } });
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText("Temperature"), { target: { value: "1" } });
+  fireEvent.change(within(dialog).getByLabelText("Max tokens"), { target: { value: "1.5" } });
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+test("a reader without write access sees providers but cannot change anything", () => {
+  access = { ...access, canWrite: false };
+  providerRows.value = [
+    { id: "p1", slug: "router", name: "Router", baseUrl: "https://r.example/v1", hasApiKey: false, enabled: true },
+  ];
+  render(<AdminModelsPage />);
+
+  expect(screen.queryByRole("button", { name: "Add provider" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Remove Router" })).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Use Router" })).toBeDisabled();
 });

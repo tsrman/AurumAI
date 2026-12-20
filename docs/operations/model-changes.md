@@ -7,6 +7,13 @@ is, to the platform, a different model.
 
 ## Where the catalog comes from
 
+An organization's catalog is the models of the installation's gateway (when
+`GATEWAY_API_KEY` is set) plus those of the providers its administrators added under
+Admin → Models → Providers, minus the models they hid. A provider's models are named
+`prefix/model-id`; the rest of this page describes the gateway, and a provider behaves
+the same way: its model list is read each time, and an id is the exact string it publishes.
+A provider that does not answer is left out and the others stay.
+
 The Admin app's **Models** page reads `GET <LLM_GATEWAY_URL>/v1/models` from the
 gateway, using `GATEWAY_API_KEY`, each time it is opened. Nothing is copied into a
 local catalog. The status bar shows the gateway's state:

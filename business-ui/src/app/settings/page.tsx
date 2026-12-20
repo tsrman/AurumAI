@@ -98,7 +98,7 @@ export default function SettingsPage() {
                   ) : null}
                   {models.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.id}
+                      {m.displayName || m.id}
                     </option>
                   ))}
                 </select>

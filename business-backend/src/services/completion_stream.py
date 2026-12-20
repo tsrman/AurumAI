@@ -157,7 +157,7 @@ async def proxy_completion_events(
 
     try:
         try:
-            async for chunk_json in llm_client.stream_chat(llm_request, on_accepted=on_accepted):
+            async for chunk_json in llm_client.stream_chat(llm_request, org_id=org_id, on_accepted=on_accepted):
                 if chunk_json:
                     yield f"data: {chunk_json}\n\n"
                     usage = parse_provider_usage(

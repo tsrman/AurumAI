@@ -134,9 +134,28 @@ conversations are never shown, and the administrator role is not a way to read t
 
 ![Models page: defaults and image settings](../assets/screenshots/admin-models.png)
 
-**Models** lists what the gateway publishes. The status bar says whether the gateway
-is reachable. When the gateway adds, renames or removes a model, follow
+**Models** lists the models of the gateway of this installation (when the operator set
+one) and of the providers you added. The status bar says whether the gateway is
+reachable. When a provider adds, renames or removes a model, follow
 [changing models and providers](../operations/model-changes.md).
+
+- **Providers.** Add any OpenAI-compatible API (OpenAI, OpenRouter, vLLM, Ollama,
+  LiteLLM): a name, a prefix, the base URL and an API key. The key is stored encrypted
+  and is never shown again; leave it empty for a provider without one. **Check** asks the
+  provider for its model list. A provider's models are named `prefix/model-id` and are
+  granted like any other; switching a provider off or removing it takes its models out
+  of the pickers, and its grants and conversations keep their ids, so adding it again
+  restores them. Without a gateway in the installation's settings, providers are the only
+  source of models. An address in a private network (a vLLM on your LAN) is refused until
+  the operator lists its host, see [configuration](../CONFIGURATION.md#gateway-and-evaluation).
+- **A model's settings.** *Settings* on a catalog row sets a display name (shown to
+  people instead of the id; access and agents keep the id), default parameters
+  (temperature, top P, max tokens, reasoning effort) and a system prompt added before the
+  conversation. A parameter applies when the request does not set it; a temperature set by a
+  conversation, an agent or the organization default is used instead.
+- **Hide.** The *Shown* switch removes a model of any provider, including the
+  gateway's, from every picker and refuses new requests to it. Grants and stored ids stay,
+  so showing it again restores it.
 
 - **Defaults.** The default model offered to users who have not chosen one, and the
   default temperature for agents that inherit the organization's value (unset means

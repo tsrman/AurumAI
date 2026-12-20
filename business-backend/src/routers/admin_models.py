@@ -19,8 +19,10 @@ from src.schemas.admin_models import (
 )
 from src.core.config import settings
 from src.schemas.common import ApiResponse, Meta
+from src.services.llm_providers import organization_catalog
 from src.services.model_catalog import (
     GatewayCatalogSnapshot,
+    GatewayCatalogStatus,
     gateway_catalog_snapshot,
 )
 from src.services.organization_model_settings import (
@@ -44,8 +46,23 @@ def _meta() -> Meta:
     )
 
 
-def get_gateway_catalog_loader() -> GatewayCatalogLoader:
-    return gateway_catalog_snapshot
+def get_gateway_catalog_loader(
+    session: AsyncSession = Depends(get_org_db_session),
+    org_id: UUID = Depends(get_current_org_id),
+) -> GatewayCatalogLoader:
+    """The organization's catalog: the environment's gateway (when configured) and its providers."""
+
+    async def load() -> GatewayCatalogSnapshot:
+        default = await gateway_catalog_snapshot() if settings.gateway_configured else None
+        catalog = await organization_catalog(
+            session,
+            org_id,
+            default_snapshot=default or GatewayCatalogSnapshot(GatewayCatalogStatus.AVAILABLE, ()),
+            include_hidden=True,
+        )
+        return catalog.snapshot
+
+    return load
 
 
 def get_organization_model_settings_service() -> OrganizationModelSettingsService:
@@ -63,6 +80,9 @@ def _catalog_response(view: OrganizationModelView) -> AdminModelCatalogResponse:
                 id=entry.id,
                 organization_readable=entry.organization_readable,
                 is_default=entry.is_default,
+                provider=entry.provider,
+                display_name=entry.display_name,
+                hidden=entry.hidden,
             )
             for entry in view.models
         ],

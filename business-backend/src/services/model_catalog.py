@@ -86,6 +86,10 @@ async def gateway_catalog_snapshot(
                 {"id": "claude-3-5-sonnet"},
             ),
         )
+    if not settings.gateway_configured:
+        # No gateway in the environment is a valid installation: providers added in the
+        # Admin GUI are the source of models, and there is nothing here to be unavailable.
+        return GatewayCatalogSnapshot(GatewayCatalogStatus.AVAILABLE, ())
     try:
         async with httpx.AsyncClient(timeout=timeout, verify=settings.gateway_verify) as client:
             response = await client.get(

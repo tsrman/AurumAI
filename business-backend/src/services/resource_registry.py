@@ -35,6 +35,13 @@ class ResourceRegistry:
         if resource.resource_type is ResourceType.MODEL:
             try:
                 models = await self._model_catalog()
+                # A model of a provider the organization added is in its catalog only.
+                from src.services.llm_providers import organization_catalog
+
+                models = [
+                    *models,
+                    *(await organization_catalog(session, org_id)).snapshot.models,
+                ]
             except Exception:
                 logger.warning("authorization_resource_catalog_unavailable", exc_info=True)
                 return False

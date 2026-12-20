@@ -24,6 +24,11 @@ function ActiveConversationProbe() {
   );
 }
 
+function NamesProbe() {
+  const { models } = useAppShell();
+  return <output data-testid="model-names">{models.map((m) => `${m.id}=${m.name}`).join(",")}</output>;
+}
+
 function ModelProbe() {
   const { activeModelId, setActiveModelId } = useAppShell();
   return (
@@ -105,6 +110,15 @@ describe("AppShellProvider model recovery", () => {
       data: { data: { default_model: "MiniMax-M3" } },
       isPending: false,
     } as ReturnType<typeof useSettings>);
+  });
+
+  it("shows the name an administrator gave a model and falls back to its id", () => {
+    vi.mocked(useModels).mockReturnValue({
+      data: { data: [{ id: "router/gpt-4o", displayName: "Fast one" }, { id: "plain", displayName: null }] },
+    } as ReturnType<typeof useModels>);
+    render(<AppShellProvider><NamesProbe /></AppShellProvider>);
+
+    expect(screen.getByTestId("model-names")).toHaveTextContent("router/gpt-4o=Fast one,plain=plain");
   });
 
   it("keeps the manually selected model after a reload", async () => {

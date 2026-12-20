@@ -115,11 +115,17 @@ async def test_admin_model_catalog_returns_default_and_organization_access(
                 "id": MODEL_ID,
                 "organizationReadable": True,
                 "isDefault": True,
+                "provider": None,
+                "displayName": None,
+                "hidden": False,
             },
             {
                 "id": PRIVATE_MODEL_ID,
                 "organizationReadable": False,
                 "isDefault": False,
+                "provider": None,
+                "displayName": None,
+                "hidden": False,
             },
         ],
     }

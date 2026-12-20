@@ -280,7 +280,7 @@ async def test_completions_proxy_inlines_images_for_vision_models(
     sent: list[dict[str, Any]] = []
 
     async def fake_stream_chat(
-        request: dict[str, Any], *, on_accepted: Callable[[], Awaitable[None]] | None = None
+        request: dict[str, Any], *, org_id: object = None, on_accepted: Callable[[], Awaitable[None]] | None = None
     ) -> AsyncIterator[str]:
         sent.append(request)
         if on_accepted is not None:

@@ -333,6 +333,7 @@ def scripted_stream(chunks: list[str], requests: list[dict[str, Any]]) -> Stream
     async def fake_stream_chat(
         request: dict[str, Any],
         *,
+        org_id: object = None,
         on_accepted: Callable[[], Awaitable[None]] | None = None,
     ):  # noqa: ANN202
         requests.append(request)

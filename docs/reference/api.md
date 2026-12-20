@@ -187,6 +187,8 @@ Every route needs the `org_admin` role unless noted.
 | `GET /v1/admin/spaces`, `DELETE .../{id}` | Spaces with creator, member, manager and conversation counts, never titles or content; delete one |
 | `GET /v1/admin/spaces/{id}/members`, `DELETE .../members/{memberId}`, `POST .../managers` with `{userId}` | Members; remove one (not the last manager); name a manager, adding the person if needed |
 | `GET /v1/admin/models`, `PUT /v1/admin/settings/models` | Model catalog and defaults |
+| `GET/POST /v1/admin/llm-providers`, `PATCH/DELETE /v1/admin/llm-providers/{id}`, `POST /v1/admin/llm-providers/{id}/check` | Providers of the organization; the API key is write-only |
+| `GET /v1/admin/model-settings`, `PUT /v1/admin/model-settings/{model id}` | A model's display name, parameters, system prompt and hidden flag |
 | `GET/PUT /v1/admin/settings/images` | Image models and vision models |
 | `GET/PUT /v1/admin/settings/hermes` | Hermes model, egress mode and sandbox variant (`sandboxVariant`: `standard`, `minimal` or null for the default; `sandboxVariants` lists what the operator offers; a variant that is not offered is 422) |
 | `GET /v1/admin/hermes/skill-drafts`, `GET .../{id}`, `POST .../{id}/approve`, `POST .../{id}/reject` | Review skills Hermes wrote |

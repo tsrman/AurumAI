@@ -121,6 +121,10 @@ export interface AdminModelEntry {
   id: string;
   organizationReadable: boolean;
   isDefault: boolean;
+  // The slug of the provider an administrator added; null for the environment's gateway.
+  provider?: string | null;
+  displayName?: string | null;
+  hidden?: boolean;
 }
 
 export interface AdminModelSettings {
@@ -667,6 +671,71 @@ export async function putOrganizationModelSettings(settings: {
   return (
     await api.put("admin/settings/models", { json: settings })
   ).json<ApiResponse<OrganizationModelSetting>>();
+}
+
+export interface LlmProvider {
+  id: string;
+  slug: string;
+  name: string;
+  baseUrl: string;
+  hasApiKey: boolean;
+  enabled: boolean;
+}
+
+export interface LlmProviderInput {
+  slug: string;
+  name: string;
+  baseUrl: string;
+  apiKey?: string | null;
+}
+
+export type LlmProviderUpdate = Partial<Omit<LlmProviderInput, "slug">> & { enabled?: boolean };
+
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
+
+export interface ModelSettings {
+  modelId: string;
+  displayName: string | null;
+  temperature: number | null;
+  topP: number | null;
+  maxTokens: number | null;
+  reasoningEffort: ReasoningEffort | null;
+  systemPrompt: string | null;
+  hidden: boolean;
+}
+
+export type ModelSettingsUpdate = Partial<Omit<ModelSettings, "modelId">>;
+
+export async function getLlmProviders() {
+  return (await api.get("admin/llm-providers")).json<ApiResponse<LlmProvider[]>>();
+}
+
+export async function createLlmProvider(input: LlmProviderInput) {
+  return (await api.post("admin/llm-providers", { json: input })).json<ApiResponse<LlmProvider>>();
+}
+
+export async function updateLlmProvider(id: string, changes: LlmProviderUpdate) {
+  return (await api.patch(`admin/llm-providers/${id}`, { json: changes })).json<ApiResponse<LlmProvider>>();
+}
+
+export async function deleteLlmProvider(id: string) {
+  await api.delete(`admin/llm-providers/${id}`);
+}
+
+export async function checkLlmProvider(id: string) {
+  return (await api.post(`admin/llm-providers/${id}/check`)).json<
+    ApiResponse<{ status: "available" | "unavailable"; models: number }>
+  >();
+}
+
+export async function getModelSettings() {
+  return (await api.get("admin/model-settings")).json<ApiResponse<ModelSettings[]>>();
+}
+
+export async function putModelSettings(modelId: string, changes: ModelSettingsUpdate) {
+  // The id keeps its slashes: the route takes the rest of the path.
+  const path = modelId.split("/").map(encodeURIComponent).join("/");
+  return (await api.put(`admin/model-settings/${path}`, { json: changes })).json<ApiResponse<ModelSettings>>();
 }
 
 export interface OrganizationImageModels {

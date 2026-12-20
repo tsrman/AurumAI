@@ -17,6 +17,9 @@ class AdminModelEntryResponse(AdminModelSchema):
     id: str
     organization_readable: bool
     is_default: bool
+    provider: str | None = None
+    display_name: str | None = None
+    hidden: bool = False
 
 
 class AdminModelCatalogResponse(AdminModelSchema):

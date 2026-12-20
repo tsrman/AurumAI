@@ -35,7 +35,7 @@ def _has_tool_call(chunk: str) -> bool:
     return False
 
 
-async def supports_tool_calls(model: str) -> bool | None:
+async def supports_tool_calls(model: str, org_id: str | None = None) -> bool | None:
     """True or False for the model's answer; None when the gateway could not answer."""
     request: dict[str, Any] = {
         "model": model,
@@ -46,7 +46,7 @@ async def supports_tool_calls(model: str) -> bool | None:
         "stream": True,
     }
     try:
-        async for chunk in llm_client.stream_chat(request):
+        async for chunk in llm_client.stream_chat(request, org_id=org_id):
             if _has_tool_call(chunk):
                 return True
     except Exception:

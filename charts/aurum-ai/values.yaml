@@ -52,6 +52,13 @@ secrets:
   gatewayApiKey: ""
   langfuseSecretKey: "sk-lf-550e8400-e29b-41d4-a716-446655440001"
 
+# Providers administrators add in Admin -> Models are called from the backend. Hosts listed
+# here may resolve to private addresses (a vLLM or Ollama on the cluster network); plain
+# http is refused unless allowHttp is true.
+llmProviders:
+  allowedHosts: []
+  allowHttp: false
+
 # The stateful/data-plane services below stay external to this chart. These
 # values tell the six permanent workloads and dynamic runner Pods where to
 # reach them.

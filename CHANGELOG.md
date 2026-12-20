@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **LLM providers and model settings in the Admin GUI.** Administrators add OpenAI-compatible
+  providers (base URL and API key) under Models → Providers, as in Open WebUI's Connections.
+  The gateway from `.env` stays as the default provider and is now optional: without
+  `GATEWAY_API_KEY` the platform starts and works with the providers added in the GUI. A
+  provider's models are named `prefix/model-id` and are granted like any other. Per model,
+  an administrator sets a display name, default parameters and a system prompt, and can hide
+  a model of any provider, the gateway's included. Keys are stored encrypted and never
+  returned; addresses are checked at every use (public addresses only, `https`), with
+  `APP_LLM_PROVIDER_ALLOWED_HOSTS` and `APP_LLM_PROVIDER_ALLOW_HTTP` for private networks.
+  Migration `20261220_llm_providers` adds the tables.
+
 ## v0.3.0 (2026-12-19)
 
 Who gets which Hermes sandbox is now decided per organization, agent and user: where the operator
