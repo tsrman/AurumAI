@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 (2026-12-20)
+
+LLM providers are now added in the Admin GUI, and the gateway in `.env` is optional. Upgrading
+changes nothing for an installation with a gateway: its models keep their ids, and migration
+`20261220_llm_providers` only adds two tables.
 
 ### Added
 
