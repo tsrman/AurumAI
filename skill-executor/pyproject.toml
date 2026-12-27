@@ -5,8 +5,8 @@ version = "0.1.0"
 description = "Ephemeral sandbox container executor for code skills"
 requires-python = ">=3.12,<4.0.0"
 dependencies = [
-    "fastapi>=0.141.0,<0.166.0",
-    "uvicorn>=0.34.0,<0.55.0",
+    "fastapi>=0.141.0,<0.169.0",
+    "uvicorn>=0.34.0,<0.59.0",
     # The preview stream is a WebSocket route; uvicorn serves it only with this.
     "websockets>=15.0,<18.0",
     "pydantic>=2.10.0,<3.0.0",
@@ -20,7 +20,7 @@ dependencies = [
     "opentelemetry-exporter-otlp>=1.29.0,<2.0.0",
     "opentelemetry-instrumentation-fastapi>=0.50b0",
     "opentelemetry-instrumentation-httpx>=0.50b0",
-    "prometheus-client>=0.21.0,<0.27.0",
+    "prometheus-client>=0.21.0,<0.28.0",
 ]
 
 [dependency-groups]
